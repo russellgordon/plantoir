@@ -2558,6 +2558,26 @@ for its main address. A proof that fails now prints what its last look met
 `PLANTOIR_` line is kept out of the teacher's console. Rejected: a longer wait for every share, which would keep a teacher
 waiting for nothing whenever something else answers.
 
+**Its name is asked for before its address is opened**
+(`proof.aNewWebsite.theNameFirst`, #1245). First shares went on failing now and
+then with `nameNotFound` at the end of the whole wait. The Mac's own record of
+its name lookups (2027-01-01) shows why: the first look met a name without an
+address, that answer came with leave to remember it for 1800 s, and the other 92
+looks were answered from that memory. (How soon the address was there is not
+known, because nobody was asked again.) The lookup passes from the container through Colima to the Mac, so it is
+the Mac that remembers; Windows, where the script runs without a container,
+looks names up through its own memory too (not measured). So for a website that
+young `prove` first asks Cloudflare's own name servers, directly, every 2 s
+(`what_cloudflare_says_of_the_name`), and opens the address once they have the
+name. Where they cannot be asked (a network that lets no such question out) the
+address is opened all the same: at once where the question is refused, and
+after about 8 s, once, where it is silently dropped. "No address" is believed
+only from an answer marked authoritative, which Cloudflare's own servers give
+and a network answering in their place does not. The last look of the wait is always a
+real one, so the name servers can never fail a good share. The log says what
+they said: `PLANTOIR_PLAN_NAME: published 4s`. Rejected: a longer wait, because
+what is remembered outlasts it; and a fixed pause before the first look.
+
 ### Older deployments are deleted
 
 Every deploy is also a deployment with an address of its own,

@@ -34,6 +34,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import urllib.error
 from pathlib import Path
@@ -234,6 +235,9 @@ class ShareTestCase(unittest.TestCase):
             "now": self.clock.now,
             "sleep": self.clock.sleep,
             "CRED_FILE": self.cred_file,
+            # Never a real name server: what one says is
+            # TheNameIsAskedForFirstTests' own.
+            "what_cloudflare_says_of_the_name": lambda address: share_plan.NAME_PUBLISHED,
         }
         for name, value in patches.items():
             original = getattr(share_plan, name)
@@ -1022,10 +1026,8 @@ class NewProjectTests(ShareTestCase):
         self.assertLessEqual(self.clock.seconds, 95)
 
 
-class FirstShareWaitsForItsWebsiteTests(ShareTestCase):
-    """unitPlanning.share.proof.aNewWebsite (#1212): a website Cloudflare has
-    only just made is waited for while its address gives no answer of its own,
-    until the project is settled; any other answer ends at the minute."""
+class NewWebsiteTestCase(ShareTestCase):
+    """A share whose website Cloudflare makes at the first tick of the clock."""
 
     MADE = share_plan.dt.datetime(2026, 12, 27, 5, 0, 0, tzinfo=share_plan.dt.timezone.utc)
 
@@ -1049,6 +1051,12 @@ class FirstShareWaitsForItsWebsiteTests(ShareTestCase):
         share_plan.utc_now = lambda: self.MADE + share_plan.dt.timedelta(seconds=self.clock.seconds)
         self.addCleanup(setattr, share_plan, "utc_now", original)
         share_plan.cloudflare_api = api
+
+
+class FirstShareWaitsForItsWebsiteTests(NewWebsiteTestCase):
+    """unitPlanning.share.proof.aNewWebsite (#1212): a website Cloudflare has
+    only just made is waited for while its address gives no answer of its own,
+    until the project is settled; any other answer ends at the minute."""
 
     def the_address_gives(self, answer_at):
         """`answer_at(second, url)` is what the address gives, None for what
@@ -1235,6 +1243,183 @@ class FirstShareWaitsForItsWebsiteTests(ShareTestCase):
         status, text = self.run_share()
         self.assertEqual(status, 1, text)
         self.assertEqual(self.proof_lines(text), ["PLANTOIR_PLAN_PROOF: SNC2D cloudflaresRecord noAnswer 150s"])
+
+
+class TheNameIsAskedForFirstTests(NewWebsiteTestCase):
+    """unitPlanning.share.proof.aNewWebsite.theNameFirst (#1245): a new
+    website's address is not opened until Cloudflare's own name servers have
+    its name, because a computer that once heard "no address" goes on saying
+    so from memory."""
+
+    def setUp(self):
+        super().setUp()
+        self.name_rule = self.rule["theNameFirst"]
+        self.opened_at = []
+
+    def the_name_is_there_from(self, second, servers_say=None):
+        """A computer that remembers: one look before `second`, and the name is
+        not found however often it is asked again."""
+        real = self.cloudflare.fetch
+        remembered = []
+
+        def fetching(url, credential=None):
+            if not self.cloudflare.projects:
+                return real(url, credential)
+            self.opened_at.append(self.clock.seconds)
+            if self.clock.seconds < second:
+                remembered.append(url)
+            if remembered:
+                return None, {share_plan.GONE_KEY: "nameNotFound"}
+            return real(url, credential)
+
+        def saying(address):
+            if servers_say is not None:
+                return servers_say
+            return share_plan.NAME_PUBLISHED if self.clock.seconds >= second else share_plan.NAME_NOT_PUBLISHED
+
+        share_plan.fetch_address = fetching
+        share_plan.what_cloudflare_says_of_the_name = saying
+
+    def name_lines(self, text):
+        found = []
+        for line in text.splitlines():
+            if line.startswith("PLANTOIR_PLAN_NAME:"):
+                found.append(line)
+        return found
+
+    def test_a_name_that_comes_a_moment_late_does_not_fail_the_share(self):
+        self.the_name_is_there_from(5)
+        status, text = self.run_share()
+        self.assertEqual(status, 0, text)
+        self.assertGreaterEqual(self.opened_at[0], 5, "never opened before its name is there")
+        self.assertEqual(self.name_lines(text), ["PLANTOIR_PLAN_NAME: published 6s"])
+
+    def test_with_a_password_too(self):
+        self.give_credential()
+        self.the_name_is_there_from(5)
+        status, text = self.run_share("--protect")
+        self.assertEqual(status, 0, text)
+        self.assertIn("protected:yes", text)
+
+    def test_a_name_that_never_comes_ends_with_one_real_look(self):
+        self.the_name_is_there_from(10000)
+        status, text = self.run_share()
+        self.assertEqual(status, 1, text)
+        self.assertIn("PLANTOIR_PLAN_REFUSED: SNC2D notAnsweringYet", text)
+        self.assertEqual(len(self.opened_at), 1)
+        settled_at = share_plan.NEW_PROJECT_SETTLED_SECONDS
+        self.assertGreaterEqual(self.opened_at[0], settled_at - share_plan.PROOF_EVERY)
+        self.assertLessEqual(self.opened_at[0], settled_at + share_plan.PROOF_EVERY)
+
+    def test_name_servers_that_cannot_be_asked_hold_nothing_up(self):
+        self.the_name_is_there_from(0, servers_say=share_plan.NAME_NOT_KNOWN)
+        status, text = self.run_share()
+        self.assertEqual(status, 0, text)
+        self.assertEqual(self.opened_at[0], 0)
+
+    def test_a_website_that_is_there_already_is_opened_at_once(self):
+        asked = []
+        share_plan.what_cloudflare_says_of_the_name = lambda address: asked.append(address)
+        share_plan.fetch_address = lambda url, credential=None: (403, {})
+        share_plan.prove("https://x.pages.dev/", False, None, TOKEN, ACCOUNT, "x", "1")
+        self.assertEqual(asked, [])
+
+    # What a name server sends back, byte by byte.
+    HOST = "ics3u-plans.pages.dev"
+
+    def message(self, code, answers=(), authorities=(), from_its_own_server=True):
+        question = share_plan.name_question(7, self.HOST)
+        flags = (0x8400 if from_its_own_server else 0x8000) | code
+        out = share_plan.struct.pack(">HHHHHH", 7, flags, 1, len(answers), len(authorities), 0) + question[12:]
+        for kind, data in tuple(answers) + tuple(authorities):
+            # The name is given by pointing at the one in the question.
+            out += b"\xc0\x0c" + share_plan.struct.pack(">HHIH", kind, 1, 1800, len(data)) + data
+        return out
+
+    def test_what_each_answer_of_a_name_server_means(self):
+        address = (share_plan.RECORD_ADDRESS, bytes([192, 0, 2, 1]))
+        zone = (share_plan.RECORD_START_OF_ZONE, b"\x00\x00" + bytes(20))
+        sent_on = (share_plan.RECORD_NAME_SERVER, b"\x02ns\xc0\x18")
+        cases = {
+            "address": self.message(0, [address]),
+            "otherName": self.message(0, [(share_plan.RECORD_OTHER_NAME, b"\x01x\x00")]),
+            "noSuchName": self.message(3, [], [zone]),
+            "nameWithoutAnAddress": self.message(0, [], [zone]),
+            "noSuchNameFromAnotherServer": self.message(3, [], [zone], from_its_own_server=False),
+            "nameWithoutAnAddressFromAnotherServer": self.message(0, [], [zone], from_its_own_server=False),
+            "sentOn": self.message(0, [], [sent_on], from_its_own_server=False),
+            "refused": self.message(5),
+        }
+        self.assertEqual(sorted(cases), sorted(self.name_rule["answers"]))
+        for name, message in cases.items():
+            with self.subTest(answer=name):
+                self.assertEqual(share_plan.what_the_answer_says(message)[0], self.name_rule["answers"][name])
+        self.assertEqual(share_plan.what_the_answer_says(cases["sentOn"])[1], ["ns.pages.dev"])
+
+    def servers_answer(self, answers):
+        original = share_plan.ask_name_server
+        share_plan.ask_name_server = lambda server, host: answers[server]
+        self.addCleanup(setattr, share_plan, "ask_name_server", original)
+        return share_plan.what_name_servers_say(self.HOST, ("one", "two"))
+
+    def test_the_servers_are_the_contracts(self):
+        self.assertEqual(list(share_plan.PAGES_NAME_SERVERS), self.name_rule["servers"])
+
+    def test_every_server_that_answers_must_have_the_name(self):
+        there = self.message(0, [(share_plan.RECORD_ADDRESS, bytes(4))])
+        not_there = self.message(3)
+        self.assertEqual(self.servers_answer({"one": there, "two": there}), "published")
+        self.assertEqual(self.servers_answer({"one": there, "two": not_there}), "notPublished")
+        self.assertEqual(self.servers_answer({"one": None, "two": there}), "published")
+        self.assertEqual(self.servers_answer({"one": None, "two": None}), "couldNotAsk")
+        self.assertEqual(self.servers_answer({"one": b"\x00" * 13, "two": there[:40]}), "couldNotAsk")
+
+    def test_a_server_that_sends_the_asker_on_is_followed_once(self):
+        sent_on = self.message(0, [], [(share_plan.RECORD_NAME_SERVER, b"\x02ns\xc0\x18")])
+        not_there = self.message(3)
+        self.assertEqual(
+            self.servers_answer({"one": sent_on, "two": sent_on, "ns.pages.dev": not_there}), "notPublished")
+        self.assertEqual(
+            self.servers_answer({"one": sent_on, "two": sent_on, "ns.pages.dev": sent_on}), "couldNotAsk")
+
+    def test_a_server_that_never_answers_could_not_be_asked(self):
+        """A network that drops the question: a silent stand-in, and the real
+        question with its real time limit, made short."""
+        longest = len(share_plan.PAGES_NAME_SERVERS) * share_plan.NAME_SERVER_TRIES * share_plan.NAME_SERVER_SECONDS
+        self.assertEqual(longest, 8, "the contract and documentation/07 say about 8 s")
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as silent:
+            silent.bind(("127.0.0.1", 0))
+            for name, value in {"NAME_SERVER_PORT": silent.getsockname()[1], "NAME_SERVER_SECONDS": 0.05}.items():
+                original = getattr(share_plan, name)
+                setattr(share_plan, name, value)
+                self.addCleanup(setattr, share_plan, name, original)
+            says = share_plan.what_name_servers_say(self.HOST, ("127.0.0.1", "127.0.0.1"))
+            self.assertEqual(says, "couldNotAsk")
+            silent.settimeout(5)
+            for _ in range(4):
+                silent.recvfrom(4096)
+
+    def test_the_question_goes_straight_to_the_server(self):
+        """A stand-in name server on this computer alone."""
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+            server.bind(("127.0.0.1", 0))
+            server.settimeout(5)
+            original = share_plan.NAME_SERVER_PORT
+            share_plan.NAME_SERVER_PORT = server.getsockname()[1]
+            self.addCleanup(setattr, share_plan, "NAME_SERVER_PORT", original)
+            heard = []
+
+            def answer():
+                question, asker = server.recvfrom(4096)
+                heard.append(question)
+                server.sendto(question[:2] + self.message(3)[2:], asker)
+
+            answering = threading.Thread(target=answer)
+            answering.start()
+            message = share_plan.ask_name_server("127.0.0.1", self.HOST)
+            answering.join()
+        self.assertEqual(share_plan.what_the_answer_says(message), ("notPublished", []))
+        self.assertEqual(heard[0][2:], share_plan.name_question(0, self.HOST)[2:])
 
 
 class TheListStaysShortTests(ShareTestCase):
