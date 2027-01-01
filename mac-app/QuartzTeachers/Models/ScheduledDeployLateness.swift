@@ -5,8 +5,7 @@ import Foundation
 ///
 /// **The fault this exists to close.** A `StartCalendarInterval` agent carries
 /// a month, a day, an hour and a minute — and no year — so a job whose moment
-/// passed while the Mac was OFF is loaded again at the next login and comes due
-/// on the same date twelve months later. Russell's decision, 2026-09-20: a
+/// passed while the Mac was OFF came due on the same date twelve months later. Russell's decision, 2026-09-20: a
 /// scheduled deploy is a ONE-OFF and must never recur annually. So the run
 /// re-checks its own moment before it does anything, and a job that is too late
 /// stands down instead of deploying a site set up for a different day.
@@ -212,8 +211,8 @@ nonisolated enum ScheduledDeployLateness {
     /// than of the rule.
     static let settingCaption: String =
         "A scheduled deploy runs at the time you chose. If this Mac was off or asleep then, "
-        + "the deploy runs when it next wakes, unless more time than this has passed. After "
-        + "that, Plantoir cancels the scheduled deploy."
+        + "the deploy runs the next time the Mac is awake and you are logged in, unless more time "
+        + "than this has passed. After that, Plantoir cancels the scheduled deploy."
 
     /// "1 day", "3 days", "1 week", "2 weeks" — what a choice is called in the
     /// settings form.

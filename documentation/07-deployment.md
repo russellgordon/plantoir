@@ -5814,10 +5814,24 @@ It reads the notes and starts a run for each deploy that is due: the same
   (`one-job.refused`); one whose time came meanwhile is then run late.
 - **What is due**: its time has come by the clock on the wall (so a Mac in
   another time zone runs it at that time there, as launchd does), it has not
-  been started (`<label>.started`), and macOS had the job when its time came:
-  since this login, and since the job was last loaded
-  (`PLANTOIR_JOB_LOADED_SINCE`). So a deploy missed while the Mac was off is
-  still not run, and does not ride along with the next one.
+  been started (`<label>.started`), and Plantoir had given macOS the job by
+  then (`PLANTOIR_JOB_LOADED_SINCE`), so one missed while the teacher had the
+  job turned off in System Settings does not ride along with the next one.
+- **One missed while the Mac was off, or nobody was logged in, goes out at the
+  next login** (ruling 367.2, `scheduledDeployCancellation.missedOnTheMac`).
+  launchd never runs such a date by itself. The file that stays says
+  `RunAtLoad`, so macOS loading it at the login is what starts the job, with
+  Plantoir open or not. While Plantoir gives the job to macOS itself the file
+  says the opposite, and is put back at once: launchd keeps what it read, so
+  setting or changing a deploy starts nothing. REJECTED: `RunAtLoad` in both,
+  which starts the job at every change, and again each time the helper settles
+  it; and asking macOS's login record, which says when but starts nothing.
+- **A login with nothing to send leaves no helper**, or macOS would be given the
+  job again at every login.
+- **One that is too late by the login** is started too: its run cancels it and
+  tells the teacher. Plantoir may be open first, so the sweep at folder open
+  tells them as well, with the same record and notification.
+- Not tried with a real launchd or a Mac that was off when written: see #1062.
 - **Changing the job can swallow a start macOS was about to make** (a Mac waking
   after the time), so after a change the job is kicked when something is due.
 - **Setting a section again, or cancelling it, while its run works** still ends
@@ -5839,7 +5853,7 @@ measurements.
 | | Fault | Reachable how |
 |---|---|---|
 | **A** | A job survives the removal of its course or section and fires once on its date, against whatever is in the folder by then. | The sidebar's **Remove**. |
-| **B** | A job that NEVER RAN — the Mac was off at the moment — stays on disk and comes due again a YEAR later, because `StartCalendarInterval` carries a month, a day, an hour and a minute and no year. | Any Mac that is off at half six. Independent of A. |
+| **B** | A job that NEVER RAN — the Mac was off at the moment — stays on disk and, until #1062, came due again a YEAR later, because `StartCalendarInterval` carries a month, a day, an hour and a minute and no year. | Any Mac that is off at half six. Independent of A. |
 
 Fault B is what makes A perennial rather than a one-off, which is why closing B
 is the load-bearing half.

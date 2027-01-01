@@ -103,7 +103,6 @@ final class ScheduledDeployJobTests: XCTestCase {
     var waitingFolder: URL = FileManager.default.temporaryDirectory
     let launchctl: PretendLaunchctl = PretendLaunchctl()
     let clock: LockedValue<Date> = LockedValue(Date())
-    let login: LockedValue<Date?> = LockedValue(nil)
     var previousTrail: ProblemReportStore = ActivityTrail.store
 
     // MARK: - Setting up
@@ -122,7 +121,6 @@ final class ScheduledDeployJobTests: XCTestCase {
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent("trail", isDirectory: true))
         UndoJournalLocation.folderOverride = root.appendingPathComponent("list", isDirectory: true)
         clock.value = moment("2027-01-04 20:00")
-        login.value = moment("2027-01-04 08:00")
     }
 
     override func tearDown() async throws {
@@ -146,11 +144,9 @@ final class ScheduledDeployJobTests: XCTestCase {
     var job: ScheduledDeployJob {
         let launchctl: PretendLaunchctl = self.launchctl
         let clock: LockedValue<Date> = self.clock
-        let login: LockedValue<Date?> = self.login
         return ScheduledDeployJob(
             launchctl: { arguments in return launchctl.run(arguments) },
-            now: { return clock.value },
-            loggedInSince: { return login.value }
+            now: { return clock.value }
         )
     }
 
@@ -238,7 +234,6 @@ final class ScheduledDeployJobTests: XCTestCase {
         let file: [String: Any] = try jobFile()
         XCTAssertEqual(file["AssociatedBundleIdentifiers"] as? String, "ca.russellgordon.Plantoir")
         XCTAssertEqual(file["Label"] as? String, ScheduledDeployJob.label)
-        XCTAssertEqual(file["RunAtLoad"] as? Bool, false)
         XCTAssertEqual(file["AbandonProcessGroup"] as? Bool, true)
         XCTAssertEqual((file["ProgramArguments"] as? [String])?.last, ScheduledDeployJob.lookAfterFlag)
         XCTAssertEqual(try dates(in: file), ["1-5 6:30", "1-6 6:30", "1-7 7:15"])
@@ -263,7 +258,6 @@ final class ScheduledDeployJobTests: XCTestCase {
     /// Setting, moving, cancelling, Undo and Redo, by the app's own functions.
     func testSettingMovingCancellingAndUndoingOnlyChangeTheDates() throws {
         clock.value = Date()
-        login.value = Date().addingTimeInterval(-3600)
         let folder: URL = workingFolder("This Year")
         let course: Course = try makeCourse(in: folder)
         let first: Date = Date().addingTimeInterval(3 * 86_400)
@@ -411,16 +405,114 @@ final class ScheduledDeployJobTests: XCTestCase {
         XCTAssertEqual(dueNames(), [label("ICS3U", 1), label("MPM2D", 1, from: "Last Year")].sorted())
     }
 
-    func testOneWhoseTimeCameWhileTheMacWasAsleepIsDueAndWhileItWasOffIsNot() throws {
-        try set("ICS3U", 1, "2027-01-05 06:30")
-        clock.value = moment("2027-01-05 08:00")
-        XCTAssertEqual(dueNames(), [label("ICS3U", 1)], "asleep: run at the wake")
+    // MARK: - One missed while the Mac was off (ruling 367.2)
 
-        login.value = moment("2027-01-05 07:45")
-        XCTAssertEqual(dueNames(), [], "off at 6:30: missed")
-        try set("MPM2D", 1, "2027-01-05 09:00")
-        clock.value = moment("2027-01-05 09:00")
-        XCTAssertEqual(dueNames(), [label("MPM2D", 1)], "the missed one does not ride along with the next")
+    /// What macOS does at a login: it loads the job's file, and starts the job
+    /// then and there when the file says so. Returns the deploys it started.
+    func logIn() throws -> [String] {
+        let file: Data = try Data(contentsOf: ScheduledDeployJob.fileURL)
+        launchctl.state.change { held in
+            held.loaded = [ScheduledDeployJob.label: file]
+        }
+        var started: [String] = []
+        if try startsWhenLoaded(file) {
+            let ended = job.lookAfterDeploys(start: { deploy in
+                started.append(deploy.label)
+                return nil
+            })
+            ended?.working.release()
+        }
+        return started
+    }
+
+    func startsWhenLoaded(_ file: Data) throws -> Bool {
+        let plist = try PropertyListSerialization.propertyList(from: file, format: nil) as? [String: Any]
+        return try XCTUnwrap(plist?["RunAtLoad"] as? Bool)
+    }
+
+    func testTwoMissedWhileTheMacWasOffAreEachRunOnceAtTheNextLogin() throws {
+        try set("ICS3U", 1, "2027-01-05 06:30")
+        try set("MPM2D", 1, "2027-01-05 07:00", from: "Last Year")
+        try set("ICS4U", 1, "2027-01-09 06:30")
+        clock.value = moment("2027-01-05 08:00")
+        XCTAssertEqual(
+            try logIn().sorted(), [label("ICS3U", 1), label("MPM2D", 1, from: "Last Year")].sorted()
+        )
+        XCTAssertEqual(try logIn(), [], "never twice, though their notes are still there")
+        XCTAssertNil(job.bringUpToDate())
+        XCTAssertEqual(launchctl.timesKicked(), 0)
+        XCTAssertEqual(try datesMacOSHas(), ["1-9 6:30"])
+    }
+
+    func testOneTurnedOffSinceIsNotRunAtTheNextLogin() throws {
+        try set("ICS3U", 1, "2027-01-05 06:30")
+        try set("MPM2D", 1, "2027-01-05 06:30")
+        for agent in ScheduledDeploy.agents(inWorkingFolder: workingFolder("This Year"))
+        where agent.courseCode == "ICS3U" {
+            XCTAssertNil(ScheduledDeploy.cancel(agent: agent, runner: runner))
+        }
+        clock.value = moment("2027-01-05 08:00")
+        XCTAssertEqual(try logIn(), [label("MPM2D", 1)])
+    }
+
+    /// Its run is started, since the run is what cancels it and tells the
+    /// teacher, and the moment that run is given makes it stand down.
+    func testOneThatIsTooLateAtTheLoginStandsDown() throws {
+        try set("ICS3U", 1, "2027-01-05 06:30")
+        for (now, mayRun) in [("2027-01-12 06:00", true), ("2027-01-12 07:00", false)] {
+            clock.value = moment(now)
+            let due: [ScheduledDeployJob.Waiting] = job.due(among: ScheduledDeployJob.waiting())
+            XCTAssertEqual(due.count, 1, now)
+            let intended: Date? = ScheduledDeploy.intendedMoment(
+                forScript: ScheduledDeploy.scriptURL(label: label("ICS3U", 1)).path,
+                environment: due.first?.environment ?? [:]
+            )
+            XCTAssertEqual(intended, moment("2027-01-05 06:30"))
+            XCTAssertEqual(
+                ScheduledDeployLateness.mayStillRun(
+                    intendedMoment: intended, now: clock.value, allowedDays: ScheduledDeployLateness.defaultDays
+                ),
+                mayRun, now
+            )
+        }
+    }
+
+    /// Only the login starts it: macOS is given the job itself with the start
+    /// off, whether it takes it at once, after a refusal, or as the job ends.
+    func testGivingMacOSTheJobStartsNothing() throws {
+        try set("ICS3U", 1, "2027-01-05 06:30")
+        try set("MPM2D", 1, "2027-01-06 06:30")
+        runner.bootOut(label: label("MPM2D", 1))
+        for refusesFirst in [false, true] {
+            if refusesFirst {
+                launchctl.refuse(with: "Input/output error", times: 1)
+                XCTAssertNotNil(try set("ICS4U", 1, "2027-01-07 06:30"))
+            }
+            let given: Data = try XCTUnwrap(launchctl.state.value.loaded[ScheduledDeployJob.label])
+            XCTAssertFalse(try startsWhenLoaded(given))
+            XCTAssertTrue(try startsWhenLoaded(Data(contentsOf: ScheduledDeployJob.fileURL)), "for the next login")
+        }
+    }
+
+    /// Or macOS would be given the job again at every login.
+    func testALoginWithNothingToSendLeavesMacOSAsItIs() throws {
+        try set("ICS3U", 1, "2027-01-09 06:30")
+        launchctl.forgetTheCalls()
+        let nothing: ScheduledDeployJob.Ended = try XCTUnwrap(job.lookAfterDeploys(start: { _ in return nil }))
+        XCTAssertTrue(job.leavesNothingToSettle(nothing))
+        XCTAssertFalse(ScheduledDeployJob.isWorking(), "a change made now gives the job to macOS itself")
+        XCTAssertEqual(launchctl.calls, [])
+
+        let changed: ScheduledDeployJob.Ended = try XCTUnwrap(job.lookAfterDeploys(start: { _ in return nil }))
+        try set("MPM2D", 1, "2027-01-10 06:30")
+        XCTAssertFalse(job.leavesNothingToSettle(changed), "macOS does not have this one yet")
+        XCTAssertTrue(ScheduledDeployJob.isWorking())
+        changed.working.release()
+
+        clock.value = moment("2027-01-09 06:30")
+        let sent: ScheduledDeployJob.Ended = try XCTUnwrap(job.lookAfterDeploys(start: { _ in return nil }))
+        XCTAssertFalse(job.leavesNothingToSettle(sent))
+        sent.working.release()
     }
 
     /// The switch in System Settings takes the job out of launchd, so nothing
@@ -686,12 +778,6 @@ final class ScheduledDeployJobTests: XCTestCase {
         ))
         XCTAssertFalse(ScheduledDeployJob.isTheRun(ofLabel: wanted, arguments: [program, ScheduledDeployJob.lookAfterFlag]))
         XCTAssertFalse(ScheduledDeployJob.isTheRun(ofLabel: wanted, arguments: [program]))
-    }
-
-    func testTheLoginMacOSRecordedIsNotInTheFuture() {
-        if let login = ScheduledDeployJob.consoleLogin() {
-            XCTAssertLessThanOrEqual(login, Date())
-        }
     }
 
     // MARK: - A deploy a released version set

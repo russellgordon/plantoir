@@ -15,9 +15,9 @@ import Foundation
 /// **No wake timer, deliberately.** `pmset schedule` needs administrator
 /// rights and depends on the hardware and the power settings, and when it
 /// fails it fails SILENTLY. Rather than promise a wake-up that may not
-/// happen, the plan states the conditions and says what launchd really
-/// does with a job whose time passed while the Mac was asleep: it runs it
-/// at the next wake, which could be well after the class it was for.
+/// happen, the plan states the conditions and says what becomes of a deploy
+/// whose time passed while the Mac was asleep or off: it runs the next time
+/// the Mac is awake and the teacher is logged in (`ScheduledDeployJob`).
 enum ScheduledDeploy {
 
     // MARK: - Stored properties
@@ -2025,10 +2025,11 @@ enum ScheduledDeploy {
         // IS THIS STILL THE DAY IT WAS FOR? Asked before anything else
         // happens, because the answer can be no.
         //
-        // `StartCalendarInterval` carries no year, and `RunAtLoad` is false,
-        // so a job whose moment passed while the Mac was OFF is simply loaded
-        // again at the next login and comes due on the same date TWELVE MONTHS
-        // LATER — against whatever is in the working folder by then. Russell's
+        // A deploy missed while the Mac was off is started at the next login,
+        // however long after that is (`ScheduledDeployJob`). And
+        // `StartCalendarInterval` carries no year, so one a released version
+        // set comes due on the same date TWELVE MONTHS LATER — against
+        // whatever is in the working folder by then. Russell's
         // decision, 2026-09-20: a scheduled deploy is a one-off and must never
         // recur annually.
         //
@@ -3078,34 +3079,12 @@ enum ScheduledDeploy {
         try? fileManager.removeItem(at: URL(fileURLWithPath: script))
 
         if let section {
-            let home: URL = RealHome.forFiles
-            let folderID: String = folderIDForRun(label: label(fromScriptPath: script), section: section)
-            // Anything an earlier run left is cleared first — the same thing
-            // the wrapper does with its own first line, and for the same
-            // reason: `recordStopped` keeps the FIRST record, so last week's
-            // would block today's from being written at all.
-            ScheduledPublishOutcome.clear(
-                inHomeFolder: home, course: section.courseCode, section: section.sectionNumber,
-                folderID: folderID
-            )
-            ScheduledPublishOutcome.recordStopped(
-                ScheduledPublishOutcome.Stopped(
-                    kind: kind,
-                    // The record's second line: the unshown stand-in for the
-                    // kinds that attempted nothing, and — for
-                    // `couldNotRunAsSetNow` — the reason, which IS shown
-                    // (#323). One shape for every record either way.
-                    destination: reason ?? ScheduledPublishOutcome.nothingWasDeployedName,
-                    when: now
-                ),
-                inHomeFolder: home,
-                course: section.courseCode,
-                section: section.sectionNumber,
-                folderID: folderID
+            recordTheStandDown(
+                label: label(fromScriptPath: script), section: section, now: now, kind: kind, reason: reason
             )
             ScheduledPublishOutcome.noteOnTrail(
-                inHomeFolder: home, course: section.courseCode, section: section.sectionNumber,
-                folderID: folderID
+                inHomeFolder: RealHome.forFiles, course: section.courseCode, section: section.sectionNumber,
+                folderID: folderIDForRun(label: label(fromScriptPath: script), section: section)
             )
         }
 
@@ -3129,6 +3108,40 @@ enum ScheduledDeploy {
             // in the section's log as an error nobody can act on.
             exit(0)
         }
+    }
+
+    /// Writes down, for the section to show, that a deploy was not run.
+    ///
+    /// By a run that stands down, and by the app when it clears one that is
+    /// too late before its run could (`sweepDeploysThatAreTooLate`).
+    nonisolated static func recordTheStandDown(
+        label: String?,
+        section: (courseDirectory: URL, courseCode: String, sectionNumber: Int),
+        now: Date,
+        kind: ScheduledPublishOutcome.Kind,
+        reason: String? = nil
+    ) {
+        let home: URL = RealHome.forFiles
+        let folderID: String = folderIDForRun(label: label, section: section)
+        // Anything an earlier run left is cleared first — the same thing the
+        // wrapper does with its own first line, and for the same reason:
+        // `recordStopped` keeps the FIRST record, so last week's would block
+        // today's from being written at all.
+        ScheduledPublishOutcome.clear(
+            inHomeFolder: home, course: section.courseCode, section: section.sectionNumber, folderID: folderID
+        )
+        ScheduledPublishOutcome.recordStopped(
+            ScheduledPublishOutcome.Stopped(
+                kind: kind,
+                // The record's second line: the unshown stand-in for the kinds
+                // that attempted nothing, and — for `couldNotRunAsSetNow` —
+                // the reason, which IS shown (#323). One shape for every
+                // record either way.
+                destination: reason ?? ScheduledPublishOutcome.nothingWasDeployedName,
+                when: now
+            ),
+            inHomeFolder: home, course: section.courseCode, section: section.sectionNumber, folderID: folderID
+        )
     }
 
     /// Tell the teacher how the run went (#212), then leave. Never returns.

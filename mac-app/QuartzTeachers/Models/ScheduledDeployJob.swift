@@ -15,7 +15,9 @@ import Foundation
 /// own (`ScheduledDeploy.waitingDeploysDirectoryURL()`), the property list
 /// that was a job by itself until #1062. When a date comes, macOS starts
 /// Plantoir with `lookAfterFlag`, which reads the notes and starts a run for
-/// each deploy that is due.
+/// each deploy that is due. macOS starts the same at every login, for a deploy
+/// whose time came while the Mac was off or nobody was logged in (ruling
+/// 367.2).
 ///
 /// Measured in guests: `#1062` in documentation/07-deployment.md.
 nonisolated struct ScheduledDeployJob: Sendable {
@@ -74,6 +76,22 @@ nonisolated struct ScheduledDeployJob: Sendable {
         }
     }
 
+    /// How one working of the job ended.
+    struct Ended {
+
+        // MARK: - Stored properties
+
+        /// Says the job is working for as long as it is held.
+        let working: UndoLock
+
+        /// When it last looked for what was due.
+        let lookedUntil: Date
+
+        /// The job's file as it was when the work began, or nil when a deploy
+        /// was started since.
+        let fileMacOSHas: Data?
+    }
+
     // MARK: - Stored properties
 
     /// The job's name. It does not begin with `ScheduledDeploy.labelPrefix`,
@@ -107,9 +125,6 @@ nonisolated struct ScheduledDeployJob: Sendable {
 
     let now: @Sendable () -> Date
 
-    /// When this teacher logged in, or nil when macOS does not say.
-    let loggedInSince: @Sendable () -> Date?
-
     // MARK: - Computed properties
 
     /// The logged-in user's own launchd domain, e.g. "gui/501".
@@ -138,12 +153,10 @@ nonisolated struct ScheduledDeployJob: Sendable {
         launchctl: @escaping @Sendable ([String]) -> (exitCode: Int32, output: String) = { arguments in
             return LaunchControl.run(arguments: arguments)
         },
-        now: @escaping @Sendable () -> Date = { return Date() },
-        loggedInSince: @escaping @Sendable () -> Date? = { return ScheduledDeployJob.consoleLogin() }
+        now: @escaping @Sendable () -> Date = { return Date() }
     ) {
         self.launchctl = launchctl
         self.now = now
-        self.loggedInSince = loggedInSince
     }
 
     // MARK: - What is waiting
@@ -263,17 +276,16 @@ nonisolated struct ScheduledDeployJob: Sendable {
     // MARK: - Which are due
 
     /// The deploys to start now: their time has come, they have not been
-    /// started, and macOS had the job when it came. One whose time came while
-    /// the Mac was asleep is run at the wake, as launchd does; one whose time
-    /// came while it was off, or while nobody was logged in, is not.
+    /// started, and Plantoir had given macOS the job by then. So one whose
+    /// time came while the Mac was asleep is run at the wake, and one whose
+    /// time came while it was off, or nobody was logged in, at the next login.
+    /// One that is too late is due as well: its run is what cancels it and
+    /// tells the teacher.
     func due(among waiting: [Waiting], calendar: Calendar = Calendar.current) -> [Waiting] {
         let moment: Date = now()
         var since: Date?
         if let text = ScheduledDeployJob.standing()?.loadedSince {
             since = ISO8601DateFormatter().date(from: text)
-        }
-        if let login = loggedInSince() {
-            since = max(since ?? login, login)
         }
         var result: [Waiting] = []
         for deploy in waiting {
@@ -333,7 +345,14 @@ nonisolated struct ScheduledDeployJob: Sendable {
     }
 
     /// The job, as a property list.
-    static func propertyList(dates: [[String: Int]], loadedSince: String) -> [String: Any] {
+    ///
+    /// `startsWhenLoaded` is true in the file that stays, which macOS loads at
+    /// each login: that is the start a missed deploy goes out by. It is false
+    /// while Plantoir gives the job to macOS itself, so that setting or
+    /// changing a deploy starts nothing.
+    static func propertyList(
+        dates: [[String: Int]], loadedSince: String, startsWhenLoaded: Bool
+    ) -> [String: Any] {
         var plist: [String: Any] = [:]
         plist["Label"] = label
         plist["AssociatedBundleIdentifiers"] = owner
@@ -342,7 +361,7 @@ nonisolated struct ScheduledDeployJob: Sendable {
         plist["EnvironmentVariables"] = [loadedSinceKey: loadedSince]
         plist["StandardOutPath"] = ScheduledDeploy.logURL(label: label).path
         plist["StandardErrorPath"] = ScheduledDeploy.logURL(label: label).path
-        plist["RunAtLoad"] = false
+        plist["RunAtLoad"] = startsWhenLoaded
         // The helper left at the end (`settleFlag`) must outlive the job.
         plist["AbandonProcessGroup"] = true
         return plist
@@ -407,15 +426,16 @@ nonisolated struct ScheduledDeployJob: Sendable {
         if let problem = writeFile(dates: dates, loadedSince: loadedSince) {
             return problem
         }
-        if let refusal = giveToMacOS() {
+        if let refusal = giveToMacOS(dates: dates, loadedSince: loadedSince) {
             guard let standing else {
                 // It never was the job that stays, and macOS would load it at
                 // the next login for a deploy that was never set.
                 try? FileManager.default.removeItem(at: ScheduledDeployJob.fileURL)
                 return refusal
             }
-            try? standing.data.write(to: ScheduledDeployJob.fileURL, options: .atomic)
-            if let again = giveToMacOS() {
+            if let again = giveToMacOS(
+                dates: standing.dates, loadedSince: standing.loadedSince ?? loadedSince
+            ) {
                 ScheduledDeployJob.noteTheRefusal(again, holding: standing.dates, among: waiting)
                 return refusal
             }
@@ -449,10 +469,14 @@ nonisolated struct ScheduledDeployJob: Sendable {
         return launchctl(["print", "\(domainTarget)/\(ScheduledDeployJob.label)"]).exitCode == 0
     }
 
-    private func writeFile(dates: [[String: Int]], loadedSince: String) -> String? {
+    private func writeFile(
+        dates: [[String: Int]], loadedSince: String, startsWhenLoaded: Bool = true
+    ) -> String? {
         do {
             let data: Data = try PropertyListSerialization.data(
-                fromPropertyList: ScheduledDeployJob.propertyList(dates: dates, loadedSince: loadedSince),
+                fromPropertyList: ScheduledDeployJob.propertyList(
+                    dates: dates, loadedSince: loadedSince, startsWhenLoaded: startsWhenLoaded
+                ),
                 format: .xml, options: 0
             )
             try FileManager.default.createDirectory(
@@ -465,7 +489,14 @@ nonisolated struct ScheduledDeployJob: Sendable {
         return nil
     }
 
-    private func giveToMacOS() -> String? {
+    /// Writes the job and gives it to macOS, which starts nothing now and
+    /// starts it at the next login: launchd keeps what it read, and reads the
+    /// file again only then.
+    private func giveToMacOS(dates: [[String: Int]], loadedSince: String) -> String? {
+        _ = writeFile(dates: dates, loadedSince: loadedSince, startsWhenLoaded: false)
+        defer {
+            _ = writeFile(dates: dates, loadedSince: loadedSince)
+        }
         _ = launchctl(["bootout", "\(domainTarget)/\(ScheduledDeployJob.label)"])
         let result = launchctl(["bootstrap", domainTarget, ScheduledDeployJob.fileURL.path])
         if result.exitCode == 0 {
@@ -513,14 +544,15 @@ nonisolated struct ScheduledDeployJob: Sendable {
     /// when it could not be started.
     ///
     /// Returns the lock that says the job is working, for the caller to hold
-    /// until its process ends, and when it last looked for what was due. Nil
-    /// when another is working already.
+    /// until its process ends, when it last looked for what was due, and the
+    /// file as macOS had it, or nil when a deploy was started and macOS must
+    /// be given the dates again. Nil when another is working already.
     @discardableResult
     func lookAfterDeploys(
         start: (Waiting) -> (() -> Bool)?,
         pause: (TimeInterval) -> Void = { seconds in Thread.sleep(forTimeInterval: seconds) }
-    ) -> (working: UndoLock, lookedUntil: Date)? {
-        guard let working = takeWorkingLock() else {
+    ) -> Ended? {
+        guard let taken = takeWorkingLock() else {
             return nil
         }
         var runs: [() -> Bool] = []
@@ -564,20 +596,46 @@ nonisolated struct ScheduledDeployJob: Sendable {
 
             let oneIsSoon: Bool = (untilTheNext ?? .infinity) <= ScheduledDeployJob.soon
             if runs.isEmpty && !oneIsSoon {
-                return (working: working, lookedUntil: lookedUntil)
+                return Ended(
+                    working: taken.working, lookedUntil: lookedUntil,
+                    fileMacOSHas: startedHere.isEmpty ? taken.file : nil
+                )
             }
             pause(min(ScheduledDeployJob.lookAgainEvery, max(0.05, untilTheNext ?? .infinity)))
         }
     }
 
-    private func takeWorkingLock() -> UndoLock? {
+    private func takeWorkingLock() -> (working: UndoLock, file: Data?)? {
         guard let change = try? ScheduledDeployJob.takeChangeLock() else {
             return nil
         }
         defer {
             change.release()
         }
-        return try? UndoLock.take(at: ScheduledDeployJob.workingLockURL, waitingAtMost: 0)
+        guard let working = try? UndoLock.take(at: ScheduledDeployJob.workingLockURL, waitingAtMost: 0) else {
+            return nil
+        }
+        return (working: working, file: ScheduledDeployJob.standing()?.data)
+    }
+
+    /// Whether macOS already has the dates as they stand, as at a login with
+    /// nothing to send. The job then lets go of its lock here and leaves no
+    /// helper, so that it is not given to macOS again at every login.
+    func leavesNothingToSettle(_ ended: Ended) -> Bool {
+        guard let file = ended.fileMacOSHas, let change = try? ScheduledDeployJob.takeChangeLock() else {
+            return false
+        }
+        defer {
+            change.release()
+        }
+        guard let standing = ScheduledDeployJob.standing(), standing.data == file,
+              standing.dates == datesToHold(among: ScheduledDeployJob.waiting()) else {
+            return false
+        }
+        // While no change can be under way, so that the next one finds the
+        // job no longer working and gives it to macOS itself.
+        ended.working.release()
+        return true
     }
 
     private func timeUntilTheNext(among waiting: [Waiting]) -> TimeInterval? {
@@ -595,10 +653,14 @@ nonisolated struct ScheduledDeployJob: Sendable {
 
     // MARK: - Run by macOS
 
-    /// What macOS starts when a date comes. Never returns, and never becomes
-    /// an app.
+    /// What macOS starts when a date comes, and at each login. Never returns,
+    /// and never becomes an app.
     static func lookAfterThenLeave() -> Never {
-        guard let ended = ScheduledDeployJob().lookAfterDeploys(start: startRun) else {
+        let job: ScheduledDeployJob = ScheduledDeployJob()
+        guard let ended = job.lookAfterDeploys(start: startRun) else {
+            exit(0)
+        }
+        if job.leavesNothingToSettle(ended) {
             exit(0)
         }
         // The lock is never let go of here: the kernel does that as this
@@ -731,49 +793,5 @@ nonisolated struct ScheduledDeployJob: Sendable {
             return false
         }
         return ScheduledDeploy.label(fromScriptPath: script) == label
-    }
-
-    // MARK: - Since when this teacher is logged in
-
-    /// When the person using this Mac logged in at its screen, from macOS's
-    /// own record of logins. launchd loads a job at the login and has no
-    /// memory of dates that went by before it.
-    static func consoleLogin() -> Date? {
-        guard let account = getpwuid(getuid()) else {
-            return nil
-        }
-        let name: String = String(cString: account.pointee.pw_name)
-        var latest: Date?
-        setutxent()
-        while let entry = getutxent() {
-            if entry.pointee.ut_type != Int16(USER_PROCESS) {
-                continue
-            }
-            let user: String = withUnsafeBytes(of: entry.pointee.ut_user) { bytes in
-                return text(in: bytes)
-            }
-            let line: String = withUnsafeBytes(of: entry.pointee.ut_line) { bytes in
-                return text(in: bytes)
-            }
-            if user != name || line != "console" {
-                continue
-            }
-            let when: Date = Date(timeIntervalSince1970: TimeInterval(entry.pointee.ut_tv.tv_sec))
-            latest = max(latest ?? when, when)
-        }
-        endutxent()
-        return latest
-    }
-
-    /// The text at the start of a fixed field, up to its first empty byte.
-    private static func text(in bytes: UnsafeRawBufferPointer) -> String {
-        var characters: [UInt8] = []
-        for byte in bytes {
-            if byte == 0 {
-                break
-            }
-            characters.append(byte)
-        }
-        return String(decoding: characters, as: UTF8.self)
     }
 }
