@@ -441,6 +441,48 @@ class RealWindowsHelpTests(unittest.TestCase):
         self.assertIn("<kbd>Ctrl+Shift+D</kbd>", text)
 
 
+class RealCodexFirstSessionTests(unittest.TestCase):
+    """Codex on a PC cannot change a page in the session where it asks to set
+    up protection (#1243, ruling 351.1, page fifty-one's 1a): Windows' Help
+    says so in step 4 and under "If it does not work". The Mac's Help does not,
+    because Codex asks nothing of the kind there."""
+
+    STEP = (
+        "The first time you use Codex on this PC, it asks you to set up protection for your files. "
+        "Answer it, then end the session and open Codex again. It cannot change your pages until you do. "
+        "If you are signed out, the assistant asks you to sign in. Plantoir answers none of these for you."
+    )
+    ENTRY = (
+        "Codex says it cannot read or change your pages. "
+        "This happens in the session where Codex asked you to set up protection for your files. "
+        "End that session and choose Course \u25b8 Revise With \u25b8 Codex\u2026 again. Then ask for the change again."
+    )
+
+    def words_of_the_page(self, form: str, page: str) -> str:
+        """The page's words as its reader sees them: no tags, single spaces."""
+        folder = tempfile.mkdtemp(prefix="plantoir-help-codex-")
+        self.addCleanup(shutil.rmtree, folder)
+        out = Path(folder) / "Plantoir.help"
+        code, output = run_build([form, str(out)])
+        self.assertEqual(code, 0, output)
+        found = list(out.rglob(page))
+        self.assertEqual(len(found), 1, str(found))
+        text = html.unescape(re.sub(r"<[^>]+>", "", found[0].read_text(encoding="utf-8")))
+        return " ".join(text.split()).replace("\u2019", "'")
+
+    def test_windows_help_says_codex_must_be_opened_again_in_both_places(self) -> None:
+        words = self.words_of_the_page("--windows", "revise-with.html")
+        self.assertEqual(words.count(self.STEP), 1, "step 4 does not say it")
+        self.assertEqual(words.count(self.ENTRY), 1, "'If it does not work' does not say it")
+        self.assertNotIn("Plantoir answers neither for you.", words)
+
+    def test_the_macs_help_says_nothing_of_it(self) -> None:
+        words = self.words_of_the_page("--mac", "revise-with.html")
+        self.assertIn("If you are signed out, the assistant asks you to sign in. Plantoir answers neither for you.", words)
+        self.assertNotIn("set up protection", words)
+        self.assertNotIn("Codex says it cannot", words)
+
+
 class RealSheetWordTests(unittest.TestCase):
     """Ruling 222.17, on the real help/: a PC's Help says dialog everywhere
     and a Mac's says sheet, from one text."""

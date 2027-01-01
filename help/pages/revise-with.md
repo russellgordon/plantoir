@@ -32,7 +32,6 @@ keywords:
 - trust folder
 - sign in
 - Add a section to
-windowsNeedsNoRun: The one Mac run left names the Mac's terminal programs; the step before it already says that a terminal window opens.
 description: Open Claude, Codex or GitHub Copilot on a course from the Revise With menu, and what the course cannot do while that session is open.
 ---
 Revise With opens an outside assistant on a course: Claude, Codex or GitHub Copilot. The assistant starts in a terminal window, already told which course you are working on. You type to it there. Plantoir needs no assistant, and everything in the rest of Help is done without one.
@@ -55,7 +54,14 @@ alt: The Course menu with Revise With open and the item for Claude marked.
 The window is a Terminal window, or an iTerm window when iTerm is already running.
 {{/mac}}
 
+{{mac}}
 4. Answer the assistant's own questions, if it has any. The first time it starts in a folder, Claude Code or GitHub Copilot asks whether to trust the folder. If you are signed out, the assistant asks you to sign in. Plantoir answers neither for you.
+{{/mac}}
+
+{{windows}}
+4. Answer the assistant's own questions, if it has any. The first time it starts in a folder, Claude Code or GitHub Copilot asks whether to trust the folder. The first time you use Codex on this {{machine}}, it asks you to set up protection for your files. Answer it, then end the session and open Codex again. It cannot change your pages until you do. If you are signed out, the assistant asks you to sign in. Plantoir answers none of these for you.
+{{/windows}}
+
 5. Read the assistant's first reply, then type what you want changed, in your own words.
 6. Read the plan it shows you, and agree or say what to change.
 7. End the session when you are done. Type `/exit`, or close the window.
@@ -127,4 +133,7 @@ If you already have a file of your own by one of those names, Plantoir asks befo
 - **The items are greyed.** A session is already open on the course, or the course is kept for reference, which no assistant is opened on. They are also greyed while the assistant that runs on this {{machine}} has its window open on the course. Close that window first. In the Course menu the items are also greyed while a section's row is selected: use the Section menu.
 - **The item for the Local AI Assistant is greyed in the Course menu.** It always is. See [The local assistant](page:local-assistant).
 - **Plantoir says the course is already being revised.** A session is open on it. Finish that session, then start again.
+{{windows}}
+- **Codex says it cannot read or change your pages.** This happens in the session where Codex asked you to set up protection for your files. End that session and choose {{menu:courseReviseWithCodex}} again. Then ask for the change again.
+{{/windows}}
 - **An alert titled {{control:outsideAssistantClaudeDidNotOpenTitle}} appears.** Plantoir could not start the session. If the assistant was updated or moved recently, quitting Plantoir and opening it again may be enough. The alerts for the other two are titled {{control:outsideAssistantCodexDidNotOpenTitle}} and {{control:outsideAssistantGitHubCopilotDidNotOpenTitle}}.
