@@ -59,8 +59,20 @@ const open = (figures, website = () => 200) => {
       page.speakersOpened += 1
     }
   }
+  // `website` is asked each time, so it can answer a sound's own request and
+  // the judgements' later question differently.
   class XMLHttpRequest {
-    open() {}
+    listeners = {}
+    addEventListener(kind, listener) {
+      this.listeners[kind] = listener
+    }
+    open(method, address) {
+      this.path = new URL(address).pathname.slice(1)
+    }
+    send() {
+      this.status = website(this.path) ?? 0
+      this.listeners.loadend?.()
+    }
   }
   const page = { speakersOpened: 0, asked }
   const window = {
@@ -152,9 +164,28 @@ page = open([model(opens)])
 await page.settle()
 expect("a page with no tune keeps its own sound", new page.window.AudioContext() && page.speakersOpened === 1, page.speakersOpened)
 
-const fails = (...sounds) => (figure) => {
-  for (const sound of sounds) new page.window.XMLHttpRequest().open("GET", sound)
-  figure.dataset.musicState = "failed"
+// As abcjs does: each sound is asked for once on a page, and its answer, a
+// failed one too, is kept for every later Play.
+const loads = (...sounds) => {
+  const kept = new Map()
+  return (figure) => {
+    for (const sound of sounds) {
+      if (kept.has(sound)) continue
+      const request = new page.window.XMLHttpRequest()
+      request.open("GET", sound)
+      request.send()
+      kept.set(sound, request.status === 200)
+    }
+    if ([...kept.values()].includes(false)) figure.dataset.musicState = "failed"
+    else plays(figure)
+  }
+}
+const fails = (...sounds) => {
+  const load = loads(...sounds)
+  return (figure) => {
+    load(figure)
+    figure.dataset.musicState = "failed"
+  }
 }
 const tuneAnswered = async (website, ...sounds) => {
   page = open([tune(fails(...sounds))], website)
@@ -171,10 +202,17 @@ expect("a tune whose sound had no answer is not broken", said === "tune 1 wait",
 presses = 0
 page = open([tune((figure) => {
   presses += 1
-  presses === 1 ? fails(SOUND)(figure) : plays(figure)
+  presses === 1 ? fails()(figure) : plays(figure) // its engine, which is asked for again
 })])
 said = states(await page.settle())
 expect("a tune whose connection dropped for a moment is pressed once more, and plays", said === "tune 1 ok" && presses === 2, [said, presses])
+
+for (const [what, first] of [["dropped", null], ["was refused by a busy website", 503]]) {
+  let asked = 0
+  page = open([tune(loads(SOUND))], (path) => (path.endsWith("C4.mp3") && (asked += 1) === 1 ? first : 200))
+  said = states(await page.settle())
+  expect(`a tune whose sound ${what} for a moment is not broken`, said === "tune 1 wait" && asked === 2, [said, asked])
+}
 
 page = open([tune(plays), element(), tune(plays)])
 items = await page.settle()

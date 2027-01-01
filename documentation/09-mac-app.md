@@ -1504,7 +1504,10 @@ says which build it is: the build's id stays outside `public/`.
 one model at a time, and read the page's own state: its turning buttons are
 shown once it has been drawn. The page says "could not be opened" of a dropped
 connection as well, so it is believed only once the website has answered for
-every file the viewer needs, and the button, pressed once more, has failed again. Before a tune's Play, the page's `AudioContext` is
+every file the viewer needs, and the button, pressed once more, has failed again. A tune's sound that did not come is
+different: abcjs keeps the failed answer for as long as the page is open, so Play again
+cannot mend it, and the tune is awaited (could not be checked), never broken, unless
+the website says the sound is gone. Before a tune's Play, the page's `AudioContext` is
 replaced by an `OfflineAudioContext`: abcjs fetches and reads every sound and
 runs its timing, and there is no speaker for it to reach, whatever
 the web view does about sound, and a Mac with none plays it too. The two rows carry

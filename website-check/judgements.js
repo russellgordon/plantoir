@@ -80,7 +80,9 @@
   // The same for a model or a tune, whose page says it of a connection that
   // dropped as well. So it is not believed while a file the thing needs has no
   // answer; and when every one is there, which a connection that dropped and
-  // came back looks like too, the button is pressed once more.
+  // came back looks like too, the button is pressed once more. Not for a sound
+  // that did not come: the player keeps that answer and never asks again, so
+  // the tune is not judged on this page.
   const refused = (key, button, words, addresses) => {
     const said = saidSo(key, words)
     if (said?.state !== "broken") return said
@@ -88,6 +90,7 @@
     const answers = addresses.map((address) => answerFor(address))
     if (answers.some(isGone)) return { state: "broken", reason: "a file is not on the website" }
     if (!answers.every(isThere)) return { state: "wait", reason: "the website has not answered for its files" }
+    if (addresses.some((address) => soundsThatDidNotCome.has(address))) return { state: "wait", reason: "a sound did not come" }
     if (pressedAgain.has(key)) return said
     pressedAgain.add(key)
     pressedAt.delete(key)
@@ -294,11 +297,15 @@
   // Every sound the page asks the website for, kept as it asks: a browser's own
   // list leaves out the ones that never came.
   const soundsAskedFor = new Set()
+  const soundsThatDidNotCome = new Set()
   const noteTheSoundsAskedFor = () => {
     const open = XMLHttpRequest.prototype.open
     XMLHttpRequest.prototype.open = function (method, address, ...others) {
       const asked = new URL(address, location.href).href
       if (asked.endsWith(".mp3")) soundsAskedFor.add(asked)
+      this.addEventListener("loadend", () => {
+        if (soundsAskedFor.has(asked) && !isThere(this.status)) soundsThatDidNotCome.add(asked)
+      })
       return open.call(this, method, address, ...others)
     }
   }
