@@ -53,19 +53,8 @@ public class HelpMenuWordsTests
     /// <summary>Every path in the menu bar, with the key it carries or null.</summary>
     private static Dictionary<string, string?> MenuBar()
     {
-        var paths = new Dictionary<string, string?>();
         string menus = Source("MainWindow.Menus.cs");
-        string source = menus + Source("MainWindow.EditMenu.cs");
-
-        // File, Edit, Course, View and Help: one Add(...) statement for each item.
-        foreach (Match line in Regex.Matches(source, @"\bAdd\((file|edit|course|view|help), ([^;]*?), ""\w+"", ([^;]*);"))
-        {
-            string menu = line.Groups[1].Value;
-            string written = line.Groups[2].Value;
-            string title = written.StartsWith('"') ? written.Trim('"') : NamedTitles[written];
-            var key = Regex.Match(line.Groups[3].Value, @"""((?:Ctrl|Alt)\+[^""]+|F\d+)""");
-            paths[char.ToUpperInvariant(menu[0]) + menu[1..] + Separator + title] = key.Success ? key.Groups[1].Value : null;
-        }
+        Dictionary<string, string?> paths = AddedItems(menus + Source("MainWindow.EditMenu.cs"));
 
         // The submenus of File and Course, each made on a line of its own.
         Assert.Contains("_openRecentMenu = new MenuFlyoutSubItem { Text = \"Open Recent\" };", menus);
@@ -106,6 +95,37 @@ public class HelpMenuWordsTests
         Assert.Contains("rename.KeyboardAccelerators.Add(_courseRenameKey);", menus);
         Assert.True(paths.ContainsKey("Course ▸ Rename"));
         paths["Course ▸ Rename"] = "F2";
+        return paths;
+    }
+
+    /// <summary>
+    /// The items of File, Edit, Course, View and Help, one <c>Add(...)</c>
+    /// statement each, with the key each carries or null: the key its
+    /// <c>Add</c> registers, or the one a <c>ShowTheKey(item, "key")</c> line
+    /// draws beside it without registering it (#949 E3b).
+    /// </summary>
+    private static Dictionary<string, string?> AddedItems(string source)
+    {
+        var paths = new Dictionary<string, string?>();
+        var pathOfItem = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (Match line in Regex.Matches(source, @"(?:\b(\w+) = )?\bAdd\((file|edit|course|view|help), ([^;]*?), ""\w+"", ([^;]*);"))
+        {
+            string menu = line.Groups[2].Value;
+            string written = line.Groups[3].Value;
+            string title = written.StartsWith('"') ? written.Trim('"') : NamedTitles[written];
+            string path = char.ToUpperInvariant(menu[0]) + menu[1..] + Separator + title;
+            var key = Regex.Match(line.Groups[4].Value, @"""((?:Ctrl|Alt)\+[^""]+|F\d+)""");
+            paths[path] = key.Success ? key.Groups[1].Value : null;
+            if (line.Groups[1].Success) pathOfItem[line.Groups[1].Value] = path;
+        }
+
+        foreach (Match call in Regex.Matches(source, @"(?<!void )\bShowTheKey\(([^;]*)\);"))
+        {
+            var shown = Regex.Match(call.Groups[1].Value, @"^(\w+), ""([^""]+)""$");
+            Assert.True(shown.Success && pathOfItem.ContainsKey(shown.Groups[1].Value),
+                        $"{call.Value} shows a key, and this test cannot tell which menu item's or which key");
+            paths[pathOfItem[shown.Groups[1].Value]] = shown.Groups[2].Value;
+        }
         return paths;
     }
 
@@ -274,6 +294,40 @@ public class HelpMenuWordsTests
                                    new Dictionary<string, string?> { ["File ▸ Right"] = "Ctrl+R" });
         Assert.Equal("both: the menu bar has no \"Edit ▸ On Both\"", string.Join("\n", wrong));
         Assert.Equal("pcHole", string.Join("\n", holes));
+    }
+
+    /// <summary>
+    /// A key drawn by a <c>ShowTheKey</c> line is its item's, in any menu, and
+    /// Help is held to it: another key named in Help, a key on an item that
+    /// shows none, and a shown key Help leaves out are each wrong.
+    /// </summary>
+    [Fact]
+    public void AKeyShownBesideAnItemIsTheKeyHelpMustName()
+    {
+        const string source = """
+            _first = Add(edit, "First", "editFirst", null, null, () => Use(1));
+            _second = Add(view, "Second", "viewSecond", null, null, () => Use(2));
+            _third = Add(edit, "Third", "editThird", null, null, () => Use(3));
+            Add(file, "Fourth", "fileFourth", null, Key(VirtualKey.D, VirtualKeyModifiers.Control, "Ctrl+D"), () => Use(4));
+            _fifth = Add(edit, "Fifth", "editFifth", null, null, () => Use(5));
+            ShowTheKey(_first, "Ctrl+A");
+            ShowTheKey(_second, "Ctrl+B");
+            ShowTheKey(_fifth, "Ctrl+E");
+            private static void ShowTheKey(MenuFlyoutItem item, string key) => item.KeyboardAcceleratorTextOverride = key;
+            """;
+        const string outline = """{ "sections": [ { "pages": [ { "id": "page" } ] } ] }""";
+        const string menuPaths = """
+            { "entries": {
+              "first": { "windows": "Edit ▸ First", "windowsKey": "Ctrl+A" },
+              "second": { "windows": "View ▸ Second", "windowsKey": "Ctrl+Shift+B" },
+              "third": { "windows": "Edit ▸ Third", "windowsKey": "Ctrl+C" },
+              "fourth": { "windows": "File ▸ Fourth", "windowsKey": "Ctrl+D" },
+              "fifth": { "windows": "Edit ▸ Fifth" } } }
+            """;
+        var (wrong, _) = Judge([("page", "Choose {{menu:first}}.")], outline, menuPaths, AddedItems(source));
+        Assert.Equal(["second: \"View ▸ Second\" carries Ctrl+B in the menu bar and Ctrl+Shift+B in Help",
+                      "third: \"Edit ▸ Third\" carries no key in the menu bar and Ctrl+C in Help",
+                      "fifth: \"Edit ▸ Fifth\" carries Ctrl+E in the menu bar and no key in Help"], wrong);
     }
 
     [Fact]

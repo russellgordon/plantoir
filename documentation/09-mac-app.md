@@ -6268,6 +6268,49 @@ comments 12:58-14:22 UTC), landed on `issue/715-graph-and-key-rules`:
   more room than that. Known, not fixed (#737 review): a guard that asks
   `ps -p` still counts a zombie process in the instant before it is reaped.
 
+**Papers with code, marks in a column, and task cards (#1262, #1265, #1264,
+v2.0.0).** What the handouts skill gained so that its papers look like the
+owner's own. The layout is his; every question, program and card is new.
+
+- **Coloured code** is `patterns/code.tex`, a block to copy into a starter's
+  preamble. It does not use `minted`. Version 2.6 is carried, but it looks for
+  Pygments with `which ... && touch ...` on a Mac and other commands on
+  Windows, and says nothing about a line too wide for its box. Here `fancyvrb` writes each piece of code to
+  a file, ONE command (`\colourcode`) runs `pygmentize` on it, and the result
+  is read back. The `xcode` colours are written out once for the page by
+  `pygmentize -S`. No pipe and no Unix-only command, so it
+  should run on a PC too (not yet run there). A block of code is read line by line, and so cannot
+  sit inside another macro's argument (`\cd` can): `savecode` and `\showcode` are for
+  that.
+- **An answer never stands in the code of a question.** The first version
+  wrote `\codeblank{answer}{3cm}` inside the block. Pygments finds strings
+  before it looks between the `~` signs, so an answer that held a
+  quotation mark made no blank, and the students' copy printed the macro,
+  answer included (review M2). Now `saveanswer` keeps the answer by name, in
+  memory and as typed, and `\codeblank{name}{3cm}` names it. The blanks written
+  and the blanks made are counted, and a difference stops the page.
+  `\answercode{name}` shows saved lines in the key, so Swift's braces and a
+  Python name's underscore need nothing. Every piece of code has a numbered
+  file, whatever name it was saved under.
+- **What TeX passes over in silence stops the page instead**, each with one
+  line that says what to do: `code-width`, `code-height` (a block longer than a
+  page), `code-blank`, `code-name`, `code-colour` (Pygments missing, refused or
+  given an unknown language), `card-height`, `card-title`, `card-sheet` (a side
+  of a sheet on two pages would put later backs behind the wrong cards),
+  `grid-size` and `half-sheet`. The commands end in `|| echo stopped`, which
+  both shells know: without it Tectonic stops first, with a line that does not
+  say what to do.
+- **The marks column** replaces the reversed margin note of #631: `\score`
+  joins the list label, so a box can start the question on the same line, and
+  `\pagemarks` heads the column. `\slashtotal{K 10}` replaces
+  `\totals{...}`; `check_kit.py` reads the new form only.
+  Every question keeps its own `\score`, where the owner's tests may print one
+  for a whole part, because the kit is compared question by question.
+- **Task cards** are `starters/Task Cards.tex`: each card is defined once
+  and placed by key, and the sheets set the backs in mirrored order.
+- `test_every_package_used_is_one_plantoir_carries` reads #1254's
+  `support/typesetting/warm/files.txt` and is skipped until that is merged.
+
 **Lettered parts hang, and questions are worded plainly (#754, v2.0.0).**
 Ruled 2026-11-09, written into the skill on 2026-11-12. On a quiz or test a part a), b),
 c) that runs to more than one line hangs under its first word, as a

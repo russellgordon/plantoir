@@ -7,7 +7,7 @@
 \documentclass[11pt]{article}
 % A wider left margin holds the marks column. A test may use legalpaper.
 \usepackage[letterpaper, left=1.35in, right=0.75in, top=1.05in, bottom=0.9in,
-            headheight=14pt, headsep=0.3in, marginparwidth=0.75in, marginparsep=0.15in]{geometry}
+            headheight=14pt, headsep=0.3in]{geometry}
 \usepackage{lmodern}
 \usepackage[T1]{fontenc}
 \usepackage{amsmath, amssymb}
@@ -17,6 +17,8 @@
 \usepackage{lastpage}
 \usepackage{needspace}
 \usepackage{array}
+\usepackage[normalem]{ulem}   % the underlined Marks heading
+\usepackage{tikz}         % the slash totals, and the ring round a right answer
 \usepackage{collcell}     % the C column's minus-sign warning (below)
 \usepackage{nicematrix}   % tables: every rule drawn after the heading's shade (the handouts skill's section 9)
 \definecolor{tablehead}{RGB}{225,232,245}   % a table's heading row
@@ -101,29 +103,49 @@
 \setlength{\parindent}{0pt}
 
 % ---------- Marks ----------
-% \score{K 10} prints "/ K 10" in the marks column, beside the question.
-\reversemarginpar
-% \leavevmode starts the question's line first, so the note sits on it.
-\newcommand{\score}[1]{\leavevmode\marginpar{\strut\raggedleft\small\sffamily\color{gray}\rule[-0.15em]{0.9cm}{0.4pt}\,/\,#1}}
-% The category totals, slash-style, under the title
-\newcommand{\totals}[1]{{\sffamily #1}}
+% The marks column is the left margin: it starts where the corners do and is
+% \markscol wide. \pagemarks prints its heading, once at the top of each page;
+% \score{K 4} prints a question's marks in it, level with the question's first
+% line; \slashtotal{K 10} is a category's total beside the title, with room
+% above the slash for the mark earned.
+\newlength{\markscol}
+\setlength{\markscol}{0.6in}
+\makeatletter
+\newcommand{\inmarkscolumn}[1]{\llap{\makebox[\dimexpr\markscol+\@totalleftmargin\relax][l]{\bfseries\sffamily #1}}}
+% Right after a question's number, the marks join the number, so that a graph,
+% a table or a box of code can start the question on the same line.
+\newcommand{\score}[1]{\if@inlabel\global\setbox\@labels\hbox{\inmarkscolumn{#1}\unhbox\@labels}%
+  \else\leavevmode\inmarkscolumn{#1}\fi\ignorespaces}
+\makeatother
+\newcommand{\pagemarks}{\leavevmode\inmarkscolumn{\uline{Marks}}\par\smallskip}
+\newcommand{\slashtotal}[1]{%
+  \begin{tikzpicture}[baseline=0pt]
+    \draw[line width=0.9pt] (0,-0.02) -- (0.5,0.55);
+    \node[anchor=base west, inner sep=0pt, font=\large\bfseries\sffamily] at (0.3,-0.18) {#1};
+  \end{tikzpicture}\hspace{0.9em}}
+% The heading of a part: its name, then a grey line with its category and what
+% to do.
+\newcommand{\parthead}[2]{\roomfor{6\baselineskip}{\large\bfseries\sffamily #1}\par\smallskip
+  {\color{why}\sffamily #2}\par\smallskip}
 
 % ---------- Solutions: working dark blue, balancing steps light red ----------
 \definecolor{why}{gray}{0.4}
 \definecolor{working}{RGB}{20,50,140}
 \definecolor{balance}{RGB}{225,110,110}
-\newcommand{\work}[1]{{\color{working}#1}}
-\newcommand{\bal}[1]{{\color{balance}#1}}
+% These print in the key alone, wherever they are written: a question's copy
+% never shows working, a side note or a mark.
+\newcommand{\work}[1]{\onlya{{\color{working}#1}}}
+\newcommand{\bal}[1]{\onlya{{\color{balance}#1}}}
 % A side note beside a line of working in the full solutions, always red (the
 % skill's section 6): \stepnote{divide by 2}, after && in an alignedat.
 \definecolor{stepred}{RGB}{200,30,30}
-\newcommand{\stepnote}[1]{\text{\small\sffamily\color{stepred}#1}}
+\newcommand{\stepnote}[1]{\onlya{\text{\small\sffamily\color{stepred}#1}}}
 % The marking key, in grey on the Solutions copy only (the skill's section 6).
 % \markflag{K} stands beside each line of working that earns a mark, inside or
 % outside mathematics; \markernote{...} goes under the answer: what earns each
 % mark, what earns half, what follows through from an earlier slip.
-\newcommand{\markflag}[1]{\text{\quad\normalfont\scriptsize\sffamily\color{gray}#1\,\checkmark}}
-\newcommand{\markernote}[1]{\par\smallskip{\small\itshape\color{gray}#1\par}}
+\newcommand{\markflag}[1]{\onlya{\text{\quad\normalfont\scriptsize\sffamily\color{gray}#1\,\checkmark}}}
+\newcommand{\markernote}[1]{\onlya{\par\smallskip{\small\itshape\color{gray}#1\par}}}
 % Three tints that each mean one thing on every sheet of a unit, and nothing
 % else (the handouts skill's section 16). Each is lighter than the one before, so
 % they still differ on a black and white copy.
@@ -138,8 +160,8 @@
 
 % Numbered questions
 \newenvironment{questions}
-  {\begin{list}{}{\setlength{\leftmargin}{2.2em}\setlength{\labelwidth}{1.8em}
-                  \setlength{\labelsep}{0.4em}\setlength{\itemsep}{0.9em}}}
+  {\begin{list}{}{\setlength{\leftmargin}{1.9em}\setlength{\labelwidth}{1.9em}
+                  \setlength{\labelsep}{0pt}\setlength{\itemsep}{0.9em}}}
   {\end{list}}
 % \roomfor is needspace's test with a neutral break (the handout starter
 % says why: the package's \penalty-100 ends pages early on a ragged bottom).
@@ -148,7 +170,21 @@
   \dimen@ii\pagegoal\advance\dimen@ii-\pagetotal
   \ifdim\dimen@>\dimen@ii\ifdim\dimen@ii>\z@\vfil\fi\penalty-\@M\fi\endgroup}
 \makeatother
-\newcommand{\q}[2][5]{\roomfor{#1\baselineskip}\item[\textbf{#2.}]}
+\newcommand{\q}[2][5]{\roomfor{#1\baselineskip}\item[{\makebox[\labelwidth][l]{\bfseries\sffamily #2.}}]}
+
+% ---------- Multiple choice ----------
+% \ch{a}{...} is an option and \rch{b}{...} the right one, ringed in the
+% solutions. \optsrow sets four in a row, \optsgrid two by two, \optsstack one
+% under another. Inside them, code stays plain: \cdplain, never \cd.
+\newcommand{\chletter}[1]{\makebox[1.7em][l]{\sffamily\bfseries (#1)}}
+\newcommand{\ch}[2]{\hangindent=1.7em\hangafter=1\chletter{#1}#2}
+\newcommand{\rch}[2]{\ifanswers\hangindent=1.7em\hangafter=1\makebox[1.7em][l]{\smash{\tikz[baseline=(c.base)]\node[circle,
+  draw=working, line width=1.1pt, inner sep=0.5pt, minimum size=1.35em, text=working, font=\sffamily\bfseries](c){#1};}}%
+  {\color{working}#2}\else\ch{#1}{#2}\fi}
+\newcommand{\optcell}[2]{\parbox[t]{#1\linewidth}{\raggedright #2\strut}}
+\newcommand{\optsrow}[4]{\par\smallskip\optcell{0.24}{#1}\hfill\optcell{0.24}{#2}\hfill\optcell{0.24}{#3}\hfill\optcell{0.24}{#4}\par}
+\newcommand{\optsgrid}[4]{\par\smallskip\optcell{0.48}{#1}\hfill\optcell{0.48}{#2}\par\smallskip\optcell{0.48}{#3}\hfill\optcell{0.48}{#4}\par}
+\newcommand{\optsstack}[4]{\par\smallskip\optcell{1}{#1}\par\optcell{1}{#2}\par\optcell{1}{#3}\par\optcell{1}{#4}\par}
 
 \settasks{label=\alph*), label-width=1.4em, item-indent=1.8em, after-item-skip=0.35em}
 
@@ -169,18 +205,30 @@
 \newcommand{\qpart}[2]{\par\begingroup\setlength{\leftskip}{\partindent}\noindent\llap{\qlabel{#1}}\ignorespaces#2\par\endgroup}
 \newcommand{\partbox}[4]{\par\noindent\begin{minipage}[t][#1][t]{\linewidth}
   \setlength{\leftskip}{\partindent}\noindent\llap{\qlabel{#2}}\ignorespaces#3\par
-  \onlya{\work{#4}\par}\end{minipage}\par}
+  \onlya{\smallskip\work{#4}\par}\end{minipage}\par}
 
 \begin{document}
 
-{\LARGE\bfseries\sffamily \doctitle}\par
-\medskip
-{\color{why} \qa{Show all your work. Answers without work may not earn full marks.}{Marking key.}}\par
+{\Large\bfseries\sffamily \quiztitle}\hfill\slashtotal{K 6}\slashtotal{A 3}\slashtotal{T 5}\par
 \smallskip
-\totals{K \rule[-0.15em]{0.8cm}{0.4pt}\,/\,4 \quad A \rule[-0.15em]{0.8cm}{0.4pt}\,/\,3 \quad T \rule[-0.15em]{0.8cm}{0.4pt}\,/\,5}
+\qa{{\color{why}\sffamily 14 marks \,$\cdot$\, 30 minutes \,$\cdot$\, Show all your work.}}{{\sffamily\bfseries\color{working}Solutions} {\color{why}\sffamily \,$\cdot$\, Marking key.}}\par
+\medskip
+\pagemarks
+\parthead{Part A: Multiple choice}{Knowledge and Understanding \,$\cdot$\, Circle the letter of the one best answer.}
 
 \begin{questions}
-\q{1}\score{K 4} Solve each equation.
+\q{1}\score{K 1} Which expression means ``5 less than twice a number $n$''?
+\optsrow{\ch{a}{$5 - 2n$}}{\rch{b}{$2n - 5$}}{\ch{c}{$2(n - 5)$}}{\ch{d}{$5n - 2$}}
+
+\q{2}\score{K 1} What is the value of $3x + 4$ when $x = 2$?
+\optsrow{\ch{a}{$9$}}{\ch{b}{$36$}}{\rch{c}{$10$}}{\ch{d}{$18$}}
+\end{questions}
+
+\medskip
+\parthead{Part B: Solve}{Knowledge and Understanding, and Application \,$\cdot$\, Show each step of your work.}
+
+\begin{questions}
+\q{3}\score{K 4} Solve each equation.
 \begin{tasks}(2)
   \task $x + 5 = 12$\answerroom{1.7cm}{%
     \smallskip
@@ -197,7 +245,7 @@
 \end{tasks}
 \answerroom{1.2\baselineskip}{\markernote{Each part: one mark for the step, one for the answer. The answer alone earns one.}}
 
-\q{2}\score{A 3} A taxi charges \$4 plus \$2 for each kilometre. How far can you ride for \$20?
+\q{4}\score{A 3} A taxi charges \$4 plus \$2 for each kilometre. How far can you ride for \$20?
 \answerroom{10.5\baselineskip}{%
 \smallskip
 \work{$\begin{aligned}
@@ -210,8 +258,14 @@
 \work{You can ride 8 km.}\markflag{A}
 \markernote{One mark each for the equation, the solution and the sentence. A wrong equation
 solved correctly keeps the last two marks. A sentence with no unit earns half.}}
+\end{questions}
 
-\q[12]{3}\score{T 5} A garden bed is a rectangle. Its width is $w$ metres. Its length is 3 m more than its width.
+\newpage
+\pagemarks
+\parthead{Part C: Think it through}{Thinking \,$\cdot$\, Show each step of your work.}
+
+\begin{questions}
+\q[12]{5}\score{T 5} A garden bed is a rectangle. Its width is $w$ metres. Its length is 3 m more than its width.
 \partbox{2.2cm}{a}{Write the area of the bed as an expression in $w$. Write the expression in factored form, then in expanded form.}{$\begin{aligned}
   A &= w(w + 3) \markflag{T} \\
     &= w^2 + 3w \markflag{T}
