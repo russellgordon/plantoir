@@ -15,6 +15,9 @@ struct PlanShareSheet: View {
 
     let planRunner: PlanShareRunner
 
+    /// The app's settings, or a test's own.
+    let settings: AppSettings
+
     /// Whether the launcher's own output shows, on the steps that have it.
     @State var isShowingDetails: Bool = false
 
@@ -54,7 +57,7 @@ struct PlanShareSheet: View {
             case .usernameAndPassword:
                 PlanShareUsernameAndPasswordStep(planRunner: planRunner)
             case .working:
-                PlanShareWorkingStep(planRunner: planRunner, isShowingDetails: $isShowingDetails)
+                PlanShareWorkingStep(planRunner: planRunner, isShowingDetails: $isShowingDetails, settings: settings)
             case .credential:
                 if let request = planRunner.runner.pendingCredentialRequest {
                     PlanShareCredentialStep(planRunner: planRunner, request: request)

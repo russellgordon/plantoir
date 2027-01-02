@@ -15,6 +15,9 @@ final class PlanShareSheetTests: XCTestCase {
     private var previousStore: ProblemReportStore = ActivityTrail.store
     private var screens: [ScreenUnderTest] = []
 
+    /// The settings the share bar is given, never the installed app's (#1270).
+    private var settingsStore: PreferenceStore = .theApps
+
     /// Stands in for another program working on the course.
     private var otherProgram: StrangerProcess?
 
@@ -28,6 +31,7 @@ final class PlanShareSheetTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         previousStore = ActivityTrail.store
         ActivityTrail.store = ProblemReportStore(folderURL: folder.appendingPathComponent("trail"))
+        settingsStore = TestDefaults.makeStore()
     }
 
     override func tearDown() async throws {
@@ -132,7 +136,7 @@ final class PlanShareSheetTests: XCTestCase {
         let course: Course = try course(launcher: launcher, savedLastName: savedLastName)
         let planRunner: PlanShareRunner = PlanShareRunner()
         let screen: ScreenUnderTest = ScreenUnderTest(showing: PlanShareBar(
-            course: course, folder: folder, planRunner: planRunner
+            course: course, folder: folder, settings: AppSettings(store: settingsStore), planRunner: planRunner
         ))
         screens.append(screen)
         planRunner.start(
@@ -899,7 +903,6 @@ final class PlanShareSheetTests: XCTestCase {
     /// "Stop this share?": Cancel lets the share go on; Stop Share ends it and
     /// puts everything back.
     func testStopShareStopsTheShareAndCancelLetsItGoOn() throws {
-        XCTAssertTrue(StopQuestion.share.isAsked(in: AppSettings.shared), "the question is turned off on this Mac")
         let opened = try start(.shareAgain, warns: false, launcher: """
             echo "$*" >> answers.txt
             case " $* " in
@@ -928,6 +931,29 @@ final class PlanShareSheetTests: XCTestCase {
         screen.wait("the sheet closes") { return screen.window.attachedSheet == nil }
         XCTAssertFalse(planRunner.runner.isRunning)
         XCTAssertTrue(answers().contains("--put-back --cancelled"), answers())
+    }
+
+    /// With the question turned off in the settings the bar was given, Cancel
+    /// stops the share at once.
+    func testCancelAsksNothingWhenTheGivenSettingsSaySo() throws {
+        TestDefaults.open(settingsStore).set(false, forKey: AppSettings.asksBeforeStoppingAShareKey)
+        let opened = try start(.shareAgain, warns: false, launcher: """
+            echo "$*" >> answers.txt
+            case " $* " in
+              *" --put-back "*) while [ ! -e back ]; do sleep 0.1; done; exit 0 ;;
+            esac
+            echo "PLANTOIR_PLAN_STEP: SNC2D sending"
+            trap 'exit 130' INT
+            read -r _
+            exit 1
+            """)
+        opened.screen.wait("the plans are sent") {
+            return opened.planRunner.runner.planShareSteps.contains(.sending)
+        }
+        opened.screen.press("taskCancelButton")
+        XCTAssertNotEqual(opened.planRunner.stopping, .no, "Cancel asked, or did nothing")
+        try letItPutThingsBack(opened.planRunner, on: opened.screen)
+        opened.screen.wait("the sheet closes") { return opened.screen.window.attachedSheet == nil }
     }
 
     /// Try Again, or Share Again after a Change Password, while another
@@ -1137,7 +1163,7 @@ final class PlanShareSheetTests: XCTestCase {
             }
         }
         let bar: String = try AccessibilityNamesTests.source("Views/Planning/PlanShareBar.swift")
-        XCTAssertTrue(bar.contains("PlanShareSheet(planRunner: planRunner)"))
+        XCTAssertTrue(bar.contains("PlanShareSheet(planRunner: planRunner, settings: settings)"))
     }
 
     /// The deploy's panel is its own again: nothing of a share is in it.

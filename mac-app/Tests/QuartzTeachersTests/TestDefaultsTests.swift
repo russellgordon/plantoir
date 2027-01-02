@@ -22,6 +22,28 @@ final class TestDefaultsTests: XCTestCase {
         )
     }
 
+    /// A store named by hand is refused where it is opened, by the helper and
+    /// by the app's own resolver, whatever the variable it came through.
+    func testAStoreNamedByHandIsRefused() {
+        let byHand: String = "MyTests-" + UUID().uuidString
+        XCTAssertFalse(TestDefaults.isOneOfThisRuns(byHand))
+        XCTAssertFalse(PlantoirDefaults.isKeptApart(suiteName: byHand))
+        let fromTheHelper: String = TestDefaults.makeStoreName()
+        XCTAssertTrue(TestDefaults.isOneOfThisRuns(fromTheHelper))
+        XCTAssertTrue(PlantoirDefaults.isKeptApart(suiteName: fromTheHelper))
+    }
+
+    /// The suite may not change the app's own store; a teacher always may,
+    /// and a test may change a store of its own.
+    func testOnlyATestIsRefusedTheAppsOwnStore() {
+        let own: UserDefaults = TestDefaults.make()
+        XCTAssertTrue(PlantoirDefaults.mayChange(own))
+        XCTAssertTrue(PlantoirDefaults.mayChange(own, isInsideTestBundle: true))
+        // Compared, never read or written.
+        XCTAssertFalse(PlantoirDefaults.mayChange(PlantoirDefaults.shared))
+        XCTAssertTrue(PlantoirDefaults.mayChange(PlantoirDefaults.shared, isInsideTestBundle: false))
+    }
+
     /// What the suite does as each test finishes: the store is cleared and
     /// its file is gone, though a handle on it is still held.
     func testAStoreIsGoneWhenItsTestEnds() throws {

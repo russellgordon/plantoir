@@ -288,18 +288,30 @@ nonisolated enum AgentGuidance {
 
     // MARK: - Functions: remembered answers
 
-    static func declinedSignature(forPath path: String, in defaults: UserDefaults = .standard) -> String? {
+    static func declinedSignature(
+        forPath path: String, in defaults: UserDefaults = PlantoirDefaults.defaultsOffTheMainActor(.theApps)
+    ) -> String? {
         let stored: [String: String] = (defaults.dictionary(forKey: declinedDefaultsKey) as? [String: String]) ?? [:]
         return stored[path]
     }
 
-    static func rememberDeclined(_ pending: PendingAppend, in defaults: UserDefaults = .standard) {
+    static func rememberDeclined(
+        _ pending: PendingAppend, in defaults: UserDefaults = PlantoirDefaults.defaultsOffTheMainActor(.theApps)
+    ) {
+        if !PlantoirDefaults.mayChange(defaults) {
+            return
+        }
         var stored: [String: String] = (defaults.dictionary(forKey: declinedDefaultsKey) as? [String: String]) ?? [:]
         stored[pending.fileURL.path] = signature(of: pending.body)
         defaults.set(stored, forKey: declinedDefaultsKey)
     }
 
-    static func forgetDeclined(forPath path: String, in defaults: UserDefaults = .standard) {
+    static func forgetDeclined(
+        forPath path: String, in defaults: UserDefaults = PlantoirDefaults.defaultsOffTheMainActor(.theApps)
+    ) {
+        if !PlantoirDefaults.mayChange(defaults) {
+            return
+        }
         var stored: [String: String] = (defaults.dictionary(forKey: declinedDefaultsKey) as? [String: String]) ?? [:]
         if stored.removeValue(forKey: path) != nil {
             defaults.set(stored, forKey: declinedDefaultsKey)

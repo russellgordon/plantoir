@@ -2043,6 +2043,9 @@ nonisolated struct UndoAppPreferences: UndoExternalPlaces, Sendable {
         guard let key = UndoAppPreferences.preferenceKey(target) else {
             return false
         }
+        if !PlantoirDefaults.mayChange(defaults) {
+            return false
+        }
         guard let value else {
             defaults.removeObject(forKey: key)
             return true

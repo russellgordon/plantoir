@@ -20649,6 +20649,19 @@ empty files had gathered); a path store's file is written at once and stays
 gone. `TemporaryFolderSweeper` removes each test's stores as it finishes, and
 the next run removes the folder of a run that was ended part way.
 
+Three more things hold it. `AppUpdates(defaults:)` has no default store, because
+`AppUpdates()` in a test removed the installed app's unanswered update offer on
+every run, and nothing in the test said so. A store named any other way than by
+`TestDefaults` stops the run where it is opened
+(`PlantoirDefaults.isKeptApart(suiteName:)`, `TestDefaults.isOneOfThisRuns(_:)`).
+And the models a test can reach while they hold the app's own store refuse to
+change it under the suite (`PlantoirDefaults.mayChange(_:)`).
+
+What is left: some tests still READ the app's store (the `.shared` rows of
+`testAllowances`, and a `WorkspaceModel()` given no store), and AppKit still
+writes its own keys there, which `AppKitBookkeepingGuard` puts back. A run ended
+part way can leave one of AppKit's behind.
+
 **REJECTED:** a distinct suite or an "application domain" launch argument (none
 exists, and no public API retargets `standardUserDefaults`, which is what
 AppKit writes through — `PlantoirDefaults` already moves OUR writes);

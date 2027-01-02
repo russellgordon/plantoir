@@ -11,7 +11,7 @@ struct PlanShareWorkingStep: View {
 
     @Binding var isShowingDetails: Bool
 
-    @State var asking: StopQuestionAsking = StopQuestionAsking(question: nil, settings: AppSettings.shared)
+    @State var asking: StopQuestionAsking
 
     @Environment(\.controlActiveState) var controlActiveState
 
@@ -40,6 +40,15 @@ struct PlanShareWorkingStep: View {
             isAskingToStop: asking.isAsking,
             windowIsKey: controlActiveState == .key
         )
+    }
+
+    // MARK: - Initializer
+
+    /// - Parameter settings: Where "Don't ask again" is read and remembered.
+    init(planRunner: PlanShareRunner, isShowingDetails: Binding<Bool>, settings: AppSettings) {
+        self.planRunner = planRunner
+        self._isShowingDetails = isShowingDetails
+        self._asking = State(initialValue: StopQuestionAsking(question: nil, settings: settings))
     }
 
     // MARK: - Body
