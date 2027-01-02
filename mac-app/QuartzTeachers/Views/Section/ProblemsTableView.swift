@@ -98,6 +98,7 @@ struct ProblemsTableView: View {
 
         let kindLeast: CGFloat
         let kind: CGFloat
+        let pageLeast: CGFloat
         let page: CGFloat
         let problem: CGFloat
     }
@@ -349,7 +350,7 @@ struct ProblemsTableView: View {
                 Text(tableRow.page)
                     .lineLimit(nil)
             }
-            .width(min: ProblemsTableView.pageColumnLeast, ideal: widths.page)
+            .width(min: widths.pageLeast, ideal: widths.page)
             TableColumn(SectionProblemsWording.columnProblem) { tableRow in
                 problemCell(tableRow)
             }
@@ -406,25 +407,35 @@ struct ProblemsTableView: View {
     /// narrower than its longest single word. The problem's own column comes
     /// first, to 160 points, then Kind to the width of its words; then Page
     /// has two fifths of the rest at most, so that a long page goes on to
-    /// another line and the problem keeps room for its repair button.
+    /// another line and the problem keeps room for its repair button. Page is
+    /// not narrower than its longest single word either, while the problem
+    /// keeps its 160: a window made narrower takes each column to its least.
     static func columnWidths(in width: CGFloat, rows: [ProblemsTableRow]) -> ColumnWidths {
         var kinds: [String] = []
         var kindWords: [String] = []
         var pages: [String] = []
+        var pageWords: [String] = []
         for row in rows {
             kinds.append(row.kindLabel)
             pages.append(row.page)
             for word in row.kindLabel.split(separator: " ") {
                 kindWords.append(String(word))
             }
+            // A line may end after the / of a path, as it may at a space.
+            for folder in row.page.split(separator: "/") {
+                for word in folder.split(separator: " ") {
+                    pageWords.append("\(word)/")
+                }
+            }
         }
         let room: CGFloat = width - includedColumnWidth - dateColumnWidth - clearOfTheColumns
         let kindLeast: CGFloat = widthHolding(kindWords)
-        let kind: CGFloat = max(kindLeast, min(widthHolding(kinds), room - pageColumnLeast - 160))
+        let pageLeast: CGFloat = max(pageColumnLeast, min(widthHolding(pageWords), room - kindLeast - 160))
+        let kind: CGFloat = max(kindLeast, min(widthHolding(kinds), room - pageLeast - 160))
         let rest: CGFloat = room - kind
-        let page: CGFloat = max(pageColumnLeast, min(widthHolding(pages), rest - 160, rest * 0.4))
+        let page: CGFloat = max(pageLeast, min(widthHolding(pages), rest - 160, rest * 0.4))
         let problem: CGFloat = max(problemColumnLeast, rest - page)
-        return ColumnWidths(kindLeast: kindLeast, kind: kind, page: page, problem: problem)
+        return ColumnWidths(kindLeast: kindLeast, kind: kind, pageLeast: pageLeast, page: page, problem: problem)
     }
 
     /// A column this wide cuts none of `words`, each on one line.

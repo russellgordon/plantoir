@@ -357,6 +357,23 @@ final class ProblemExplanationPaneTests: XCTestCase {
         }
     }
 
+    /// The window made narrower while the tab shows: the Page column keeps
+    /// room for its longest word, as it has when the tab opens at that width.
+    /// It was narrowed with the others, and broke "Photosynthesis" in two.
+    func testNoWordOfAPageIsBrokenWhenTheWindowIsMadeNarrower() throws {
+        let sidebar: CGFloat = WindowChrome.sidebarIdealWidth + WindowChrome.splitViewGutter
+        let table: NSTableView = try showTheTab(
+            size: NSSize(width: 972, height: 560), withARepair: true, pages: ["Concepts/Photosynthesis", "Concepts/Biodiversity"]
+        )
+        let needed: CGFloat = size(of: "Photosynthesis").width
+        for width in [972, 800, WindowChrome.minimumWindowWidth - sidebar] {
+            shownRecord?.width = width
+            host?.pump()
+            XCTAssertLessThanOrEqual(table.frame.width, width, "the list is wider than the tab at \(width)")
+            XCTAssertGreaterThanOrEqual(table.tableColumns[2].width, needed, "“Photosynthesis” is broken at \(width)")
+        }
+    }
+
     /// How much room `words` take in a column `width` wide.
     func size(of words: String, in width: CGFloat = 10_000, points: CGFloat = NSFont.systemFontSize) -> NSSize {
         return (words as NSString).boundingRect(
@@ -684,7 +701,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
 
     func showTheTab(
         longWords: Bool = false, size: NSSize = NSSize(width: 900, height: 560), underATabBar: Bool = false,
-        withARepair: Bool = false, longNames: Bool = false
+        withARepair: Bool = false, longNames: Bool = false, pages: [String] = []
     ) throws -> NSTableView {
         let made = try AssistFixture.makeRunner(surface: .menu)
         SectionProblems.shared.acknowledgementFolder = made.root.appendingPathComponent("answers", isDirectory: true)
@@ -696,6 +713,9 @@ final class ProblemExplanationPaneTests: XCTestCase {
             shownRows[1]["kind"] = "linksIntoHiddenPages"
             shownRows[1]["page"] = "Portfolios/Semester 1/What I learned about moving charges"
             shownRows[1]["name"] = "Leads to Portfolios/Semester 1/What I learned about moving charges and magnetic fields"
+        }
+        for (index, page) in pages.enumerated() {
+            shownRows[index]["page"] = page
         }
         let written: [String: Any] = written(rows: shownRows)
         let record: SectionProblemsRecord = try XCTUnwrap(
@@ -798,6 +818,9 @@ final class ShownRecord {
     var record: SectionProblemsRecord
     var repairs: Int = 0
 
+    /// How wide the tab is made, or as wide as the window.
+    var width: CGFloat? = nil
+
     // MARK: - Initializer
 
     init(_ record: SectionProblemsRecord) {
@@ -823,5 +846,6 @@ struct ProblemsOfAShownRecord: View {
                 shown.repairs += 1
             }
         )
+        .frame(width: shown.width)
     }
 }

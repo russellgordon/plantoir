@@ -1222,7 +1222,8 @@ Cloudflare Pages are (#1271).
 **Sizes:** the columns fit the smallest window with the widest sidebar, and the
 problem's own column has most of any more room (`columnWidths`). Nothing is cut
 with dots: words that do not fit go on to another line, Kind is never narrower
-than its longest word, and the repair button goes under the problem's words
+than its longest word, nor Page while the problem keeps 160 points (a window
+made narrower takes each column to its least), and the repair button goes under the problem's words
 where there is no room beside them. First found is as wide as the
 longest date of a year, because a date cut short says nothing. The two panes
 take 130 and 180 points at least, but never more than the tab has
