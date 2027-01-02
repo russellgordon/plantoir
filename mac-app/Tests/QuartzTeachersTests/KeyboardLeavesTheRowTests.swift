@@ -23,6 +23,10 @@ final class KeyboardLeavesTheRowTests: XCTestCase {
         case below
         /// The list's own scrolling area, which AppKit makes a stop.
         case scrollArea
+        /// The list's scroll bar, which AppKit makes a stop on a Mac that
+        /// always shows scroll bars (found 2027-01-01; it is not Plantoir's,
+        /// and it was there before the helper).
+        case scrollBar
         case nowhere
     }
 
@@ -352,6 +356,9 @@ final class KeyboardLeavesTheRowTests: XCTestCase {
         }
         if focused === table.enclosingScrollView || focused === table.enclosingScrollView?.contentView {
             return .scrollArea
+        }
+        if focused is NSScroller && focused.superview === table.enclosingScrollView {
+            return .scrollBar
         }
         print("KEYBOARD at a \(type(of: focused))")
         let list: NSView = table.enclosingScrollView ?? table
