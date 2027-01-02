@@ -993,6 +993,8 @@ Mermaid twice: first with Quartz's colours, to learn what Mermaid makes of them,
 with `everyKindsColours`. A shape keeps the colour Mermaid gave it when the page's words
 are 5 to 1 from it, and otherwise becomes lighter or darker in the same hue until they
 are 7 to 1. Nothing is changed for its looks alone.
+What Mermaid makes of them is read from `getSiteConfig()`: `getConfig()` still holds the
+last diagram's own theme line, and its colours went into every other diagram.
 - **Two things that mean something different are never alike.** The first mend gave
   every kind a few tints of the accents, and a Gantt chart's task under way and a
   finished one were both grey. To do is an outline, finished is grey, critical is red

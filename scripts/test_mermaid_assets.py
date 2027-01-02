@@ -365,6 +365,9 @@ class PatchTests(Workspace):
         self.assertEqual(once.count(build_site.MERMAID_TWO_LOOKS_MARKER), 1)
         self.assertIn('if (look === "dark") {', once)
         self.assertNotIn("getComputedStyle(document.documentElement)", once)
+        # The site's own colours, never the last diagram's theme line.
+        self.assertIn("mermaid.mermaidAPI.getSiteConfig().themeVariables", once)
+        self.assertNotIn(".getConfig()", once)
         own = Path(os.environ.get("PLANTOIR_QUARTZ_DIR") or "/opt/quartz") / "quartz/components/scripts/mermaid.inline.ts"
         if own.is_file():
             # Quartz's own file, in the image.
@@ -380,6 +383,14 @@ class PatchTests(Workspace):
             build_site.patch_mermaid_two_looks(self.path)
         self.assertEqual(self.text(), moved)
         self.assertIn("Could not give diagrams their light and dark looks", printed.getvalue())
+
+    def test_no_page_carries_a_print_mark_it_did_not_ask_for(self):
+        """Quartz writes this code into every page with a diagram, and a page that
+        did not ask to print carries nothing named data-plantoir (#454)."""
+        scripts = REPOSITORY / "support" / "quartz" / "components" / "scripts"
+        self.assertNotIn("data-plantoir", (scripts / "diagramLooks.ts").read_text(encoding="utf-8"))
+        for _, new in build_site._MERMAID_TWO_LOOKS_EDITS:
+            self.assertNotIn("data-plantoir", new)
 
     def test_a_file_that_changed_shape_is_left_alone_and_the_reason_given(self):
         changed = MERMAID_TS_V450.replace("11.4.0", "11.9.0")

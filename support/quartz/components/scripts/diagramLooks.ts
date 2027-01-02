@@ -12,7 +12,8 @@ export type Look = "light" | "dark"
 
 // On a diagram from the moment it is asked for until it is drawn in the look
 // asked for: what is in it until then may be the light drawing for the paper.
-export const DRAWING = "data-plantoir-drawing"
+// Not named as the print marks are: this code is in pages that did not ask to print (#454).
+export const DRAWING = "data-diagram-drawing"
 // The light drawing beside a diagram on a dark page (print.scss shows it on
 // paper in the diagram's place, and `display: none` keeps it from a screen, a
 // screen reader and the Tab key).

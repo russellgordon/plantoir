@@ -719,7 +719,7 @@ html.plantoir-printing-from-dark * {
 
 // While it is drawn, a diagram may hold the light drawing for the paper.
 @media screen {
-  code.mermaid[data-plantoir-drawing] {
+  code.mermaid[data-diagram-drawing] {
     visibility: hidden;
   }
 }

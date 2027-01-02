@@ -2345,7 +2345,7 @@ def _wire_print_theme(script_ts: Path) -> None:
         return
     for old, _ in _PRINT_THEME_EDITS:
         if text.count(old) != 1:
-            print("⚠️ Could not keep a page's light or dark look through a print: the site's dark-mode script has changed shape.")
+            print("⚠️ Could not keep a page's light or dark look through a print: the part of the site that switches light and dark has changed shape.")
             return
     for old, new in _PRINT_THEME_EDITS:
         text = text.replace(old, new)
@@ -7614,12 +7614,13 @@ import type { Look } from "./diagramLooks"
     ("window.getComputedStyle(document.documentElement).getPropertyValue(key)", "lookColour(key, look)"),
     ('const darkMode = document.documentElement.getAttribute("saved-theme") === "dark"', 'const darkMode = look === "dark"'),
     # Started twice: what Mermaid makes of Quartz's colours is known only then.
+    # getSiteConfig, not getConfig: that still holds the last diagram's own theme line.
     ("    mermaid.initialize({\n", "    const settings: any = {\n"),
     ("        ...pieSliceColours,\n      },\n    })\n", """        ...pieSliceColours,
       },
     }
     mermaid.initialize(settings)
-    Object.assign(settings.themeVariables, everyKindsColours(computedStyleMap, mermaid.mermaidAPI.getConfig().themeVariables))
+    Object.assign(settings.themeVariables, everyKindsColours(computedStyleMap, mermaid.mermaidAPI.getSiteConfig().themeVariables))
     mermaid.initialize(settings)
 """),
     # Mermaid names a drawing by the clock, a thousandth of a second apart at
@@ -7718,7 +7719,7 @@ def patch_mermaid_two_looks(mermaid_ts_path: Path):
             return
         for old, _ in _MERMAID_TWO_LOOKS_EDITS:
             if text.count(old) != 1:
-                print("⚠️ Could not give diagrams their light and dark looks: the site's diagram script has changed shape.")
+                print("⚠️ Could not give diagrams their light and dark looks: the part of the site that draws diagrams has changed shape.")
                 return
         for old, new in _MERMAID_TWO_LOOKS_EDITS:
             text = text.replace(old, new)

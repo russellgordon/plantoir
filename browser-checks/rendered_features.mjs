@@ -2321,7 +2321,7 @@ async function theComputerSays(page, look, media) {
 const LOOK = () => ({ shown: document.documentElement.getAttribute("saved-theme"), kept: localStorage.getItem("theme"), turned: window.__plantoirRenderedTurned })
 ROW_CHECKS["print theme"] = async ({ page, record, base }) => {
   const problems = []
-  const drawn = () => document.querySelectorAll("article code.mermaid:not([data-plantoir-drawing]) > svg g.node").length > 0
+  const drawn = () => document.querySelectorAll("article code.mermaid:not([data-diagram-drawing]) > svg g.node").length > 0
   // The colour of a diagram's first box where it is to be seen, and how many
   // drawings of that one diagram are; and the colour of a link of the page.
   const seen = () => {
@@ -2418,7 +2418,7 @@ ROW_CHECKS["print theme"] = async ({ page, record, base }) => {
 // page, and the page again without the diagrams' words.
 const EVERY_DRAWN = () => {
   const diagrams = Array.from(document.querySelectorAll("article code.mermaid"))
-  return diagrams.length > 0 && diagrams.every((diagram) => diagram.querySelector(":scope > svg") !== null && !diagram.hasAttribute("data-plantoir-drawing"))
+  return diagrams.length > 0 && diagrams.every((diagram) => diagram.querySelector(":scope > svg") !== null && !diagram.hasAttribute("data-diagram-drawing"))
 }
 const DIAGRAM_PICTURE = { fullPage: true, scale: "css", animations: "disabled", timeout: 30000 }
 async function wordsOfDiagrams(page) {
@@ -2519,16 +2519,27 @@ ROW_CHECKS["diagram words"] = async ({ page }) => {
   return { ok: `on a light page and a dark one, all ${seen.words} words of ${seen.kinds} kinds of diagram can be read` }
 }
 
+// The colours each drawing was made with, a dark page's drawings for the paper among
+// them; not the last diagram's, which has a theme line of its own in the second round.
+const COLOURS_BUT_THE_LAST = () => {
+  const last = Array.from(document.querySelectorAll("article pre > code.mermaid")).at(-1).parentElement
+  return Array.from(document.querySelectorAll("article pre > code > svg"))
+    .filter((drawing) => !last.contains(drawing))
+    .map((drawing) => ({ kind: drawing.getAttribute("aria-roledescription"), colours: (drawing.querySelector("style")?.textContent ?? "").replaceAll(drawing.id, "") }))
+}
 // What a diagram tells apart by colour (#1272): lib/diagram_colours.mjs.
 const TOLD_APART_ON_THE_PAGE = { gantt: 4, gitGraph: 3, xychart: 3, timeline: 6, mindmap: 3, journey: 2, pie: 4 }
 ROW_CHECKS["diagram colours"] = async ({ page }) => {
   const problems = []
   let judged = 0
+  const turnTo = async (look) => {
+    await theComputerSays(page, look, null)
+    return (await waitInPage(page, (wanted) => document.documentElement.getAttribute("saved-theme") === wanted, 10000, look)) && (await waitInPage(page, EVERY_DRAWN, 30000))
+  }
+  const ordinary = {}
   try {
     for (const look of ["light", "dark"]) {
-      await theComputerSays(page, look, null)
-      const turned = await waitInPage(page, (wanted) => document.documentElement.getAttribute("saved-theme") === wanted, 10000, look)
-      if (!turned || !(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: `not every diagram is drawn on a ${look} page` }
+      if (!(await turnTo(look))) return { fail: `not every diagram is drawn on a ${look} page` }
       const found = await page.evaluate(COLOURS_TOLD_APART)
       for (const [kind, wanted] of Object.entries(TOLD_APART_ON_THE_PAGE)) {
         const most = Math.max(0, ...found.filter((one) => one.kind === kind).map((one) => one.colours.length))
@@ -2537,13 +2548,41 @@ ROW_CHECKS["diagram colours"] = async ({ page }) => {
       const { alike, pairs } = tooAlike(found)
       judged = pairs
       if (alike.length > 0) problems.push(`on a ${look} page ${alike.map((one) => one.said).join(", ")}`)
+      ordinary[look] = await page.evaluate(COLOURS_BUT_THE_LAST)
+      if (ordinary[look].length < 18 || ordinary[look].some((one) => one.colours === "")) return { fail: `the colours of only ${ordinary[look].length} drawings found on a ${look} page, so the row would prove nothing` }
     }
+    // A theme line a teacher pasted with the last diagram is that diagram's alone.
+    await page.evaluate(() => {
+      const run = window.mermaid.run
+      window.__plantoirRenderedRun = run
+      window.__plantoirRenderedThemed = 0
+      window.mermaid.run = (options) => {
+        const last = Array.from(document.querySelectorAll("article pre > code.mermaid")).at(-1)
+        if (Array.from(options.nodes).includes(last)) {
+          last.textContent = `%%{init: {"theme": "forest"}}%%\n${last.textContent}`
+          window.__plantoirRenderedThemed += 1
+        }
+        return run.call(window.mermaid, options)
+      }
+    })
+    for (const look of ["light", "dark", "light"]) {
+      if (!(await turnTo(look))) return { fail: `not every diagram is drawn on a ${look} page whose last one has a theme line` }
+      const now = await page.evaluate(COLOURS_BUT_THE_LAST)
+      const other = ordinary[look].filter((one, index) => one.colours !== now[index]?.colours).map((one) => one.kind)
+      if (now.length !== ordinary[look].length || other.length > 0) problems.push(`on a ${look} page the last diagram's theme line changes ${other.length} of ${ordinary[look].length} other drawings: ${[...new Set(other)].join(", ")}`)
+    }
+    if ((await page.evaluate(() => window.__plantoirRenderedThemed)) < 4) return { fail: "the last diagram was not drawn with its theme line, so the row would prove nothing" }
   } finally {
+    await page.evaluate(() => {
+      if (window.__plantoirRenderedRun) window.mermaid.run = window.__plantoirRenderedRun
+    })
+    // Drawn once more without the theme line, for the rows after this one.
+    await turnTo("dark")
     await theComputerSays(page, "light", null)
     await waitInPage(page, EVERY_DRAWN, 30000)
   }
   if (problems.length > 0) return { fail: problems.join("; ") }
-  return { ok: `on a light page and a dark one, all ${judged} pairs of colours that ${Object.keys(TOLD_APART_ON_THE_PAGE).length} kinds of diagram tell things apart by can be told apart` }
+  return { ok: `on a light page and a dark one, all ${judged} pairs of colours that ${Object.keys(TOLD_APART_ON_THE_PAGE).length} kinds of diagram tell things apart by can be told apart, and a theme line in one diagram changes no other` }
 }
 
 // Two pages drawing at once (#1261): a visitor follows a link before the diagram
@@ -2589,7 +2628,7 @@ ROW_CHECKS["diagrams by link"] = async ({ page, record, base }) => {
       const run = window.mermaid.run.bind(window.mermaid)
       let held = new Promise((resolve) => {
         new MutationObserver((_, watching) => {
-          if (document.querySelectorAll("article code.mermaid[data-plantoir-drawing]").length < 18) return
+          if (document.querySelectorAll("article code.mermaid[data-diagram-drawing]").length < 18) return
           watching.disconnect()
           window.__plantoirRenderedBoth = true
           resolve()
