@@ -241,21 +241,17 @@ internal sealed class SectionProblemsView : UserControl
         string? chosenId = TheChosenRow?.Problem.Id;
         _rows.Clear();
         _list.Items.Clear();
-        var duplicates = record.Rows
-            .GroupBy(problem => (problem.Kind, SectionProblemsWording.PageColumn(problem, record.Section)))
-            .Where(group => group.Count() > 1)
-            .Select(group => group.Key)
-            .ToHashSet();
+        var states = record.Rows.Select(problem => SectionProblemsRules.State(problem, record, others)).ToList();
+        var names = SectionProblemsWording.NamesOfTheRows(record.Rows, states, record.Section);
         bool repairsOffered = !ReferenceCourse.IsKeptForReference(_course);
         for (int order = 0; order < record.Rows.Count; order++)
         {
             var problem = record.Rows[order];
-            var state = SectionProblemsRules.State(problem, record, others);
+            var state = states[order];
             string kind = SectionProblemsWording.LabelOfKind(problem.Kind);
             string page = SectionProblemsWording.PageColumn(problem, record.Section);
             string said = SectionProblemsWording.ProblemColumn(problem, state);
-            string rowName = SectionProblemsWording.NameOfTheRow(problem, state, record.Section, duplicates.Contains((problem.Kind, page)));
-            _rows.Add(MakeRow(problem, state, order, kind, page, said, rowName, repairsOffered));
+            _rows.Add(MakeRow(problem, state, order, kind, page, said, names[order], repairsOffered));
         }
         Sort();
         // The row that was chosen, while it is still a problem; else the first.
@@ -270,7 +266,7 @@ internal sealed class SectionProblemsView : UserControl
     }
 
     private Row MakeRow(SectionProblemRow problem, SectionProblemsRules.RowState state, int order,
-                        string kind, string page, string said, string rowName, bool repairsOffered)
+                        string kind, string page, string said, SectionProblemsWording.RowNames names, bool repairsOffered)
     {
         var grid = Columns();
         var box = new CheckBox
@@ -279,7 +275,7 @@ internal sealed class SectionProblemsView : UserControl
             MinWidth = 0,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        AutomationProperties.SetName(box, $"{SectionProblemsWording.ColumnIncluded}: {rowName}");
+        AutomationProperties.SetName(box, $"{SectionProblemsWording.ColumnIncluded}: {names.Controls}");
         AutomationProperties.SetAutomationId(box, "problemTick-" + problem.Id);
         grid.Children.Add(box);
 
@@ -309,7 +305,7 @@ internal sealed class SectionProblemsView : UserControl
         {
             repair = new Button { Content = title, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(8, 2, 8, 2) };
             // Its Name says which row it belongs to (review change 3).
-            AutomationProperties.SetName(repair, $"{title}: {rowName}");
+            AutomationProperties.SetName(repair, $"{title}: {names.Controls}");
             AutomationProperties.SetAutomationId(repair, "problemRepair-" + problem.Id);
             repair.Click += (_, _) => _repair(problem);
             repair.IsEnabled = !TheFolderIsAway;
@@ -329,7 +325,7 @@ internal sealed class SectionProblemsView : UserControl
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
         AutomationProperties.SetAutomationId(item, "problemRow-" + problem.Id);
-        AutomationProperties.SetName(item, SectionProblemsWording.SpokenName(problem, state, _sectionNumber));
+        AutomationProperties.SetName(item, names.Row);
         TickTable.Status(item, box);
         box.Checked += (_, _) => Ticked(problem.Id, item, box);
         box.Unchecked += (_, _) => Ticked(problem.Id, item, box);
