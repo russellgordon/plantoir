@@ -326,6 +326,7 @@ public class QuestionDialogScanTests
         ["couldNotOpenInObsidian"] = ("Views/ObsidianWorld.cs", "ShowCouldNotOpenAsync(ObsidianClosingRequest request)"),
         ["settingNotChanged"] = ("Views/SettingPutBackAlert.cs", "internal static async Task<SettingPutBackAnswer> AskAsync("),
         ["earlierRestoreNotTidied"] = ("Views/SidebarPane.xaml.cs", "private async Task<bool> AskToTryAgain("),
+        ["materialsCouldNotBeCopied"] = ("Views/SidebarPane.xaml.cs", "private async Task<bool> AskToTryAgain("),
         ["todaysClassQuestion"] = ("Views/SectionDetailView.xaml.cs", "private async Task<bool> OfferTodaysClassAsync("),
         ["frontPageNotChanged"] = ("Views/SectionDetailView.xaml.cs", "ShowAlertAsync(TodaysClassOnTheFrontPage.AlertDescription alert)"),
         ["anotherChangeReachedTheFrontPage"] = ("Views/SectionDetailView.xaml.cs", "ShowAlertAsync(TodaysClassOnTheFrontPage.AlertDescription alert)"),

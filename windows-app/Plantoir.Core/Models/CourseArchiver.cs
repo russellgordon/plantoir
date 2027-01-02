@@ -214,11 +214,7 @@ public static partial class CourseArchiver
     /// </summary>
     public static BackUpNowAlert AlertForAFailedBackUpNow(string courseCode, Exception error)
     {
-        if (error is not SharedMediaProblem)
-        {
-            ActivityTrail.Note(ActivityTrail.Event.BackupCouldNotBeSaved,
-                ActivityTrail.BackupCouldNotBeSavedLine("a backup", RestoreSwap.WordsForTheTrail(error.Message)), courseCode, 0);
-        }
+        NoteAFailedBackUpNow(courseCode, error);
         if (error is FileHeldOpenException held)
         {
             // Another program holds a file of the course open (#912 F, Russell's ruling of 2026-12-12, "Name the
@@ -229,6 +225,14 @@ public static partial class CourseArchiver
         if (IsAPlainBackUpFailure(error))
             return new BackUpNowAlert(SharedMediaWording.BackupCouldNotBeSavedTitle, SharedMediaWording.BackupCouldNotBeSaved, OffersTryAgain: false);
         return new BackUpNowAlert(BackupProblemTitle.BackingUp(courseCode), error.Message, OffersTryAgain: false);
+    }
+
+    /// <summary>The activity record's line for a Back Up Now that failed; the store writes its own.</summary>
+    public static void NoteAFailedBackUpNow(string courseCode, Exception error)
+    {
+        if (error is SharedMediaProblem) return;
+        ActivityTrail.Note(ActivityTrail.Event.BackupCouldNotBeSaved,
+            ActivityTrail.BackupCouldNotBeSavedLine("a backup", RestoreSwap.WordsForTheTrail(error.Message)), courseCode, 0);
     }
 
     /// <summary>

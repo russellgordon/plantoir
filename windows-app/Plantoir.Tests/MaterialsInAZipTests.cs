@@ -58,12 +58,12 @@ public sealed class MaterialsInAZipTests : MaterialsFixture
         Record(recorded);
         if (one["onDisk"]?.GetValue<bool>() != false) Write(Path.Combine(MaterialsFolder.LocationOf(Place).Path, "Day 1.docx"), "a handout");
 
-        Check(one["backUpNow"], () => BackUp(BackupOccasion.TeacherPressedBackUp), "Back Up Now");
+        Check(one["backUpNow"], () => BackUp(new BackupOccasion.TeacherPressedBackUp()), "Back Up Now");
         if (Directory.Exists(Backups))
             foreach (string zip in Directory.GetFiles(Backups)) File.Delete(zip);
         Check(one["archive"], () => CourseArchiver.ArchiveCourseWithoutRemoving(TheCourse(), Courses), "an archive");
         Assert.False((bool)one["madeByPlantoir"]!);
-        Assert.Empty(MaterialsIn(BackUp(BackupOccasion.Menu)));
+        Assert.Empty(MaterialsIn(BackUp(new BackupOccasion.Assistant(1))));
     }
 
     /// <summary>Two sections, so one can be removed: its archive holds none.</summary>
@@ -125,7 +125,7 @@ public sealed class MaterialsInAZipTests : MaterialsFixture
         using IDisposable quick = HeldFiles.PausingWith(_ => { });
         using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            var stopped = Assert.Throws<MaterialsNotCopiedException>(() => BackUp(BackupOccasion.TeacherPressedBackUp));
+            var stopped = Assert.Throws<MaterialsNotCopiedException>(() => BackUp(new BackupOccasion.TeacherPressedBackUp()));
             Assert.Equal(Paragraphs(Wording["notCopied"]!["fileCouldNotBeRead"], folder: "ICS3U Materials", file: "Day 1.docx"), stopped.Paragraphs);
         }
         Assert.Empty(Directory.GetFiles(Backups));
@@ -137,7 +137,7 @@ public sealed class MaterialsInAZipTests : MaterialsFixture
         string file = Path.Combine(Materials, "Day 1.docx");
         Write(file, "a handout");
         using var open = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
-        Assert.Single(MaterialsIn(BackUp(BackupOccasion.TeacherPressedBackUp)));
+        Assert.Single(MaterialsIn(BackUp(new BackupOccasion.TeacherPressedBackUp())));
     }
 
     [Fact]

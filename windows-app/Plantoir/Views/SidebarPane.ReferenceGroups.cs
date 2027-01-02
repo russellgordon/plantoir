@@ -249,36 +249,46 @@ public sealed partial class SidebarPane
     // ---- Remove Group --------------------------------------------------------------
 
     /// <summary>Each course must be one Remove Course could take now; and none may be open in Obsidian (greyed, never asked).</summary>
-    internal bool MayRemoveGroup(string groupId)
+    /// <param name="askingTheMaterials">False for Try Again under the alert that said a course's materials could not be copied (#1257): the copy asks the disk itself, and says so again when nothing has changed.</param>
+    internal bool MayRemoveGroup(string groupId, bool askingTheMaterials = true)
     {
         if (Workspace.WorkspacePath is not { } folder) return false;
         ReferenceShelf.Reading shelf = ShelfNow();
         return ReferenceGroupActions.MayRemove(shelf, GroupsBeingRemoved.Contains(folder + "|" + groupId),
             ReferenceGroupActions.CoursesIn(groupId, Workspace.Courses, shelf.Arrangement, Today),
             course => RestoreWaits(course.Code) || ReferenceGroupActions.IsBusy(folder, course.Code)
-                      || MaterialsHoldOf(course.Code) != MaterialsHold.None,
+                      || (askingTheMaterials && MaterialsHoldOf(course.Code) != MaterialsHold.None),
             ObsidianFigureAddOnsOffer.VaultsOpen(FolderActions.ObsidianIsRunning, FolderActions.ReadObsidianRegistry()));
     }
 
     /// <summary>The group and every course in it go to Archived at once, as one step; Edit ▸ Undo brings them back, so nothing is asked.</summary>
-    private async Task RemoveReferenceGroup(string groupId, string title)
+    private async Task RemoveReferenceGroup(string groupId, string title, bool isTryAgain = false)
     {
         // Something may have changed since the menu was drawn.
-        if (Workspace.WorkspacePath is not { } askedIn || !MayRemoveGroup(groupId)) return;
+        if (Workspace.WorkspacePath is not { } askedIn || !MayRemoveGroup(groupId, askingTheMaterials: !isTryAgain)) return;
         string coursesDirectory = Workspace.CoursesDirectory();
         List<Course> leaving = ReferenceGroupActions.CoursesIn(groupId, Workspace.Courses, ShelfNow().Arrangement, Today);
         string key = askedIn + "|" + groupId;
         GroupsBeingRemoved.Add(key);
         CourseArchiver.GroupRemoval? removal = null;
-        string? refusal;
+        string? refusal = null;
+        MaterialsNotCopiedException? stopped = null;
         try
         {
             removal = await Task.Run(() => CourseArchiver.RemoveReferenceGroup(groupId, leaving, coursesDirectory));
             refusal = removal.Refusal;
         }
+        catch (MaterialsNotCopiedException notCopied) { stopped = notCopied; }
         catch (Exception error) { refusal = error.Message; }
         finally { GroupsBeingRemoved.Remove(key); }
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        if (stopped is not null)
+        {
+            Refresh();
+            if (await AskToTryAgainAfterTheMaterials(stopped, MaterialsNotCopiedException.GroupNotRemovedTitle(title), askedIn))
+                await RemoveReferenceGroup(groupId, title, isTryAgain: true);
+            return;
+        }
         if (refusal is not null)
         {
             Refresh();

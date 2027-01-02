@@ -234,12 +234,8 @@ public sealed class MaterialsNotCopiedException : Exception
         return [.. templates.Select(template => template.Replace("{FOLDER}", folder).Replace("{FILE}", file ?? ""))];
     }
 
-    // wording.notCopied.titles
+    // wording.notCopied.titles; a restore's is RestoreWholeCourseWording.NotRestoredTitle.
     public static string NotRemovedTitle(string course) => "{CODE} was not removed.".Replace("{CODE}", course);
     public static string NotBackedUpTitle(string course) => "{CODE} was not backed up.".Replace("{CODE}", course);
-    public static string NotRestoredTitle(string course) => "{CODE} was not restored.".Replace("{CODE}", course);
     public static string GroupNotRemovedTitle(string group) => "The group “{GROUP}” was not removed.".Replace("{GROUP}", group);
-
-    public const string CancelButton = "Cancel";
-    public const string TryAgainButton = "Try Again";
 }

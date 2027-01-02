@@ -2159,6 +2159,7 @@ public sealed partial class SidebarPane : UserControl
                 if (ended != RemoveCourseObsidianQuestion.Ended.Removed || TheFolderMovedUnderThisConfirmation(askedIn)) return;
                 ShowRemoved(removal, course, stoppedWithIt);
             }
+            catch (MaterialsNotCopiedException stopped) { await SayTheRemovalStopped(stopped); }
             catch (Exception error)
             {
                 await ShowError(BackupProblemTitle.Removing(course.Code), error.Message);
@@ -2170,10 +2171,31 @@ public sealed partial class SidebarPane : UserControl
         {
             ShowRemoved(removal, course, removal.Run(course, coursesDirectory));
         }
+        catch (MaterialsNotCopiedException stopped) { await SayTheRemovalStopped(stopped); }
         catch (Exception error)
         {
             await ShowError(BackupProblemTitle.Removing(course.Code), error.Message);
         }
+
+        async Task SayTheRemovalStopped(MaterialsNotCopiedException stopped)
+        {
+            if (await AskToTryAgainAfterTheMaterials(stopped, MaterialsNotCopiedException.NotRemovedTitle(ReferenceCourse.ShownCode(course)), askedIn!))
+                await Remove(course, sectionNumber);
+        }
+    }
+
+    /// <summary>
+    /// Says that a change stopped with nothing changed, because the course's
+    /// materials could not be copied (#1257; <c>backups.materials.wording.notCopied</c>),
+    /// with Cancel and Try Again. True when the caller is to do the same again.
+    /// A folder found only now to hold the courses says nothing: the look
+    /// greys the command, and the reason shows in place.
+    /// </summary>
+    private async Task<bool> AskToTryAgainAfterTheMaterials(MaterialsNotCopiedException stopped, string title, string askedIn)
+    {
+        MaterialsHolds.LookAtAll(Workspace.Courses, Workspace.ArchivedItems);
+        if (stopped.Why == MaterialsNotCopiedException.Cause.HoldsTheCourses) return false;
+        return await AskToTryAgain(title, string.Join("\n\n", stopped.Paragraphs), "Cancel") && !TheFolderMovedUnderThisConfirmation(askedIn);
     }
 
     /// <summary>What the window shows once a removal has gone in: the row gone, and a band when it turned off a deploy set for later.</summary>
@@ -2227,6 +2249,13 @@ public sealed partial class SidebarPane : UserControl
                 _window.ApplyMenuEnablement();
             }
             when = BackupItem.From(zipPath, course.Code)?.WhenDescription ?? "just now";
+        }
+        catch (MaterialsNotCopiedException stopped)
+        {
+            CourseArchiver.NoteAFailedBackUpNow(course.Code, stopped);
+            if (await AskToTryAgainAfterTheMaterials(stopped, MaterialsNotCopiedException.NotBackedUpTitle(ReferenceCourse.ShownCode(course)), askedIn))
+                await BackUpCourse(course);
+            return;
         }
         catch (Exception error)
         {
@@ -2548,6 +2577,12 @@ public sealed partial class SidebarPane : UserControl
             if (result.Finished) Workspace.Selection = new SidebarSelection.SectionItem(item.CourseCode, section);
             _window.ApplyState();
         }
+        if (result.MaterialsNotCopied is { } stopped)
+        {
+            if (await AskToTryAgainAfterTheMaterials(stopped, result.Title, askedIn))
+                await RestoreOneSection(section, item, facts);
+            return;
+        }
         // A file of the course held open by another program refused the safety copy (#873 R5w, ruling 9): the
         // whole course's alert; Try Again runs Restore Section N again with the same backup, with no question.
         if (result.HeldFile is not null)
@@ -2604,6 +2639,12 @@ public sealed partial class SidebarPane : UserControl
                 Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);
                 _window.ApplyState();
             }
+        }
+        catch (MaterialsNotCopiedException stopped)
+        {
+            if (await AskToTryAgainAfterTheMaterials(stopped, RestoreWholeCourseWording.NotRestoredTitle(item.CourseCode), askedIn))
+                await RestoreWholeCourse(item);
+            return;
         }
         catch (SafetyCopyBlockedException blocked)
         {
@@ -2826,6 +2867,12 @@ public sealed partial class SidebarPane : UserControl
                 _window.ApplyState();
                 RevealTheSelection();
             }
+        }
+        catch (MaterialsNotCopiedException stopped)
+        {
+            if (await AskToTryAgainAfterTheMaterials(stopped, RestoreWholeCourseWording.NotRestoredTitle(item.CourseCode), askedIn))
+                await RestoreFromTheArchive(item);
+            return;
         }
         catch (SafetyCopyBlockedException blocked)
         {
