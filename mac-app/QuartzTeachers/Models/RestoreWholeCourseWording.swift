@@ -212,8 +212,26 @@ nonisolated enum RestoreWholeCourseWording {
     /// while the archive holds more (`backups.materials.wording`).
     static func materialsArchiveKept(course: String, folder: String) -> String {
         return "The folder “\(folder)” was still there, so it was kept as it is.\n\n"
-             + "The archive of \(course) holds materials that are not in that folder, so the archive is still in Archived. "
-             + "To get them, rename the folder, then restore the archive again."
+             + "The archive of \(course) holds other materials, or older versions of them, so the archive is still in Archived.\n\n"
+             + "To get them, rename the folder, then restore the archive again. The pages of \(course) then come back from "
+             + "the archive too, and the course as it is now moves to Archived."
+    }
+
+    /// After an Undo or a Redo that brought courses back and could not put
+    /// their materials back (`backups.materials.wording`). The same move made
+    /// again tries again; after another change the archive is in Archived.
+    static func materialsNotPutBack(courses: [String], after direction: UndoDirection) -> String {
+        let named: String = courses.formatted(.list(type: .and).locale(Locale(identifier: "en_CA")))
+        let whatHappened: String = "The materials of \(named) could not be put back. Plantoir still has a copy of them.\n\n"
+        switch direction {
+        case .backward:
+            return whatHappened
+                 + "Check that the disk has free space. Then choose Redo in the Edit menu, and then Undo, to try again.\n\n"
+                 + "If you make another change first, the copy goes to Archived. Restore it from there."
+        case .forward:
+            return whatHappened
+                 + "Check that the disk has free space. Then choose Undo in the Edit menu, and then Redo, to try again."
+        }
     }
 
     /// After an Undo that brought several courses back.

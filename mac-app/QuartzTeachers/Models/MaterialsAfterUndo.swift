@@ -11,7 +11,7 @@ nonisolated enum MaterialsAfterUndo {
 
     /// Puts back the materials of every course the move brought back, from the
     /// zip that holds the course. A folder that is there is kept. What cannot
-    /// be put back stays in that zip, which then is never deleted
+    /// be put back is told, and stays in that zip, which then is never deleted
     /// (`UndoHeldByZip.releaseZipsInTheHeldPlace`).
     @concurrent
     static func putBack(
@@ -31,7 +31,13 @@ nonisolated enum MaterialsAfterUndo {
             if !MaterialsInAZip.isAFolder(courseURL.path) || !MaterialsInAZip.areIn(zipURL) {
                 continue
             }
-            if let news = try? putBack(from: zipURL, toCourseAt: courseURL) {
+            let news: MaterialsNews?
+            do {
+                news = try putBack(from: zipURL, toCourseAt: courseURL)
+            } catch {
+                news = .notPutBack(direction)
+            }
+            if let news {
                 told.append((course: MaterialsInAZip.name(ofCourseAt: courseURL), news: news))
             }
         }
@@ -52,7 +58,7 @@ nonisolated enum MaterialsAfterUndo {
         }
         let unpacked: URL = staging.appendingPathComponent(RestoreSwap.unpackName)
         if !MaterialsInAZip.take(MaterialsInAZip.nameInTheZip, outOf: zipURL, into: unpacked) {
-            return nil
+            throw CocoaError(.fileReadUnknown)
         }
         // The course's record alone stands for the unpacked course.
         let payload: URL = unpacked.appendingPathComponent(courseURL.lastPathComponent)

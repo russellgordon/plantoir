@@ -405,6 +405,90 @@ final class MaterialsInAZipTests: XCTestCase {
         XCTAssertEqual(archivedItems().count, 1, "it alone holds the older notes")
     }
 
+    /// They cannot be put back (the working folder takes nothing new): it is
+    /// said, with the way to try again, and that way works.
+    func testMaterialsAnUndoCannotPutBackAreSaid() async throws {
+        let course: Course = try makeCourse(recording: "ICS3U Materials")
+        try fillTheMaterials()
+        let asTheyWere: [String: Data] = files(in: materialsURL)
+        try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
+        let step: UndoStep = try XCTUnwrap(try list.read().stepsOnTheList.first?.step)
+        try FileManager.default.removeItem(at: materialsURL)
+        for launcher in ["preview.sh", "deploy.sh"] {
+            try write("#!/bin/bash\n", to: workingFolder.appendingPathComponent(launcher))
+        }
+        let folder: URL = workingFolder
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        }
+        let undone: UndoOutcome = await moveInTheApp(.backward)
+        XCTAssertTrue(isDone(undone))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: materialsURL.path))
+        let told: [(course: String, news: MaterialsNews)] = await MaterialsAfterUndo.putBack(
+            byAMoveOf: step, .backward, resolveRoot: { _ in folder }
+        )
+        XCTAssertEqual(told.first?.news, .notPutBack(.backward))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+
+        let workspace: WorkspaceModel = UndoReferenceShelfStepTests.loadedWorkspace(at: workingFolder)
+        WorkspaceModel.sayOfMaterials(
+            told + [(course: "ADA1O", news: .notPutBack(.backward))], folderPath: workingFolder.path, in: [workspace]
+        )
+        XCTAssertEqual(workspace.backupProblemTitle, "ICS3U and ADA1O are restored.")
+        XCTAssertEqual(workspace.backupProblem, try notPutBackWords("afterUndo", courses: "ICS3U and ADA1O"))
+        XCTAssertEqual(workspace.setAsideFoldersShown, [])
+        XCTAssertEqual(
+            MaterialsNews.notPutBack(.forward).sentence(course: "ICS3U"), try notPutBackWords("afterRedo", courses: "ICS3U")
+        )
+
+        let redone: UndoOutcome = await moveInTheApp(.forward)
+        XCTAssertTrue(isDone(redone))
+        let again: UndoOutcome = await moveInTheApp(.backward)
+        XCTAssertTrue(isDone(again))
+        XCTAssertEqual(files(in: materialsURL), asTheyWere)
+    }
+
+    /// A copy that does not unpack whole is said as well.
+    func testMaterialsThatDoNotUnpackAreSaid() async throws {
+        let course: Course = try makeCourse(recording: "ICS3U Materials")
+        try write("Qz7#kV", to: materialsURL.appendingPathComponent("notes.txt"))
+        try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
+        let step: UndoStep = try XCTUnwrap(try list.read().stepsOnTheList.first?.step)
+        try FileManager.default.removeItem(at: materialsURL)
+        XCTAssertTrue(isDone(undo()))
+        let held: URL = workingFolder
+            .appendingPathComponent(UndoHeldByZip.heldPlace).appendingPathComponent(try XCTUnwrap(heldZips().first))
+        var bytes: Data = try Data(contentsOf: held)
+        let place: Range<Data.Index> = try XCTUnwrap(bytes.range(of: Data("Qz7#kV".utf8)), "a short file is stored as it is")
+        bytes.replaceSubrange(place, with: Data("XXXXXX".utf8))
+        try bytes.write(to: held)
+        let folder: URL = workingFolder
+        let told: [(course: String, news: MaterialsNews)] = await MaterialsAfterUndo.putBack(
+            byAMoveOf: step, .backward, resolveRoot: { _ in folder }
+        )
+        XCTAssertEqual(told.first?.news, .notPutBack(.backward))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: materialsURL.path))
+    }
+
+    /// The other way its words give: another change first, and the copy is in
+    /// Archived.
+    func testMaterialsNotPutBackAreInArchivedAfterAnotherChange() async throws {
+        let course: Course = try makeCourse(recording: "ICS3U Materials")
+        try fillTheMaterials()
+        try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
+        try FileManager.default.removeItem(at: materialsURL)
+        let folder: URL = workingFolder
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        let undone: UndoOutcome = await moveInTheApp(.backward)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        XCTAssertTrue(isDone(undone))
+        XCTAssertEqual(archivedItems().count, 0)
+        try await makeAnotherChange()
+        XCTAssertEqual(archivedItems().count, 1)
+        XCTAssertEqual(heldZips(), [])
+    }
+
     /// The place is lost: a new folder, which the course records.
     func testUndoOfARemovalWhosePlaceIsLostGetsANewFolder() async throws {
         let course: Course = try makeCourseWhoseMaterialsPlaceIsLost()
@@ -809,6 +893,12 @@ final class MaterialsInAZipTests: XCTestCase {
         let contract: Any = try JSONSerialization.jsonObject(with: try Data(contentsOf: url))
         let backups: [String: Any] = try XCTUnwrap((contract as? [String: Any])?["backups"] as? [String: Any])
         return try XCTUnwrap(backups["materials"] as? [String: Any])
+    }
+
+    private func notPutBackWords(_ key: String, courses: String) throws -> String {
+        let wording: [String: Any] = try XCTUnwrap(try contractRule()["wording"] as? [String: Any])
+        let notPutBack: [String: Any] = try XCTUnwrap(wording["notPutBack"] as? [String: Any])
+        return try XCTUnwrap(notPutBack[key] as? String).replacingOccurrences(of: "{CODES}", with: courses)
     }
 
     private func words(_ key: String, folder: String) throws -> String {

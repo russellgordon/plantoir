@@ -92,7 +92,9 @@ When you remove a course, its materials folder stays where it is, and a copy goe
 
 When you restore the course and the materials folder is still there, it is kept as it is, with any newer work in it. When the folder is gone, the copy in the archive or the backup is put back. The same happens when you take back the removal with {{menu:editUndo}}. The copy may have nowhere to go back to, on another computer for example. It then goes into a new folder in your working folder. Plantoir tells you the folder's name, and the course uses that folder from then on. Restoring one section leaves the materials alone.
 
-An archive leaves Archived when you restore it. It stays there when it holds materials that are not in the folder that was kept, and Plantoir says so. To get them, rename that folder, then restore the archive again.
+An archive leaves Archived when you restore it. It stays there when it holds other materials than the folder that was kept, or older versions of them, and Plantoir says so. To get them, rename that folder, then restore the archive again. The course's pages then come back from the archive too, and the course as it is now moves to Archived.
+
+An archive you restored can also come back to Archived later, by itself. Plantoir puts it there, and does not delete it, when it holds materials that are no longer in the course's folder. You may have deleted a file, for example, or moved the folder. Delete the archive if you do not need those files.
 
 When you remove the course or back it up, Plantoir must be able to read the folder. If its drive is not connected, or a file in it does not open, Plantoir changes nothing and says so. Connect the drive, or open the files to find the one at fault, then try again. If you no longer have the drive, choose another folder for the materials first.
 

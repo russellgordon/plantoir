@@ -2990,9 +2990,22 @@ class WorkspaceModel {
         }
         var sentences: [String] = []
         var folders: [URL] = []
+        // Said once for all of them: one full disk fails every course.
+        var notPutBack: [String] = []
+        var failedMove: UndoDirection = .backward
         for one in told {
+            if case .notPutBack(let direction) = one.news {
+                notPutBack.append(one.course)
+                failedMove = direction
+                continue
+            }
             sentences.append(one.news.sentence(course: one.course))
-            folders.append(one.news.folder)
+            if let folder = one.news.folder {
+                folders.append(folder)
+            }
+        }
+        if !notPutBack.isEmpty {
+            sentences.append(RestoreWholeCourseWording.materialsNotPutBack(courses: notPutBack, after: failedMove))
         }
         backupProblemTitle = title
         backupProblem = sentences.joined(separator: "\n\n")

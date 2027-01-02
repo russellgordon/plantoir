@@ -6181,7 +6181,11 @@ rejected:
   first compared with the folder (`MaterialsInAZip.areOnly`) and goes back to
   Archived when it holds more; an Undo that brings a course back puts its
   materials back after the move (`MaterialsAfterUndo`), outside the step,
-  because the removal never took the folder. REJECTED: copying everything
+  because the removal never took the folder. A put-back that fails is said
+  (`MaterialsNews.notPutBack`), and the same move made again tries again.
+  REJECTED: an alert when an archive goes back to Archived with its step: it
+  can be weeks after the restore, in the middle of other work; Help says it.
+  REJECTED: copying everything
   but the courses when the recorded folder holds them (it may be the whole
   home folder): the action stops and says so. REJECTED: the materials' own folder name
   at the zip's top, because a folder may be named as a course is. Outside the home folder is grey

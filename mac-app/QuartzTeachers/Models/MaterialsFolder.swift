@@ -94,8 +94,10 @@ nonisolated enum MaterialsFolder {
         try await step.makeOffTheMainActor()
     }
 
-    /// Writes `folder` as the record of a course that is not yet in its place:
-    /// one unpacked from an archive.
+    /// Writes `folder` as the record of a course that is coming back, with no
+    /// step of its own: one unpacked from an archive, not yet in its place; or
+    /// one in its place that an Undo or a Redo has just brought back, whose
+    /// materials had to get a new folder (`MaterialsAfterUndo`).
     static func record(_ folder: String, inTheCourseAt copy: URL) throws {
         var values: [String: Any] = remembered(courseDirectory: copy)
         values["folder"] = folder
@@ -104,7 +106,7 @@ nonisolated enum MaterialsFolder {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONSerialization.data(
             withJSONObject: values, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        ).write(to: url)
+        ).write(to: url, options: .atomic)
     }
 
     private static func workingFolder(courseDirectory: URL) -> URL {

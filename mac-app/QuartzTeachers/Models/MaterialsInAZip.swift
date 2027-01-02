@@ -261,15 +261,21 @@ nonisolated enum MaterialsNews: Equatable, Sendable {
     /// Their own place could not be made: they are in this new folder.
     case putInstead(URL)
     /// Their folder was there and was kept, and the archive holds files that
-    /// are not in it: the archive stays in Archived.
+    /// are not in it, or other versions: the archive stays in Archived.
     case archiveKept(URL)
+    /// After an Undo or a Redo, they could not be put back: Plantoir still has
+    /// the copy, and the same move made again tries again.
+    case notPutBack(UndoDirection)
 
     // MARK: - Computed properties
 
-    var folder: URL {
+    /// The folder to show in the Finder, if there is one.
+    var folder: URL? {
         switch self {
         case .putInstead(let folder), .archiveKept(let folder):
             return folder
+        case .notPutBack:
+            return nil
         }
     }
 
@@ -281,6 +287,8 @@ nonisolated enum MaterialsNews: Equatable, Sendable {
             return RestoreWholeCourseWording.materialsPutInstead(course: course, folder: folder.lastPathComponent)
         case .archiveKept(let folder):
             return RestoreWholeCourseWording.materialsArchiveKept(course: course, folder: folder.lastPathComponent)
+        case .notPutBack(let direction):
+            return RestoreWholeCourseWording.materialsNotPutBack(courses: [course], after: direction)
         }
     }
 }
