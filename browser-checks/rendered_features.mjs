@@ -288,6 +288,11 @@ const PAGE_WATCH = `(() => {
 // An address maps to whether a browser was given it (answered 2xx), so one that
 // has vanished from the saved copies since is still known to be missing.
 const askedOfTheSite = new Map()
+// How finely the page Every Diagram is drawn: its smallest words, a timeline's made to
+// fit the page, are 7 px high, and at one dot a pixel no dot of them is all ink. Dark
+// words on a box they are 5.2 to 1 from then measured 3.9 (#1272). A dot that is part
+// ink only ever measures less than the two colours do, never more.
+const DOTS_FOR_WORDS = 3
 const withoutFragment = (address) => address.split("#")[0]
 
 // A fresh context for one page in one engine, with everything the common rows
@@ -299,7 +304,7 @@ const withoutFragment = (address) => address.split("#")[0]
 // host's (lib/site_path.mjs, #669).
 async function openContext(browser, engine, root, pageName) {
   const origin = new URL(root).origin
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" })
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block", deviceScaleFactor: pageName === "Every Diagram" ? DOTS_FOR_WORDS : 1 })
   if (engine === "chromium") {
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin }).catch(() => {})
   }
@@ -2416,7 +2421,7 @@ ROW_CHECKS["print theme"] = async ({ page, record, base }) => {
 
 // Every kind of diagram, in both looks and on paper (#1261, #1272). What is behind
 // a word is a shape of its own, drawn anywhere before it, so pictures are read: the
-// page, and the page again without the diagrams' words.
+// drawings, and the drawings again without their words.
 const EVERY_DRAWN = () => {
   const diagrams = Array.from(document.querySelectorAll("article code.mermaid"))
   return diagrams.length > 0 && diagrams.every((diagram) => diagram.querySelector(":scope > svg") !== null && !diagram.hasAttribute("data-diagram-drawing"))
@@ -2434,12 +2439,22 @@ async function wordsOfDiagrams(page) {
         range.selectNodeContents(node)
         const box = range.getBoundingClientRect()
         if (box.width < 1 || box.height < 1) continue
-        found.push({ kind: drawing.getAttribute("aria-roledescription"), text: node.textContent.trim(), left: box.left + scrollX, top: box.top + scrollY, right: box.right + scrollX, bottom: box.bottom + scrollY })
+        const all = drawing.getBoundingClientRect()
+        const clip = { x: Math.floor(all.left + scrollX), y: Math.floor(all.top + scrollY), width: Math.ceil(all.width) + 1, height: Math.ceil(all.height) + 1 }
+        found.push({ kind: drawing.getAttribute("aria-roledescription"), text: node.textContent.trim(), clip, left: box.left + scrollX - clip.x, top: box.top + scrollY - clip.y, right: box.right + scrollX - clip.x, bottom: box.bottom + scrollY - clip.y })
       }
     }
     return found
   })
   const picture = readPng(await page.screenshot(DIAGRAM_PICTURE))
+  // Each drawing by itself: the whole page this fine is more than Chrome draws at once.
+  const clips = new Map(words.map((one) => [JSON.stringify(one.clip), one.clip]))
+  const closely = async () => {
+    const seen = new Map()
+    for (const [name, clip] of clips) seen.set(name, readPng(await page.screenshot({ ...DIAGRAM_PICTURE, scale: "device", clip })))
+    return seen
+  }
+  const inked = await closely()
   await page.evaluate(() => {
     const away = document.createElement("style")
     away.id = "plantoir-rendered-no-words"
@@ -2450,15 +2465,32 @@ async function wordsOfDiagrams(page) {
     window.__plantoirRenderedInk = Array.from(document.querySelectorAll('article pre > code svg :is(text, tspan, foreignObject *)[style*="important"]')).map((word) => [word, word.getAttribute("style")])
     for (const [word] of window.__plantoirRenderedInk) for (const ink of ["fill", "color"]) word.style.removeProperty(ink)
   })
-  const without = readPng(await page.screenshot(DIAGRAM_PICTURE))
+  const without = await closely()
   await page.evaluate(() => {
     document.getElementById("plantoir-rendered-no-words").remove()
     for (const [word, style] of window.__plantoirRenderedInk) word.setAttribute("style", style)
   })
   const kinds = new Set(words.map((one) => one.kind)).size
-  const unread = words.map((one) => ({ ...one, apart: inkFromBehind(picture, without, one) })).filter((one) => one.apart < 4.5)
+  const apart = (one) => {
+    const name = JSON.stringify(one.clip)
+    const dots = inked.get(name).width / one.clip.width
+    const part = { left: one.left * dots, top: one.top * dots, right: one.right * dots, bottom: one.bottom * dots }
+    return inkFromBehind(inked.get(name), without.get(name), part)
+  }
+  const unread = words.map((one) => ({ ...one, apart: apart(one) })).filter((one) => one.apart < 4.5)
   const said = unread.map((one) => `${one.kind} "${one.text}" ${one.apart.toFixed(1)}`).join(", ")
   return { words: words.length, kinds, unread: unread.length, said, picture }
+}
+
+// The page's colours differ from one course to another, and so do a diagram's. In
+// this scheme's light look a timeline keeps boxes that its words are barely dark
+// enough for (5 to 1), so the row reads the page in it too (#1272).
+const HARDEST_SCHEME = JSON.parse(readFileSync(join(HERE, "..", "support", "colour_schemes.json"), "utf-8")).find((scheme) => scheme.id === "coastal-breeze")
+const WEAR_THE_SCHEME = (colours) => {
+  const worn = document.createElement("style")
+  worn.id = "plantoir-rendered-scheme"
+  worn.textContent = `:root { ${Object.entries(colours).map(([name, colour]) => `--${name}: ${colour};`).join(" ")} }`
+  document.head.append(worn)
 }
 
 ROW_CHECKS["diagram words"] = async ({ page }) => {
@@ -2484,13 +2516,15 @@ ROW_CHECKS["diagram words"] = async ({ page }) => {
     if (!(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: "not every diagram is drawn after the look changed twice" }
     const left = await page.evaluate(() => document.querySelectorAll(".plantoir-diagram-for-paper").length)
     if (left > 0) problems.push(`a light page has ${left} diagrams twice, one of them for a dark page's paper`)
-    for (const look of ["light", "dark"]) {
+    for (const [look, pageIs] of [["light", "a light page"], ["dark", "a dark page"], ["light", `a light page in ${HARDEST_SCHEME.name}`]]) {
+      // Put on while the page is still dark: turning it light draws in its colours.
+      if (pageIs.endsWith(HARDEST_SCHEME.name)) await page.evaluate(WEAR_THE_SCHEME, HARDEST_SCHEME.colors.lightMode)
       await theComputerSays(page, look, null)
       const turned = await waitInPage(page, (wanted) => document.documentElement.getAttribute("saved-theme") === wanted, 10000, look)
-      if (!turned || !(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: `not every diagram is drawn on a ${look} page` }
+      if (!turned || !(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: `not every diagram is drawn on ${pageIs}` }
       seen = await wordsOfDiagrams(page)
-      if (seen.kinds < 18) return { fail: `words in only ${seen.kinds} kinds of diagram on a ${look} page, so the row would prove nothing` }
-      if (seen.unread > 0) problems.push(`on a ${look} page ${seen.unread} of ${seen.words} words of a diagram cannot be read: ${seen.said}`)
+      if (seen.kinds < 18) return { fail: `words in only ${seen.kinds} kinds of diagram on ${pageIs}, so the row would prove nothing` }
+      if (seen.unread > 0) problems.push(`on ${pageIs} ${seen.unread} of ${seen.words} words of a diagram cannot be read: ${seen.said}`)
       // A name two drawings share: one takes the other's arrowheads.
       const shared = await page.evaluate(() => {
         const first = new Map()
@@ -2509,15 +2543,19 @@ ROW_CHECKS["diagram words"] = async ({ page }) => {
         return { wanted: wanted.length, lost: lost.length }
       })
       if (unnamed.wanted === 0) return { fail: "no diagram on the page has a title and a description for a screen reader, so the row would prove nothing" }
-      if (unnamed.lost > 0) problems.push(`on a ${look} page a diagram's title or description for a screen reader is lost`)
-      if (shared.length > 0) problems.push(`on a ${look} page two drawings share the name ${shared.slice(0, 3).join(", ")}`)
+      if (unnamed.lost > 0) problems.push(`on ${pageIs} a diagram's title or description for a screen reader is lost`)
+      if (shared.length > 0) problems.push(`on ${pageIs} two drawings share the name ${shared.slice(0, 3).join(", ")}`)
     }
   } finally {
+    // Dark between, or the diagrams keep the scheme's colours for the rows after this one.
+    await page.evaluate(() => document.getElementById("plantoir-rendered-scheme")?.remove())
+    await theComputerSays(page, "dark", null)
+    await waitInPage(page, EVERY_DRAWN, 30000)
     await theComputerSays(page, "light", null)
     await waitInPage(page, EVERY_DRAWN, 30000)
   }
   if (problems.length > 0) return { fail: problems.join("; ") }
-  return { ok: `on a light page and a dark one, all ${seen.words} words of ${seen.kinds} kinds of diagram can be read` }
+  return { ok: `on a light page, a dark one and a light one in ${HARDEST_SCHEME.name}, all ${seen.words} words of ${seen.kinds} kinds of diagram can be read` }
 }
 
 // The colours each drawing was made with, a dark page's drawings for the paper among
