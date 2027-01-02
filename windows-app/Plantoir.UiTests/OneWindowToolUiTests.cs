@@ -92,6 +92,21 @@ public sealed class OneWindowToolUiTests : IDisposable
     [DllImport("user32.dll")]
     private static extern bool IsIconic(IntPtr window);
 
+    [DllImport("user32.dll")]
+    private static extern bool IsZoomed(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr window, uint which);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr window, char[] name, int room);
+
     private record struct Edges(int Left, int Top, int Right, int Bottom);
 
     [DllImport("user32.dll")]
@@ -125,11 +140,39 @@ public sealed class OneWindowToolUiTests : IDisposable
     /// <summary>Whether Windows has one window in front of another. One list, taken at once: a walk from window to window ends early if one of them closes.</summary>
     private static bool IsOver(long upper, long lower)
     {
-        var order = new List<long>();
-        EnumWindows((window, _) => { order.Add(window.ToInt64()); return true; }, IntPtr.Zero);
+        var order = FrontToBack();
         Assert.Contains(upper, order);
         Assert.Contains(lower, order);
         return order.IndexOf(upper) < order.IndexOf(lower);
+    }
+
+    private static List<long> FrontToBack()
+    {
+        var order = new List<long>();
+        EnumWindows((window, _) => { order.Add(window.ToInt64()); return true; }, IntPtr.Zero);
+        return order;
+    }
+
+    /// <summary>The first given is in front. A failure tells how every one of the small app's windows lies, its dialogs and unseen ones too.</summary>
+    private static void LieInThisOrder(string when, params Subject[] subjects)
+    {
+        List<long> order = FrontToBack();
+        var expected = subjects.Select(subject => subject.Handle).ToList();
+        if (order.Where(expected.Contains).SequenceEqual(expected)) return;
+        var processes = expected.ToDictionary(handle => handle, ProcessOf);
+        var lie = order.Where(window => processes.ContainsValue(ProcessOf(window))).Select(window =>
+        {
+            var name = new char[256];
+            string kind = new(name, 0, GetClassName(new IntPtr(window), name, name.Length));
+            return $"{window} {kind} process {ProcessOf(window)} owner {GetWindow(new IntPtr(window), 4)}";
+        });
+        Assert.Fail($"{when} they do not lie as {string.Join(", ", expected)} but: {string.Join("; ", lie)}");
+    }
+
+    private static uint ProcessOf(long window)
+    {
+        GetWindowThreadProcessId(new IntPtr(window), out uint process);
+        return process;
     }
 
     /// <summary>The tool's answer, the whole of it in the first line of a failure: a proof shows only that.</summary>
@@ -465,6 +508,50 @@ public sealed class OneWindowToolUiTests : IDisposable
         Assert.Equal("put away|put back", Lines(behind.End()));
         Assert.Equal("put away|put back", Lines(over.End()));
         Assert.Equal("", far.End());
+    }
+
+    /// <summary>
+    /// An order that is neither the one they were opened in nor its reverse, and
+    /// one of the three with a window of its own in front of it: what was just in
+    /// front of a window is not always what it was behind.
+    /// </summary>
+    [UiFact]
+    public void TheWindowsBehindComeBackInTheirOwnOrder()
+    {
+        Build();
+        var last = Open(Behind);
+        var first = Open("behind 140 120 300 200");
+        var middle = Open("behind 160 140 500 300");
+        var app = Open(App);
+        middle.Tell("palette 560 200 90 60");
+        middle.Next("palette ");
+        middle.Tell($"under {first.Handle}");
+        middle.Next("under");
+        LieInThisOrder("before the take, so that there is nothing to try,", app, first, middle, last);
+        var (code, said) = Tool($"still still.png {app.Handle}");
+        // The order first: it is what this is about, whatever the tool says of it.
+        LieInThisOrder($"after the take, which said \"{said}\",", app, first, middle, last);
+        Assert.True(code == 0, said);
+        foreach (var other in new[] { first, middle, last }) Assert.Equal("put away|put back", Lines(other.End()));
+    }
+
+    /// <summary>Windows can bring such a window back only by putting it in use.</summary>
+    [UiFact]
+    public void AMaximisedWindowComesBackMaximisedAndNotInUse()
+    {
+        Build();
+        var behind = Open(Behind);
+        behind.Tell("maximise");
+        behind.Next("maximised");
+        var app = Open(App);
+        Answers((0, "clicked"), Tool($"click {app.Handle} 200 200"));
+        app.Tell("use");
+        app.Next("in use");
+        var (code, said) = Tool($"still still.png {app.Handle}");
+        Assert.True(code == 0, said);
+        Assert.True(IsZoomed(new IntPtr(behind.Handle)), "the window that was maximised is not maximised again");
+        Assert.Equal(app.Handle, GetForegroundWindow().ToInt64());
+        Assert.Equal("put away|put back", Lines(behind.End()));
     }
 
     private static string Lines(string said) => said.Replace("\r", "").Replace('\n', '|');

@@ -117,6 +117,7 @@ public static class OneWindow
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] private static extern IntPtr GetShellWindow();
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint which);
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint which);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder name, int room);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int room);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
@@ -128,7 +129,6 @@ public static class OneWindow
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
 
     private const uint Root = 2;              // GA_ROOT
-    private const uint RootOwner = 3;         // GA_ROOTOWNER
     private const int ExtendedFrame = 9;      // DWMWA_EXTENDED_FRAME_BOUNDS
     private const int Cloaked = 14;           // DWMWA_CLOAKED
 
@@ -218,8 +218,19 @@ public static class OneWindow
 
     public static IntPtr RootOf(IntPtr window) { return GetAncestor(window, Root); }
 
-    /// <summary>The window a dialog belongs to, and that one's in turn; a window that belongs to none is its own.</summary>
-    public static IntPtr OwnerOf(IntPtr window) { return GetAncestor(window, RootOwner); }
+    /// <summary>The window a dialog belongs to, or none.</summary>
+    public static IntPtr OwnerOf(IntPtr window) { return GetWindow(window, 4); }   // GW_OWNER
+
+    /// <summary>Whether a window is another one's dialog, or a dialog of its dialog.</summary>
+    public static bool BelongsTo(IntPtr window, IntPtr other)
+    {
+        for (IntPtr owner = OwnerOf(window); owner != IntPtr.Zero; owner = OwnerOf(owner))
+            if (owner == other) return true;
+        return false;
+    }
+
+    /// <summary>Kept by Windows in front of every window that is not.</summary>
+    public static bool IsAlwaysInFront(IntPtr window) { return (GetWindowLong(window, -20) & 0x8) != 0; }   // GWL_EXSTYLE, WS_EX_TOPMOST
 
     public static bool IsMinimised(IntPtr window) { return IsIconic(window); }
 
@@ -243,6 +254,13 @@ public static class OneWindow
         uint process;
         GetWindowThreadProcessId(window, out process);
         return process;
+    }
+
+    /// <summary>When a program was started, or 0 if Windows will not say. With its number this tells one run of a program from every other.</summary>
+    public static long StartOf(uint process)
+    {
+        try { using (Process program = Process.GetProcessById((int)process)) return program.StartTime.ToUniversalTime().Ticks; }
+        catch (Exception) { return 0; }
     }
 
     /// <summary>The name of the program a window belongs to. Never its title: a title can hold a person's name.</summary>
@@ -296,6 +314,177 @@ public static class OneWindow
     }
 }
 
+/// <summary>One window as it was before a take.</summary>
+public sealed class WindowBefore
+{
+    public IntPtr Window;
+    public uint Process;
+    public long Started;
+    public bool IsAlwaysInFront, WasMaximised;
+    public bool IsPutAside;   // it is one of those minimised for the take
+
+    /// <summary>Windows gives a closed window's handle out again: it is this window only while it belongs to the same run of the same program.</summary>
+    public bool IsStillThere { get { return OneWindow.ProcessOf(Window) == Process && OneWindow.StartOf(Process) == Started; } }
+
+    public bool IsOnTheScreen { get { return IsStillThere && OneWindow.IsShowing(Window) && !OneWindow.IsMinimised(Window); } }
+}
+
+/// <summary>
+/// The windows as they were before a take, and the way back to that: which were
+/// on the screen, the one in front first, which of them are minimised for the
+/// take, and whether the named window is Acrylic. Only the thread that takes
+/// the picture uses it.
+/// </summary>
+public sealed class BeforeTheTake
+{
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int how);
+    [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsHungAppWindow(IntPtr window);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+
+    private const int Material = 38;              // DWMWA_SYSTEMBACKDROP_TYPE
+    private const int Plain = 1, Acrylic = 3;     // DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW
+
+    private readonly List<WindowBefore> order = new List<WindowBefore>();   // the one in front first
+    private readonly IntPtr inUse = GetForegroundWindow();
+    private WindowBefore acrylic;   // the named window, if it is that
+
+    /// <summary>Looks, and changes nothing.</summary>
+    public BeforeTheTake(IntPtr window, List<IntPtr> toPutAside)
+    {
+        foreach (IntPtr one in OneWindow.FrontToBack())
+        {
+            if (!OneWindow.IsShowing(one) || OneWindow.IsMinimised(one)) continue;
+            order.Add(AsItIs(one));
+            order[order.Count - 1].IsPutAside = toPutAside.Contains(one);
+        }
+        if (IsAcrylic(window)) acrylic = AsItIs(window);
+    }
+
+    private static WindowBefore AsItIs(IntPtr window)
+    {
+        uint process = OneWindow.ProcessOf(window);
+        return new WindowBefore { Window = window, Process = process, Started = OneWindow.StartOf(process), IsAlwaysInFront = OneWindow.IsAlwaysInFront(window), WasMaximised = IsZoomed(window) };
+    }
+
+    /// <summary>A Windows that does not know the question has no such material.</summary>
+    public static bool IsAcrylic(IntPtr window) { return Reads(window, Acrylic); }
+
+    private static bool Reads(IntPtr window, int wanted)
+    {
+        int material;
+        return DwmGetWindowAttribute(window, Material, out material, sizeof(int)) == 0 && material == wanted;
+    }
+
+    /// <summary>False if Windows would not.</summary>
+    public static bool DrawPlain(IntPtr window)
+    {
+        int plain = Plain;
+        return DwmSetWindowAttribute(window, Material, ref plain, sizeof(int)) == 0;
+    }
+
+    /// <summary>Each is asked and waited for. One that does not answer is left alone, and the take is refused if it is behind.</summary>
+    public void PutAside()
+    {
+        const int minimisedAndNotInUse = 7;   // SW_SHOWMINNOACTIVE
+        foreach (WindowBefore one in order)
+            if (one.IsPutAside && !IsHungAppWindow(one.Window)) ShowWindow(one.Window, minimisedAndNotInUse);
+    }
+
+    /// <summary>
+    /// Everything as it was: each window's size and place, the windows it was
+    /// behind, the one in use, and the named window's material. What could not
+    /// be put back is in the answer, a sentence each.
+    /// </summary>
+    public List<Refused> PutBack()
+    {
+        const int asItWas = 9, asItWasAndNotInUse = 4;                         // SW_RESTORE, SW_SHOWNOACTIVATE
+        var wrong = new List<Refused>();
+        var back = new List<WindowBefore>();
+        foreach (WindowBefore one in order)
+        {
+            // One that the person at the computer has brought back already, or that has closed, is left.
+            if (!one.IsPutAside || !one.IsStillThere || !OneWindow.IsMinimised(one.Window)) continue;
+            // Only the first of the two brings a maximised window back maximised; but it puts it in use.
+            if (!IsHungAppWindow(one.Window)) ShowWindow(one.Window, one.WasMaximised ? asItWas : asItWasAndNotInUse);
+            if (OneWindow.IsMinimised(one.Window)) wrong.Add(NotAsItWas(one));
+            else back.Add(one);
+        }
+        // Before the order is put right: a window that is put in use comes forward.
+        if (back.Count > 0 && inUse != IntPtr.Zero && GetForegroundWindow() != inUse && !SetForegroundWindow(inUse))
+        {
+            IntPtr now = GetForegroundWindow();
+            if (back.Exists(delegate(WindowBefore one) { return one.Window == now; }))
+                wrong.Add(new Refused("The window " + inUse.ToInt64() + " was in use before, and Windows would not put it in use again."));
+        }
+        foreach (WindowBefore one in PutInOrder(back)) wrong.Add(NotAsItWas(one));
+        // If its app has chosen another material meanwhile, that one stays.
+        int material = Acrylic;
+        if (acrylic != null && acrylic.IsStillThere && Reads(acrylic.Window, Plain) && DwmSetWindowAttribute(acrylic.Window, Material, ref material, sizeof(int)) != 0)
+            wrong.Add(new Refused("The window " + acrylic.Window.ToInt64() + " did not get its see-through background back. Close its app and open it again."));
+        return wrong;
+    }
+
+    private static Refused NotAsItWas(WindowBefore one)
+    {
+        return new Refused("The window " + one.Window.ToInt64() + " of " + OneWindow.AppOf(one.Window) + " is not back where it was. Bring it back by hand.");
+    }
+
+    /// <summary>
+    /// Puts each of them right behind the window it was behind, the one in front
+    /// first, so that the window each goes behind is in its own place by then.
+    /// Comes back with those that are not where they were: looked at, not assumed.
+    /// </summary>
+    private List<WindowBefore> PutInOrder(List<WindowBefore> back)
+    {
+        const uint sameSize = 0x1, samePlace = 0x2, leaveInUse = 0x10;         // SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE
+        var wrong = new List<WindowBefore>();
+        var infront = new List<IntPtr>();
+        foreach (WindowBefore one in back)
+        {
+            IntPtr after = InFrontOf(one);
+            infront.Add(after);
+            if (!SetWindowPos(one.Window, after, 0, 0, 0, 0, sameSize | samePlace | leaveInUse)) wrong.Add(one);
+        }
+        List<IntPtr> now = OneWindow.FrontToBack();
+        int last = -1;
+        for (int i = 0; i < back.Count; i++)
+        {
+            int place = now.IndexOf(back[i].Window);
+            if (place < 0) continue;   // it has closed
+            bool isRight = place > last && place > now.IndexOf(infront[i]) && OneWindow.IsAlwaysInFront(back[i].Window) == back[i].IsAlwaysInFront;
+            if (!isRight && !wrong.Contains(back[i])) wrong.Add(back[i]);
+            last = Math.Max(last, place);
+        }
+        return wrong;
+    }
+
+    /// <summary>
+    /// What a window goes right behind: the nearest that was in front of it and is
+    /// on the screen now. Not one of its own dialogs, which move with it; and not
+    /// one that Windows keeps in front of all others, unless this one is too:
+    /// behind the first of two of those, Windows would make it one of them.
+    /// </summary>
+    private IntPtr InFrontOf(WindowBefore one)
+    {
+        for (int i = order.IndexOf(one) - 1; i >= 0; i--)
+        {
+            WindowBefore next = order[i];
+            if (next.IsAlwaysInFront == one.IsAlwaysInFront && next.IsOnTheScreen && OneWindow.IsAlwaysInFront(next.Window) == one.IsAlwaysInFront &&
+                !OneWindow.BelongsTo(next.Window, one.Window)) return next.Window;
+        }
+        if (one.IsAlwaysInFront) return new IntPtr(-1);   // HWND_TOPMOST: it was the first of all
+        IntPtr lastOfThose = IntPtr.Zero;                 // HWND_TOP, if there are none
+        foreach (IntPtr next in OneWindow.FrontToBack())
+            if (OneWindow.IsAlwaysInFront(next)) lastOfThose = next;
+        return lastOfThose;
+    }
+}
+
 /// <summary>
 /// Keeps what is behind the named window out of its picture. Windows paints a
 /// blur of whatever lies behind an Acrylic window into that window itself, and a
@@ -308,61 +497,37 @@ public static class OneWindow
 /// </summary>
 public sealed class ClearBehind : IDisposable
 {
-    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int how);
-    [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr window);
-    [DllImport("user32.dll")] private static extern bool IsHungAppWindow(IntPtr window);
-    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
-    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint otherwise);
     [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int which, out uint across, out uint down);
 
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
-    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
     [DllImport("dwmapi.dll")] private static extern int DwmFlush();
 
     private const int HostBackdrop = 17;          // DWMWA_USE_HOSTBACKDROPBRUSH
-    private const int Material = 38;              // DWMWA_SYSTEMBACKDROP_TYPE
-    private const int Plain = 1, Acrylic = 3;     // DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW
     private const int Reach = 100;   // points past each edge, at the display's own scale: a blur draws on what is just past the edge too
 
-    /// <summary>One of the windows minimised for the take, and how it was.</summary>
-    private sealed class PutAside
-    {
-        public IntPtr Window, InFrontOfIt;
-        public bool WasMaximised;
-    }
-
-    private readonly IntPtr window, inUse;
+    private readonly IntPtr window;
     private readonly OneWindow.Edges frame, around;
-    private bool isDrawnPlain;   // as the next: only the thread that takes the picture uses it
-    private readonly List<PutAside> aside = new List<PutAside>();   // the one in front first; only the thread that takes the picture uses it
+    private BeforeTheTake before;   // only the thread that takes the picture uses it
 
     /// <summary>Comes back when nothing is behind the window; or is refused, and every window is as it was.</summary>
     public ClearBehind(IntPtr window)
     {
         this.window = window;
         MustNotPaintABlurItself();
-        inUse = GetForegroundWindow();
         frame = OneWindow.FrameOf(window);
         uint across, down;
         Marshal.ThrowExceptionForHR(GetDpiForMonitor(MonitorFromWindow(window, 2), 0, out across, out down));
         int reach = (int)(Reach * across / 96);
         around = new OneWindow.Edges { Left = frame.Left - reach, Top = frame.Top - reach, Right = frame.Right + reach, Bottom = frame.Bottom + reach };
+        before = new BeforeTheTake(window, WhatToPutAside());
         try
         {
             DrawPlain();
-            MinimiseTheOthers();
+            before.PutAside();
             MustBeClear();
         }
         catch (Exception) { Dispose(); throw; }
-    }
-
-    /// <summary>A Windows that does not know the question has no such material.</summary>
-    private bool IsAcrylic()
-    {
-        int material;
-        return DwmGetWindowAttribute(window, Material, out material, sizeof(int)) == 0 && material == Acrylic;
     }
 
     /// <summary>
@@ -388,10 +553,8 @@ public sealed class ClearBehind : IDisposable
 
     private void DrawPlain()
     {
-        if (!IsAcrylic()) return;
-        int plain = Plain;
-        if (DwmSetWindowAttribute(window, Material, ref plain, sizeof(int)) != 0) throw ShowsThrough();
-        isDrawnPlain = true;
+        if (!BeforeTheTake.IsAcrylic(window)) return;
+        if (!BeforeTheTake.DrawPlain(window)) throw ShowsThrough();
         // Drawn so on the screen before the capture starts: once for the window, and once more for what lies over it.
         Marshal.ThrowExceptionForHR(DwmFlush());
         Marshal.ThrowExceptionForHR(DwmFlush());
@@ -405,30 +568,25 @@ public sealed class ClearBehind : IDisposable
     }
 
     /// <summary>
-    /// Those in front too: a click during a video brings the window forward past
-    /// them, and they are then behind it. Each is asked and waited for, so there
-    /// is nothing to wait out afterwards; one that does not answer is left alone,
-    /// and the take is refused if it is behind.
+    /// The other programs' windows round this one. Those in front of it too: a
+    /// click during a video brings the window forward past them, and they are
+    /// then behind it.
     /// </summary>
-    private void MinimiseTheOthers()
+    private List<IntPtr> WhatToPutAside()
     {
-        List<IntPtr> order = OneWindow.FrontToBack();
-        // The whole list first: each one that is minimised changes the order.
-        for (int i = 0; i < order.Count; i++)
+        var found = new List<IntPtr>();
+        foreach (IntPtr other in OneWindow.FrontToBack())
         {
-            if (!IsAnothersAndNear(order[i])) continue;
+            if (!IsAnothersAndNear(other)) continue;
             // File Explorer has parts of Windows among its windows: only what a person could minimise is.
-            if (OneWindow.IsFileExplorers(order[i]) && !OneWindow.HasATitleBar(order[i])) continue;
+            if (OneWindow.IsFileExplorers(other) && !OneWindow.HasATitleBar(other)) continue;
             // A dialog goes, and comes back, with the window it belongs to.
-            IntPtr whole = OneWindow.OwnerOf(order[i]);
-            if (whole == window || !OneWindow.IsShowing(whole) || OneWindow.IsMinimised(whole)) whole = order[i];
-            int place = order.IndexOf(whole);
-            if (place < 0 || aside.Exists(delegate(PutAside one) { return one.Window == whole; })) continue;
-            aside.Add(new PutAside { Window = whole, InFrontOfIt = place == 0 ? IntPtr.Zero : order[place - 1], WasMaximised = IsZoomed(whole) });
+            IntPtr whole = other;
+            for (IntPtr owner = OneWindow.OwnerOf(whole); owner != IntPtr.Zero && owner != window && OneWindow.IsShowing(owner) && !OneWindow.IsMinimised(owner); owner = OneWindow.OwnerOf(owner))
+                whole = owner;
+            if (!found.Contains(whole)) found.Add(whole);
         }
-        const int minimisedAndNotInUse = 7;   // SW_SHOWMINNOACTIVE
-        foreach (PutAside one in aside)
-            if (!IsHungAppWindow(one.Window)) ShowWindow(one.Window, minimisedAndNotInUse);
+        return found;
     }
 
     /// <summary>The window is where it was, nothing of another program is behind it, and it is not Acrylic.</summary>
@@ -436,7 +594,7 @@ public sealed class ClearBehind : IDisposable
     {
         OneWindow.MustBe(window);
         MustNotPaintABlurItself();
-        if (IsAcrylic()) throw ShowsThrough();   // its app has put it back
+        if (BeforeTheTake.IsAcrylic(window)) throw ShowsThrough();   // its app has put it back
         OneWindow.Edges now = OneWindow.FrameOf(window);
         if (now.Right - now.Left != frame.Right - frame.Left || now.Bottom - now.Top != frame.Bottom - frame.Top) throw WindowFrames.ChangedSize();
         if (now.Left != frame.Left || now.Top != frame.Top) throw new Refused("The window moved while its picture was being taken. Take it again.");
@@ -449,26 +607,12 @@ public sealed class ClearBehind : IDisposable
         }
     }
 
-    /// <summary>Puts each window back as it was: its size, its place, and the windows it was behind; and the named one its material.</summary>
+    /// <summary>Everything as it was. What could not be put back is printed, and then the tool does not end as if all were well.</summary>
     public void Dispose()
     {
-        const int asItWas = 9, asItWasAndNotInUse = 4;                         // SW_RESTORE, SW_SHOWNOACTIVATE
-        const uint sameSize = 0x1, samePlace = 0x2, leaveInUse = 0x10;         // SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE
-        foreach (PutAside one in aside)
-        {
-            // One the person at the computer has brought back already, or that has closed, is left.
-            if (!OneWindow.IsMinimised(one.Window) || IsHungAppWindow(one.Window)) continue;
-            // Only the first of the two brings a maximised window back maximised.
-            ShowWindow(one.Window, one.WasMaximised ? asItWas : asItWasAndNotInUse);
-            SetWindowPos(one.Window, one.InFrontOfIt, 0, 0, 0, 0, sameSize | samePlace | leaveInUse);
-        }
-        if (aside.Count > 0 && inUse != IntPtr.Zero && GetForegroundWindow() != inUse) SetForegroundWindow(inUse);
-        aside.Clear();
-        int material, acrylic = Acrylic;
-        // If its app has chosen another meanwhile, that one stays.
-        if (isDrawnPlain && DwmGetWindowAttribute(window, Material, out material, sizeof(int)) == 0 && material == Plain)
-            DwmSetWindowAttribute(window, Material, ref acrylic, sizeof(int));
-        isDrawnPlain = false;
+        if (before == null) return;
+        foreach (Refused wrong in before.PutBack()) Program.SayWhatIsNotBack(wrong);
+        before = null;
     }
 }
 
@@ -857,13 +1001,22 @@ public static class Program
     private const string Usage = "Usage: window windows processID\n       window still out.png handle\n       window record out.mp4 seconds handle\n" +
                                  "       window frames take.mp4 frames.png\n       window click handle x y";
 
+    private static volatile bool isAnythingNotBack;
+
+    public static void SayWhatIsNotBack(Refused wrong)
+    {
+        Console.WriteLine(wrong.Message);
+        isAnythingNotBack = true;
+    }
+
     [MTAThread]
     public static int Main(string[] arguments)
     {
         try
         {
             OneWindow.UseRealPixels();
-            return Run(arguments).GetAwaiter().GetResult();
+            int answer = Run(arguments).GetAwaiter().GetResult();
+            return isAnythingNotBack ? 1 : answer;
         }
         catch (Refused refusal) { Console.WriteLine(refusal.Message); }
         catch (Exception error) { Console.WriteLine("It could not be done: " + OneLine(error.Message)); }

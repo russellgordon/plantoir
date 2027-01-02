@@ -18,7 +18,8 @@
 // "menu", "minimise", "maximise", "shrink", "grow", "use" (answered once it is the
 // window in use), "stir" (it goes on drawing its block again, so that Windows
 // goes on sending pictures of it), "own x y width height" (a magenta window of
-// this same app, behind), "under N" (it goes right behind window N) or "island"
+// this same app, behind), "palette x y width height" (a small magenta window that
+// belongs to it), "under N" (it goes right behind window N) or "island"
 // (it gets a part of the kind a WinUI app is drawn in, with nothing in it). It
 // ends when its input does.
 using System;
@@ -212,14 +213,14 @@ internal sealed class Subject : Form
                 Activated += once;
             }
         }
-        if (word.StartsWith("own "))
+        if (word.StartsWith("own ") || word.StartsWith("palette "))
         {
             string[] at = word.Split(' ');
             var own = new Quiet { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, AutoScaleMode = AutoScaleMode.None, ShowInTaskbar = false,
                                   BackColor = Color.Magenta, Bounds = new Rectangle(int.Parse(at[1]), int.Parse(at[2]), int.Parse(at[3]), int.Parse(at[4])) };
-            own.Show();
+            if (at[0] == "palette") own.Show(this); else own.Show();
             own.Refresh();
-            Say("own " + own.Handle.ToInt64());
+            Say(at[0] + " " + own.Handle.ToInt64());
         }
         if (word.StartsWith("under "))
         {
