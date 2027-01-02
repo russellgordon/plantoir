@@ -311,6 +311,8 @@ final class MaterialsHoldTests: XCTestCase {
     /// The drive goes between the click and the copy.
     func testADriveThatGoesIsSaidAndGreys() async throws {
         let workspace: WorkspaceModel = openWorkspace()
+        // None has been made with these looks before the stop.
+        workspace.materialsLooks = MaterialsLooks()
         try record("/Volumes/no-drive-1257/Handouts")
         await workspace.backUp(try course(in: workspace))
         let said: StoppedChange = try XCTUnwrap(workspace.commandStoppedByTheFolder)
@@ -326,6 +328,7 @@ final class MaterialsHoldTests: XCTestCase {
     /// its reason shows in place: no alert.
     func testAFolderThatHoldsTheCoursesGreysAndSaysNothing() async throws {
         let workspace: WorkspaceModel = openWorkspace()
+        workspace.materialsLooks = MaterialsLooks()
         try record(workingFolder.path)
         await workspace.backUp(try course(in: workspace))
         XCTAssertNil(workspace.commandStoppedByTheFolder)
@@ -347,26 +350,29 @@ final class MaterialsHoldTests: XCTestCase {
         let archive: ArchivedItem = try await anArchive(in: workspace)
         let backup: BackupItem = try XCTUnwrap(workspace.backupItems.first)
         defer { workspace.selection = nil }
-        workspace.selection = SidebarSelection.course("ICS3U")
-        // Recorded by an assistant: seen when a window comes to the front.
+        let pages: [(selection: SidebarSelection, button: String)] = [
+            (SidebarSelection.course("ICS3U"), "removeSelectedButton"),
+            (SidebarSelection.archived(archive.id), "restoreArchivedButton"),
+            (SidebarSelection.backup(backup.id), "restoreBackupButton"),
+        ]
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(workspace.window)
+        for (selection, button) in pages {
+            workspace.selection = selection
+            try await wait("\(button) is live", until: { return AccessibilityInspector.isEnabled(identifier: button) })
+        }
+        // Recorded by an assistant: seen when a window comes to the front. The
+        // page of the backup is showing, which has no Materials row to look.
         try record("/Volumes/no-drive-1257/Handouts")
         NotificationCenter.default.post(
             name: NSWindow.didBecomeKeyNotification, object: try XCTUnwrap(workspace.window)
         )
-        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(workspace.window)
         let hold: MaterialsHold = .driveIsNotConnected
-        try await wait("the button says why", until: {
-            return element("removeSelectedButton")?.help == hold.removeButtonHelp(course: "ICS3U")
-        })
-        XCTAssertFalse(AccessibilityInspector.isEnabled(identifier: "removeSelectedButton"))
-
-        let pages: [(selection: SidebarSelection, button: String)] = [
-            (SidebarSelection.backup(backup.id), "restoreBackupButton"),
-            (SidebarSelection.archived(archive.id), "restoreArchivedButton"),
-        ]
-        for (selection, button) in pages {
+        for (selection, button) in pages.reversed() {
             workspace.selection = selection
-            try await wait("\(button): the line", until: {
+            try await wait("\(button) says why", until: {
+                if button == "removeSelectedButton" {
+                    return element(button)?.help == hold.removeButtonHelp(course: "ICS3U")
+                }
                 // Both pages have the same line, so its own button is there too.
                 return element(button) != nil && theWindowsSay(hold.restoreLine(course: "ICS3U"))
             })
@@ -377,12 +383,17 @@ final class MaterialsHoldTests: XCTestCase {
     /// The only section: removing it removes the course, so it waits too.
     func testTheOnlySectionIsHeldAsItsCourseIs() async throws {
         try writeTheCourse(sections: [1])
-        try record("/Volumes/no-drive-1257/Handouts")
         let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first, "no window")
         workspace.chooseWorkspace(at: workingFolder)
         defer { workspace.selection = nil }
+        workspace.expandedCourseCodes.insert("ICS3U")
         workspace.selection = SidebarSelection.section("ICS3U", 1)
         try AccessibilityInspector.skipUnlessTheWindowCanBeRead(workspace.window)
+        try await wait("the button is live", until: {
+            return AccessibilityInspector.isEnabled(identifier: "removeSelectedButton")
+        })
+        try record("/Volumes/no-drive-1257/Handouts")
+        workspace.lookAtTheMaterials()
         let words: String = MaterialsHold.driveIsNotConnected.removeButtonHelp(course: "ICS3U")
         try await wait("the button says why", until: { return element("removeSelectedButton")?.help == words })
         XCTAssertFalse(AccessibilityInspector.isEnabled(identifier: "removeSelectedButton"))
