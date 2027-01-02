@@ -2457,6 +2457,25 @@ ROW_CHECKS["diagram words"] = async ({ page }) => {
   const problems = []
   let seen
   try {
+    // Turned dark, and light again while the diagrams are being drawn.
+    await theComputerSays(page, "light", null)
+    if (!(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: "not every diagram is drawn on a light page" }
+    await page.evaluate(() => {
+      const turnTo = (theme) => {
+        document.documentElement.setAttribute("saved-theme", theme)
+        document.dispatchEvent(new CustomEvent("themechange", { detail: { theme } }))
+      }
+      const run = window.mermaid.run
+      window.mermaid.run = async (options) => {
+        window.mermaid.run = run
+        await run.call(window.mermaid, options)
+        turnTo("light")
+      }
+      turnTo("dark")
+    })
+    if (!(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: "not every diagram is drawn after the look changed twice" }
+    const left = await page.evaluate(() => document.querySelectorAll(".plantoir-diagram-for-paper").length)
+    if (left > 0) problems.push(`a light page has ${left} diagrams twice, one of them for a dark page's paper`)
     for (const look of ["light", "dark"]) {
       await theComputerSays(page, look, null)
       const turned = await waitInPage(page, (wanted) => document.documentElement.getAttribute("saved-theme") === wanted, 10000, look)

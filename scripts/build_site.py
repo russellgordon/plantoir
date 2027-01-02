@@ -7655,6 +7655,8 @@ document.addEventListener("nav", async () => {
     const drawn = turn.then(async () => {
       const still = left ? [] : wanted.filter((node) => asked.get(node) === mine)
       if (still.length === 0) return
+      // The drawing before this one may have left some.
+      still.forEach(takeFromPaper)
       try {
         if (look === "dark") {
           // A diagram that cannot be drawn says so again below.
