@@ -53,14 +53,13 @@ internal static class MaterialsInAZip
     }
 
     /// <summary>
-    /// Whether a zip holds materials that are not in the course's folder for
-    /// them, so that deleting the zip would lose them: a file that is not
-    /// there, or, when <paramref name="orDiffer"/>, one there in another
-    /// version. The zip is not unpacked. True when it cannot be told; false for
-    /// a file that is gone, or is no zip.
+    /// Whether a zip holds a file of materials that is not in the course's
+    /// folder for them, so that deleting the zip would lose it. By name alone:
+    /// neither the zip's files nor the folder's are read. True when it cannot
+    /// be told; false for a file that is gone, or is no zip.
     /// </summary>
     /// <param name="courseDirectory">The course's own record says where the folder is; with the course gone, the one in the zip does.</param>
-    internal static bool AreOnlyIn(string zipPath, string courseDirectory, bool orDiffer)
+    internal static bool AreOnlyIn(string zipPath, string courseDirectory)
     {
         if (!File.Exists(zipPath)) return false;
         try
@@ -69,17 +68,60 @@ internal static class MaterialsInAZip
             if (zip is null) return false;
             List<(string Place, ZipArchiveEntry Entry)> files = FilesOf(zip).ToList();
             if (files.Count == 0) return false;
-            string folder = (Directory.Exists(courseDirectory)
-                ? MaterialsFolder.LocationOf(courseDirectory)
-                : MaterialsFolder.LocationRecordedAs(RecordIn(zip), courseDirectory)).Path;
-            foreach ((string place, ZipArchiveEntry entry) in files)
-            {
-                string there = Path.Combine(folder, place.Replace('/', Path.DirectorySeparatorChar));
-                if (!File.Exists(there) || (orDiffer && !IsTheSame(entry, there))) return true;
-            }
+            string folder = FolderOf(RecordIn(zip), courseDirectory);
+            foreach ((string place, _) in files)
+                if (!File.Exists(FileIn(folder, place))) return true;
             return false;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException) { return true; }
+    }
+
+    /// <summary>The course's folder for materials: as the course records it, or, with the course gone, as the one in the zip does.</summary>
+    internal static string FolderOf(string? recordInTheZip, string courseDirectory) =>
+        (Directory.Exists(courseDirectory)
+            ? MaterialsFolder.LocationOf(courseDirectory)
+            : MaterialsFolder.LocationRecordedAs(recordInTheZip, courseDirectory)).Path;
+
+    private static string FileIn(string folder, string place) => Path.Combine(folder, place.Replace('/', Path.DirectorySeparatorChar));
+
+    /// <summary>Whether a zip holds any file of materials, read from its list of names. True when it cannot be told; false for a file that is gone, or is no zip.</summary>
+    internal static bool MayHoldAny(string zipPath)
+    {
+        if (!File.Exists(zipPath)) return false;
+        try
+        {
+            using ZipArchive? zip = OpenIfAZip(zipPath);
+            return zip is not null && FilesOf(zip).Any();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException) { return true; }
+    }
+
+    /// <summary>
+    /// Compares every file of a zip's materials with the one in the course's
+    /// folder for them, and returns what was seen there; null when one is not
+    /// there, is another version, or cannot be read. It reads them all, so it
+    /// is never called while the Undo list is locked:
+    /// <see cref="MaterialsSeen.AreStillThere"/> is what is asked there.
+    /// </summary>
+    internal static MaterialsSeen? SeenWhole(string zipPath, string courseDirectory)
+    {
+        try
+        {
+            using ZipArchive? zip = OpenIfAZip(zipPath);
+            if (zip is null) return null;
+            string? record = RecordIn(zip);
+            string folder = FolderOf(record, courseDirectory);
+            var files = new List<MaterialsSeen.OneFile>();
+            foreach ((string place, ZipArchiveEntry entry) in FilesOf(zip))
+            {
+                // Its length and time first: one saved while it is being
+                // compared then shows as changed afterwards.
+                if (MaterialsSeen.OneFile.At(FileIn(folder, place)) is not { } file || !IsTheSame(entry, file.Path)) return null;
+                files.Add(file);
+            }
+            return new MaterialsSeen(record, folder, files);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException) { return null; }
     }
 
     private static ZipArchive? OpenIfAZip(string path)
@@ -94,6 +136,35 @@ internal static class MaterialsInAZip
         if (there.Length != entry.Length) return false;
         using Stream held = entry.Open();
         return MaterialsComingBack.HoldTheSame(held, there);
+    }
+
+    /// <summary>
+    /// Compares one file unpacked from a zip with the checksum the zip has for
+    /// it, which .NET's own unpacking never looks at: a damaged backup or
+    /// archive is refused, as the mac's unpacker refuses it, and never put in a
+    /// course's folder as its work.
+    /// </summary>
+    internal static void CheckItIsWhole(ZipArchiveEntry entry, string unpacked)
+    {
+        using var file = new FileStream(unpacked, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (file.Length != entry.Length || ChecksumOf(file) != entry.Crc32) throw new InvalidDataException("a file is not whole in the zip");
+    }
+
+    /// <summary>The checksum a zip keeps of each file (CRC-32).</summary>
+    internal static uint ChecksumOf(Stream file)
+    {
+        uint[] table = new uint[256];
+        for (uint number = 0; number < 256; number++)
+        {
+            uint value = number;
+            for (int bit = 0; bit < 8; bit++) value = (value & 1) != 0 ? 0xEDB88320u ^ (value >> 1) : value >> 1;
+            table[number] = value;
+        }
+        uint sum = 0xFFFFFFFFu;
+        byte[] block = new byte[1_048_576];
+        for (int read = file.Read(block, 0, block.Length); read > 0; read = file.Read(block, 0, block.Length))
+            for (int at = 0; at < read; at++) sum = table[(sum ^ block[at]) & 0xFF] ^ (sum >> 8);
+        return ~sum;
     }
 
     // ---- What goes in ------------------------------------------------------------------
@@ -115,7 +186,8 @@ internal static class MaterialsInAZip
             case MaterialsHold.DriveIsNotConnected:
                 throw new MaterialsNotCopiedException(MaterialsNotCopiedException.Cause.DriveIsNotConnected, folder);
             case MaterialsHold.HoldsTheCourses:
-                throw new MaterialsNotCopiedException(MaterialsNotCopiedException.Cause.HoldsTheCourses, folder);
+                throw new MaterialsNotCopiedException(MaterialsNotCopiedException.Cause.HoldsTheCourses, folder,
+                                                      course: ReferenceCourse.KeptOnDisk(courseDirectory) ?? Path.GetFileName(courseDirectory));
         }
         if (MaterialsFolder.PartsUnder(courseDirectory, folder) is not null) return null;
         try
@@ -249,6 +321,39 @@ internal static class MaterialsInAZip
 }
 
 /// <summary>
+/// A course's materials as they were when a zip of them was compared with the
+/// folder, file by file (<see cref="MaterialsInAZip.SeenWhole"/>): the folder,
+/// and each file's length and time. It never changes, so any thread may read it.
+/// </summary>
+internal sealed class MaterialsSeen(string? recordInTheZip, string folder, IReadOnlyList<MaterialsSeen.OneFile> files)
+{
+    internal sealed record OneFile(string Path, long Length, DateTime Changed)
+    {
+        /// <summary>The file as it is now; null when there is none.</summary>
+        internal static OneFile? At(string path)
+        {
+            var file = new FileInfo(path);
+            return file.Exists ? new OneFile(path, file.Length, file.LastWriteTimeUtc) : null;
+        }
+    }
+
+    /// <summary>
+    /// Whether the course still has the same folder, with every one of those
+    /// files in it unchanged since. No file is opened, so it may be asked while
+    /// the Undo list is locked. False when it cannot be told.
+    /// </summary>
+    internal bool AreStillThere(string courseDirectory)
+    {
+        try
+        {
+            return string.Equals(MaterialsInAZip.FolderOf(recordInTheZip, courseDirectory), folder, StringComparison.OrdinalIgnoreCase)
+                   && files.All(file => OneFile.At(file.Path) == file);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
+}
+
+/// <summary>
 /// No zip was made and nothing was changed, because the course's materials
 /// could not go into it (rulings 376 to 378 and 384; <c>course-management.json</c>
 /// → <c>backups.materials.wording.notCopied</c>; the mac's <c>MaterialsNotCopied</c>).
@@ -270,16 +375,20 @@ public sealed class MaterialsNotCopiedException : Exception
     /// <summary>The name of the file that could not be read, when it is known.</summary>
     public string? FileName { get; }
 
-    internal MaterialsNotCopiedException(Cause why, string folder, string? fileName = null, Exception? inner = null)
-        : base(Said(why, NameOf(folder), fileName)[0], inner)
+    /// <summary>The course as a teacher reads it: named only for a folder that holds the courses.</summary>
+    private readonly string _course;
+
+    internal MaterialsNotCopiedException(Cause why, string folder, string? fileName = null, Exception? inner = null, string course = "")
+        : base(Said(why, NameOf(folder), fileName, course)[0], inner)
     {
         Why = why;
+        _course = course;
         FolderName = NameOf(folder);
         FileName = fileName;
     }
 
     /// <summary>Under the title, which says that nothing was done.</summary>
-    public IReadOnlyList<string> Paragraphs => Said(Why, FolderName, FileName);
+    public IReadOnlyList<string> Paragraphs => Said(Why, FolderName, FileName, _course);
 
     private static string NameOf(string folder) => Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
 
@@ -300,13 +409,13 @@ public sealed class MaterialsNotCopiedException : Exception
         "Check that every file in the folder opens, then choose Try Again.",
     ];
 
-    /// <summary>One found to hold the courses only at the copy is never said in an alert: the command greys, and the reason shows in place.</summary>
-    private static string[] Said(Cause why, string folder, string? file)
+    /// <summary>One found to hold the courses only at the copy is never said in an alert: the command greys, and the reason shows in place. The activity record has that same reason.</summary>
+    private static string[] Said(Cause why, string folder, string? file, string course)
     {
+        if (why == Cause.HoldsTheCourses) return [MaterialsHolds.RemoveButtonHelp(MaterialsHold.HoldsTheCourses, course)!];
         string[] templates = why switch
         {
             Cause.DriveIsNotConnected => DriveIsNotConnectedTemplates,
-            Cause.HoldsTheCourses => ["The materials folder, “{FOLDER}”, has the courses in it."],
             _ => file is null ? AFileCouldNotBeReadTemplates : FileCouldNotBeReadTemplates,
         };
         return [.. templates.Select(template => template.Replace("{FOLDER}", folder).Replace("{FILE}", file ?? ""))];

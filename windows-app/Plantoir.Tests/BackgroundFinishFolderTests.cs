@@ -64,6 +64,28 @@ public class BackgroundFinishFolderTests
         }
     }
 
+    /// <summary>
+    /// #1257: a restore counts, unpacks and compares the course's materials, so
+    /// the whole of it runs off the window's thread, and nothing of the window
+    /// is read there: what it needs is read first.
+    /// </summary>
+    [Theory]
+    [InlineData("private async Task RestoreWholeCourse(", "restored = await Task.Run(() => CourseRestorer.RestoreWholeCourse(item, current, coursesDirectory));",
+                "Course? current = Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode);")]
+    [InlineData("private async Task RestoreFromTheArchive(", "back = await Task.Run(() => CourseRestorer.RestoreFromArchived(item, coursesDirectory, courses));",
+                "IReadOnlyList<Course> courses = [.. Workspace.Courses];")]
+    public void ARestoreRunsOffTheWindowsThreadWithWhatItNeedsReadFirst(string signature, string restores, string readFirst)
+    {
+        string body = MethodBody(signature);
+        int read = body.IndexOf(readFirst, StringComparison.Ordinal);
+        int folder = body.IndexOf("string coursesDirectory = Workspace.CoursesDirectory();", StringComparison.Ordinal);
+        int marked = body.IndexOf("_zipping.Add(zipKey);", StringComparison.Ordinal);
+        int restored = body.IndexOf(restores, StringComparison.Ordinal);
+        int cleared = body.IndexOf("_zipping.Remove(zipKey);", StringComparison.Ordinal);
+        Assert.True(read > 0 && folder > read && marked > folder, "what the restore needs is not read before it starts");
+        Assert.True(restored > marked && cleared > restored, "the restore is not run off the window's thread while the course is marked");
+    }
+
     [Fact]
     public void RestoreSectionNAsksWhichFolderTheWindowShowsBeforeItReloadsAndSelects()
     {

@@ -9,7 +9,8 @@ namespace Plantoir.Tests;
 /// <c>WorkspaceModel.restoreBackup</c> 2855, whose only <c>await</c> is the
 /// archive at 2905): a whole-course restore makes its archive off the caller's
 /// thread, and only the archive; the three asks and the engine run on the
-/// caller's context. The archive is held open by a gate the test releases
+/// caller's context. The sidebar itself starts the whole restore off the
+/// window's thread, since materials are counted, unpacked and compared too (#1257). The archive is held open by a gate the test releases
 /// (<c>CourseRestorer.WhileArchiving</c>), never by a delay, and the caller is
 /// a single-threaded context of the test's own, standing in for the window's.
 /// </summary>
@@ -229,7 +230,7 @@ public sealed class WholeCourseRestoreInTheBackgroundTests : IDisposable
     {
         string body = DoorBody();
         Assert.Matches(@"^\s*(//[^\n]*\n\s*)*string\? askedIn = Workspace\.WorkspacePath;\s*if \(askedIn is null \|\| RestoreWaits\(item\.CourseCode\)\) return;", body);
-        Assert.Matches(@"try\s*\{\s*lock \(_zipping\) _zipping\.Add\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);\s*restored = await CourseRestorer\.RestoreWholeCourse\(", body);
+        Assert.Matches(@"try\s*\{\s*lock \(_zipping\) _zipping\.Add\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);\s*restored = await Task\.Run\(\(\) => CourseRestorer\.RestoreWholeCourse\(", body);
         Assert.Matches(@"finally\s*\{\s*lock \(_zipping\) _zipping\.Remove\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);\s*\}", body);
         Assert.True(body.IndexOf("RestoreWaits(", StringComparison.Ordinal) < body.IndexOf("_zipping.Add(", StringComparison.Ordinal),
             "the door marks the course before it asks whether a copy is already being made");

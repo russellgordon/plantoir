@@ -147,6 +147,9 @@ internal sealed class UndoJournal
     /// <summary>A test's seam: called once a hold's request for the lock is queued behind another's.</summary>
     internal Action? WhenTheLockIsWaitedFor { get; set; }
 
+    /// <summary>A test's seam: called once an archive's materials are compared, before the list is locked (#1257).</summary>
+    internal Action? AfterTheMaterialsAreCompared { get; set; }
+
     /// <summary>
     /// #1071 eve batch 7: whether a kept folder's <c>&lt;pid&gt;</c> may be a
     /// process running on this computer, judged by the id alone; true when it
@@ -355,7 +358,8 @@ internal sealed class UndoJournal
     /// cannot read, a recompute with no runner).
     /// </remarks>
     /// <param name="trail">Where "undo found a folder set aside" goes when the tidy of a step closed unsettled puts back a folder that changed while aside, or keeps one under a visible name (the mac's tidyStagedFiles).</param>
-    internal void Prune(UndoJournalWriter writer, Action<UndoTrailLine>? trail = null)
+    /// <param name="seen">What <see cref="LookAtTheMaterialsHeld"/> saw before this hold (#1257).</param>
+    internal void Prune(UndoJournalWriter writer, Action<UndoTrailLine>? trail = null, IReadOnlyDictionary<string, Plantoir.Core.Models.MaterialsSeen>? seen = null)
     {
         // Recovery first, in this same hold, always (W2b's review, LOW 7): a
         // step that died mid-swap is settled whole before pruning could close
@@ -395,7 +399,7 @@ internal sealed class UndoJournal
             UndoDeletion deletion = UndoPruning.Deletable(reading, BlobsOnDisk(), Now);
             foreach (string blob in deletion.Blobs) TryDelete(BlobPath(blob));
             DeleteLeftoverTemporaries();
-            ReleaseUnneededHolds(reading);
+            ReleaseUnneededHolds(reading, seen);
             // #1071 eve batch 7: the kept folders of deploys no step names,
             // their process gone, at the first prune of this list in this
             // process (after recovery, above).
@@ -458,6 +462,71 @@ internal sealed class UndoJournal
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
+    /// <summary>Every zip these steps name, in the held place or not.</summary>
+    private static HashSet<string> HeldZipsNamedBy(IEnumerable<UndoFoldedStep> steps)
+    {
+        var named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (UndoFoldedStep onTheList in steps)
+        {
+            foreach (UndoOp op in onTheList.Step.Ops)
+            {
+                // #949 S4a: a course's contents replaced in place names its leftOut too.
+                if (op.ContentsLeftOut is { } contentsLeftOut) named.Add(contentsLeftOut.Zip);
+                if (op.ContentsBefore is { } contentsBefore) named.Add(contentsBefore.Zip);
+                if (op.ContentsAfter is { } contentsAfter) named.Add(contentsAfter.Zip);
+                // #1162: the archive a Restore from Archive moves to the held place.
+                if (op is { Kind: UndoOp.Move, To: { } movedTo } && UndoHeldByZip.IsInTheHeldPlace(movedTo)) named.Add(movedTo);
+                if (op.HeldBy is not { } heldBy) continue;
+                named.Add(heldBy.Zip);
+                // #949 E3g2: a removal names its archive in the held place by its move's from too (as ZipsTheListMayNeed does).
+                named.Add(UndoHeldByZip.ZipReadAt(onTheList.Step, heldBy, backward: false));
+                if (heldBy.LeftOut is { } leftOut) named.Add(leftOut.Zip);
+            }
+        }
+        return named;
+    }
+
+    /// <summary>
+    /// The archives in the held place that the next prune may let go, each with
+    /// what was seen when its materials were compared with the course's folder
+    /// for them, every byte of both (#1257; <c>course-management.json</c> →
+    /// <c>backups.materials.afterUndo</c>). Called BEFORE the list is locked:
+    /// materials can be very large, and while it is locked no other copy of
+    /// Plantoir, and no assistant, can make a change. The prune then asks only
+    /// whether each is as it was seen. One left out, for whatever reason, goes
+    /// back to Archived rather than being deleted.
+    /// </summary>
+    /// <param name="undoneStepsLeave">The line about to be written takes the undone steps off the list (a new change, or a list cleared).</param>
+    internal IReadOnlyDictionary<string, Plantoir.Core.Models.MaterialsSeen> LookAtTheMaterialsHeld(bool undoneStepsLeave)
+    {
+        var seen = new Dictionary<string, Plantoir.Core.Models.MaterialsSeen>(StringComparer.OrdinalIgnoreCase);
+        if (IsMadeOnce) return seen;
+        try
+        {
+            UndoReading reading = Read();
+            if (!reading.IsFresh) return seen;
+            bool Leaves(UndoFoldedStep folded) => !folded.IsOnTheList || (undoneStepsLeave && folded.State == UndoStepState.Undone);
+            HashSet<string> named = HeldZipsNamedBy(reading.Folded.OnTheList.Where(folded => !Leaves(folded)));
+            foreach (UndoFoldedStep folded in reading.Folded.Steps.Values)
+            {
+                if (!folded.Readable || !Leaves(folded)) continue;
+                foreach (UndoOp op in folded.Step.Ops)
+                {
+                    if (op.HeldBy is not { } heldBy) continue;
+                    string zip = UndoHeldByZip.ZipReadAt(folded.Step, heldBy, backward: false);
+                    if (string.Equals(zip, heldBy.Zip, StringComparison.Ordinal) || named.Contains(zip) || seen.ContainsKey(zip)) continue;
+                    if (!UndoHeldByZip.IsInTheHeldPlace(zip) || ReachedRoot(folded.Step) is not { } root) continue;
+                    if (!UndoHeldByZip.MayHoldACoursesMaterials(zip, heldBy.Identity, op, root)) continue;
+                    if (Plantoir.Core.Models.MaterialsInAZip.SeenWhole(UndoDoor.FullPath(root, zip), UndoDoor.FullPath(root, op.Path!)) is not { } materials) continue;
+                    seen[zip] = materials;
+                    AfterTheMaterialsAreCompared?.Invoke();
+                }
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }   // the next prune
+        return seen;
+    }
+
     /// <summary>
     /// The store holds (#899 W9b; the mac's U5d <c>releaseUnneededHolds</c>)
     /// of every step whose content is no longer needed, by the same rule as
@@ -468,29 +537,12 @@ internal sealed class UndoJournal
     /// list's files is released again (a list already gone is nothing), so a
     /// folder that could not be reached is tried again at the next prune.
     /// </summary>
-    private void ReleaseUnneededHolds(UndoReading reading)
+    private void ReleaseUnneededHolds(UndoReading reading, IReadOnlyDictionary<string, Plantoir.Core.Models.MaterialsSeen>? seen)
     {
         if (!reading.IsFresh) return;
         // #949 S3: a held zip a step still on the list names (the same archive
         // restored again after an Undo) is never released by an older step.
-        var namedOnTheList = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (UndoFoldedStep onTheList in reading.Folded.OnTheList)
-        {
-            foreach (UndoOp op in onTheList.Step.Ops)
-            {
-                // #949 S4a: a course's contents replaced in place names its leftOut too.
-                if (op.ContentsLeftOut is { } contentsLeftOut) namedOnTheList.Add(contentsLeftOut.Zip);
-                if (op.ContentsBefore is { } contentsBefore) namedOnTheList.Add(contentsBefore.Zip);
-                if (op.ContentsAfter is { } contentsAfter) namedOnTheList.Add(contentsAfter.Zip);
-                // #1162: the archive a Restore from Archive moves to the held place.
-                if (op is { Kind: UndoOp.Move, To: { } movedTo } && UndoHeldByZip.IsInTheHeldPlace(movedTo)) namedOnTheList.Add(movedTo);
-                if (op.HeldBy is not { } heldBy) continue;
-                namedOnTheList.Add(heldBy.Zip);
-                // #949 E3g2: a removal names its archive in the held place by its move's from too (as ZipsTheListMayNeed does).
-                namedOnTheList.Add(UndoHeldByZip.ZipReadAt(onTheList.Step, heldBy, backward: false));
-                if (heldBy.LeftOut is { } leftOut) namedOnTheList.Add(leftOut.Zip);
-            }
-        }
+        HashSet<string> namedOnTheList = HeldZipsNamedBy(reading.Folded.OnTheList);
         // #949 E3g2's low: the newest step in the list's files (on the list or not) naming each held zip
         // by heldBy, so an older rolled-back removal never puts back an archive a newer restore holds.
         var newestStepNaming = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
@@ -514,7 +566,7 @@ internal sealed class UndoJournal
             bool neverWhollyMade = folded.State is UndoStepState.Failed or UndoStepState.RolledBack or UndoStepState.Interrupted;
             if (UndoHeldByZip.NamesHeldZips(step) && ReachedRoot(step) is { } heldRoot)
                 UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, heldRoot, namedOnTheList, neverWhollyMade,
-                    from => newestStepNaming.TryGetValue(from, out long newest) && newest > seq);
+                    from => newestStepNaming.TryGetValue(from, out long newest) && newest > seq, seen);
             foreach (UndoOp op in step.Ops)
             {
                 if (op.Kind != UndoOp.StoreHeld) continue;

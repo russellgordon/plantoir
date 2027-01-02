@@ -67,7 +67,7 @@ public abstract class MaterialsFixture : IDisposable
 
     protected List<Course> TheCourses() => ScheduledRun.ReadCourse(Folder, Code) is { } course ? [course] : [];
 
-    protected UndoForThisProcess List(string name = "undo") => new(Path.Combine(Root, "state", name), _ => { });
+    private protected UndoForThisProcess List(string name = "undo") => new(Path.Combine(Root, "state", name), _ => { });
 
     protected List<string> InArchived()
     {

@@ -1304,6 +1304,7 @@ public static class RestoreSwap
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     entry.ExtractToFile(target, overwrite: false);
+                    if (MaterialsInAZip.IsAmongThem(entryName)) MaterialsInAZip.CheckItIsWhole(entry, target);
                 }
                 count++;
                 unpackedAnEntry?.Invoke(count);

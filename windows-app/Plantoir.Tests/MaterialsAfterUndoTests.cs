@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Text;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
 using Plantoir.Core.Undo;
@@ -126,6 +128,60 @@ public sealed class MaterialsAfterUndoTests : MaterialsFixture
         Assert.Contains(archive, InArchived());
     }
 
+    /// <summary>
+    /// They are compared before the list is locked, so a change elsewhere need
+    /// not wait for it; and a file deleted or changed after that, and before the
+    /// archive would be deleted, still sends the archive back to Archived.
+    /// </summary>
+    [Theory]
+    [InlineData("nothing")]
+    [InlineData("deleted")]
+    [InlineData("changed")]
+    [InlineData("another folder")]
+    public void TheyAreComparedBeforeTheListIsLockedAndAskedForAgainInside(string meanwhile)
+    {
+        Write(Handout, "a handout");
+        UndoForThisProcess list = List();
+        string archive = RemoveTheCourse(list);
+        Assert.Null(Move(list, backward: true));
+        int compared = 0;
+        bool wasLocked = false;
+        list.Journal.AfterTheMaterialsAreCompared = () =>
+        {
+            compared++;
+            // The lock is a file's, so another thread stands for another copy of Plantoir or an assistant.
+            var another = new Thread(() =>
+            {
+                try { list.Journal.WithLock(_ => { }, TimeSpan.Zero); }
+                catch (UndoJournalException) { wasLocked = true; }
+            });
+            another.Start();
+            another.Join();
+            if (meanwhile == "deleted") File.Delete(Handout);
+            if (meanwhile == "changed") Write(Handout, "another handout");
+            if (meanwhile == "another folder") Record("Paper");
+        };
+        AnotherChange(list);
+        Assert.False(wasLocked, "the list is locked while the materials are compared");
+        Assert.Equal(1, compared);
+        Assert.Empty(Held());
+        Assert.Equal(meanwhile != "nothing", InArchived().Contains(archive));
+    }
+
+    /// <summary>A prune nobody looked for first reads nothing while the list is locked, and deletes nothing on a guess.</summary>
+    [Fact]
+    public void AnArchiveWhoseMaterialsNobodyComparedGoesBack()
+    {
+        Write(Handout, "a handout");
+        UndoForThisProcess list = List();
+        string archive = RemoveTheCourse(list);
+        Assert.Null(Move(list, backward: true));
+        UndoStep step = Assert.Single(list.Journal.Read().Folded.Steps.Values).Step;
+        UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, Folder);
+        Assert.Empty(Held());
+        Assert.Contains(archive, InArchived());
+    }
+
     /// <summary>A restore's archive, let go with its step: back to Archived when a file it holds is no longer in the folder, and not for one changed since.</summary>
     [Theory]
     [InlineData(false)]
@@ -172,12 +228,13 @@ public sealed class MaterialsAfterUndoTests : MaterialsFixture
         Write(Path.Combine(handouts, "Day 1.docx"), "a handout");
         string zip = CourseArchiver.ArchiveCourseWithoutRemoving(TheCourse(), Courses);
         Directory.Delete(Place, recursive: true);
-        Assert.False(MaterialsInAZip.AreOnlyIn(zip, Place, orDiffer: true));
+        Assert.NotNull(MaterialsInAZip.SeenWhole(zip, Place));
+        Assert.False(MaterialsInAZip.AreOnlyIn(zip, Place));
         Write(Path.Combine(handouts, "Day 1.docx"), "A HANDOUT");
-        Assert.True(MaterialsInAZip.AreOnlyIn(zip, Place, orDiffer: true));
-        Assert.False(MaterialsInAZip.AreOnlyIn(zip, Place, orDiffer: false));
+        Assert.Null(MaterialsInAZip.SeenWhole(zip, Place));
+        Assert.False(MaterialsInAZip.AreOnlyIn(zip, Place));
         Directory.Delete(handouts, recursive: true);
-        Assert.True(MaterialsInAZip.AreOnlyIn(zip, Place, orDiffer: false));
+        Assert.True(MaterialsInAZip.AreOnlyIn(zip, Place));
     }
 
     // ---- When they cannot be put back --------------------------------------------------
@@ -205,6 +262,64 @@ public sealed class MaterialsAfterUndoTests : MaterialsFixture
         Assert.Null(await after.TryAgain());
         Assert.Equal("a handout", File.ReadAllText(Handout));
         Assert.Single(list.Journal.Read().Folded.Steps);
+    }
+
+    /// <summary>Ones damaged in the archive since are said as ones there is no room for are, and never put back as the teacher's work (the mac's <c>testMaterialsThatDoNotUnpackAreSaid</c>).</summary>
+    [Fact]
+    public async Task OnesThatDoNotUnpackWholeAreSaid()
+    {
+        Write(Path.Combine(Materials, "notes.txt"), "Qz7#kV");
+        UndoForThisProcess list = List();
+        RemoveTheCourse(list);
+        Directory.Delete(Materials, recursive: true);
+        Write(WhereItUnpacks, "no room");
+        MaterialsAfterUndo after = Assert.IsType<MaterialsAfterUndo>(Move(list, backward: true));
+        File.Delete(WhereItUnpacks);
+        MakeItNotMatchItsChecksum(Path.Combine(HeldPlace, Assert.Single(Held())), "_Materials/notes.txt");
+
+        after = Assert.IsType<MaterialsAfterUndo>(await after.TryAgain());
+
+        Assert.Equal([Code], after.NotPutBack);
+        Assert.Empty(after.Told);
+        Assert.False(Directory.Exists(Materials));
+    }
+
+    /// <summary>A whole-course restore refuses a backup whose materials are damaged, as one that will not unpack, and changes nothing.</summary>
+    [Fact]
+    public void ARestoreRefusesABackupWhoseMaterialsAreDamaged()
+    {
+        Write(Path.Combine(Materials, "notes.txt"), "Qz7#kV");
+        string zip = CourseArchiver.ArchiveCourseWithoutRemoving(TheCourse(), Courses);
+        string unpacked = Path.Combine(Root, "unpacked");
+        RestoreSwap.UnpackBesideTheCourses(zip, Code, unpacked, unpackedAnEntry: null);
+        Assert.Equal("Qz7#kV", File.ReadAllText(Path.Combine(unpacked, "_Materials", "notes.txt")));
+        MakeItNotMatchItsChecksum(zip, "_Materials/notes.txt");
+        Assert.ThrowsAny<CourseRestorer.RestoreException>(() =>
+            RestoreSwap.UnpackBesideTheCourses(zip, Code, Path.Combine(Root, "again"), unpackedAnEntry: null));
+    }
+
+    /// <summary>The checksum is the one every zip has: its standard's own check value.</summary>
+    [Fact]
+    public void TheChecksumIsAZips()
+    {
+        Assert.Equal(0xCBF43926u, MaterialsInAZip.ChecksumOf(new MemoryStream(Encoding.ASCII.GetBytes("123456789"))));
+        Assert.Equal(0u, MaterialsInAZip.ChecksumOf(new MemoryStream()));
+    }
+
+    /// <summary>Changes the checksum a zip has for one of its files, in the list at its end, so that the two no longer agree, as they do not once the file is damaged.</summary>
+    private static void MakeItNotMatchItsChecksum(string zip, string entryName)
+    {
+        byte[] bytes = File.ReadAllBytes(zip);
+        byte[] name = Encoding.UTF8.GetBytes(entryName);
+        for (int at = 0; at + 46 + name.Length <= bytes.Length; at++)
+        {
+            if (BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(at)) != 0x02014B50u) continue;
+            if (!bytes.AsSpan(at + 46, name.Length).SequenceEqual(name)) continue;
+            bytes[at + 16] ^= 0xFF;
+            File.WriteAllBytes(zip, bytes);
+            return;
+        }
+        throw new Xunit.Sdk.XunitException("not in the zip: " + entryName);
     }
 
     /// <summary>Not Now, and then another change: the copy is in Archived.</summary>

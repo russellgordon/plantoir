@@ -34,6 +34,17 @@ public sealed class MaterialsNotCopiedTests : MaterialsFixture
         Assert.Contains($"\"{Wording["notCopied"]!["cancelButton"]}\")", Method(Sidebar("SidebarPane.xaml.cs"), "private async Task<bool> AskToTryAgainAfterTheMaterials("));
     }
 
+    /// <summary>The activity record has the contract's own reason, naming the course, for a folder found at the copy to hold the courses.</summary>
+    [Fact]
+    public void AFolderThatHoldsTheCoursesIsRecordedInTheContractsWords()
+    {
+        Record(Courses);
+        var stopped = Assert.Throws<MaterialsNotCopiedException>(() => MaterialsInAZip.FolderFor(Place, _ => false));
+        Assert.Equal(MaterialsNotCopiedException.Cause.HoldsTheCourses, stopped.Why);
+        Assert.Equal(Spelled(Wording["greyed"]!["removeButton"]!["holdsTheCourses"]), stopped.Message);
+        Assert.Equal([stopped.Message], stopped.Paragraphs);
+    }
+
     /// <summary>Each command asks by the one alert, and on Try Again does itself again.</summary>
     [Theory]
     [InlineData("SidebarPane.xaml.cs", "private async Task Remove(Course course, int? sectionNumber)", "await Remove(course, sectionNumber);")]

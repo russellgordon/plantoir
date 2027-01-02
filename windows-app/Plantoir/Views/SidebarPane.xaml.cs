@@ -2641,18 +2641,20 @@ public sealed partial class SidebarPane : UserControl
             // (and stays in place) before the backup's contents move in; the
             // trail line once it has happened, never for a refused one (step
             // 0 of v2.0.0). The one restore Get Ready's Restore Course runs too.
-            // The archive is made off this thread (CourseRestorer.RestoreWholeCourse), so the course is marked as
+            // All of it runs off this thread, since its materials are counted, unpacked and compared too (#1257),
+            // and what it needs of this window is read first. The course is marked as
             // being copied meanwhile by the one mark Back Up Now and the one-section restore set: its Restore…,
             // Back Up Now and Remove grey, its row says "Saving a copy", in every window; taken inside the try, so
             // the finally takes it away however the restore ends.
+            Course? current = Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode);
+            string coursesDirectory = Workspace.CoursesDirectory();
             try
             {
                 lock (_zipping) _zipping.Add(zipKey);
                 CopyMarkChanged?.Invoke();
                 _window.ApplyMenuEnablement();
                 RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
-                restored = await CourseRestorer.RestoreWholeCourse(item, Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode),
-                    Workspace.CoursesDirectory());
+                restored = await Task.Run(() => CourseRestorer.RestoreWholeCourse(item, current, coursesDirectory));
             }
             finally
             {
@@ -2868,8 +2870,10 @@ public sealed partial class SidebarPane : UserControl
         CourseRestorer.FromArchived back;
         try
         {
-            // The copy of what is there is made off this thread, so the course is marked as being copied
-            // meanwhile, as RestoreWholeCourse marks it. Taken inside the try, so it always goes away.
+            // All of it runs off this thread, as RestoreWholeCourse's does, so what it needs of this window is read
+            // first, and the course is marked as being copied meanwhile. Taken inside the try, so it always goes away.
+            IReadOnlyList<Course> courses = [.. Workspace.Courses];
+            string coursesDirectory = Workspace.CoursesDirectory();
             try
             {
                 lock (_zipping) _zipping.Add(zipKey);
@@ -2877,7 +2881,7 @@ public sealed partial class SidebarPane : UserControl
                 _window.ApplyMenuEnablement();
                 RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
                 // Writes a whole course's trail line itself, naming the copy made first.
-                back = await CourseRestorer.RestoreFromArchived(item, Workspace.CoursesDirectory(), Workspace.Courses);
+                back = await Task.Run(() => CourseRestorer.RestoreFromArchived(item, coursesDirectory, courses));
             }
             finally
             {

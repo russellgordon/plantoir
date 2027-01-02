@@ -119,7 +119,9 @@ public sealed class MaterialsAfterUndo
             if (MaterialsFolder.PartsUnder(root, target) is null) throw new IOException("an entry would land outside the folder it is unpacked into");
             bool isAFolder = name.EndsWith('/') || name == MaterialsInAZip.NameInTheZip;
             Directory.CreateDirectory(isAFolder ? target : Path.GetDirectoryName(target)!);
-            if (!isAFolder) entry.ExtractToFile(target, overwrite: false);
+            if (isAFolder) continue;
+            entry.ExtractToFile(target, overwrite: false);
+            MaterialsInAZip.CheckItIsWhole(entry, target);
         }
     }
 

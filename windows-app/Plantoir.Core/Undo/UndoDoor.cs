@@ -1015,10 +1015,13 @@ internal sealed partial class UndoDoor
     /// run). It leaves a step that keeps a file true for a recovery that
     /// re-derives, as every hold without a re-derivation after it must.
     /// </summary>
-    internal void RecoverThenPrune(UndoJournalWriter writer)
+    internal void RecoverThenPrune(UndoJournalWriter writer) => RecoverThenPrune(writer, null);
+
+    /// <param name="seen">What <see cref="UndoJournal.LookAtTheMaterialsHeld"/> saw before this hold; without it, no archive of a course with materials is deleted (#1257).</param>
+    private void RecoverThenPrune(UndoJournalWriter writer, IReadOnlyDictionary<string, Plantoir.Core.Models.MaterialsSeen>? seen)
     {
         UndoRecovery.Run(writer, _journal, trySwapsNow: false, leavingStepsThatRederive: true, _maintainers, _trail, _seams, _places);
-        _journal.Prune(writer, _trail);
+        _journal.Prune(writer, _trail, seen);
     }
 
     /// <summary>The files every step recovery settled keeps true by a rule, re-derived (outside the lock), whichever way it settled.</summary>
@@ -1250,13 +1253,15 @@ internal sealed partial class UndoDoor
         if (phase is not null) line["phase"] = phase;
         if (reason is not null) line["reason"] = reason;
         if (stoodIn is not null) line["stoodIn"] = stoodIn;
-        Action<UndoJournalWriter> inTheSameHold = RecoverThenPrune;
+        // Before the lock: an applied takes the undone steps off the list, and their archives with them.
+        var seen = _journal.LookAtTheMaterialsHeld(undoneStepsLeave: name == "applied");
+        Action<UndoJournalWriter> inTheSameHold = writer => RecoverThenPrune(writer, seen);
         if (scheduledDeployThatRan is { } job)
         {
             inTheSameHold = writer =>
             {
                 TakeOffTheScheduleOf(job, seq, writer);
-                RecoverThenPrune(writer);
+                RecoverThenPrune(writer, seen);
             };
         }
         try { _journal.WriteClosingOrKeep(line, _finishWait, thenInTheSameHold: inTheSameHold); }
@@ -1348,11 +1353,12 @@ internal sealed partial class UndoDoor
         {
             if (backward)
             {
+                var seen = _journal.LookAtTheMaterialsHeld(undoneStepsLeave: true);
                 return _journal.WithLock(writer =>
                 {
                     if (_journal.Offer(writer.Folded).Head?.Seq != seq) return false;
                     writer.Append(new JsonObject { ["seq"] = writer.Folded.Highest, ["event"] = "cleared", ["reason"] = reason });
-                    RecoverThenPrune(writer);
+                    RecoverThenPrune(writer, seen);
                     return true;
                 });
             }
