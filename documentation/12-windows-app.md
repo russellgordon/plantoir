@@ -4319,11 +4319,12 @@ managed section in `AGENTS.md` and `CLAUDE.md`. Where it runs and why:
   has the assistant say so; `printablePages.agentGuidance.appRecordingsSkill`,
   09 → "An app running, shown on a page"). Its `tools-windows/` (#1138, two C#
   files, not named by the skill yet) pictures one window by its handle. A
-  window of Acrylic has a blur of what is behind it in its own picture, and a
-  plain window put right behind it did not change that (measured on Windows 11,
-  2027-01-01). So the tool minimises the other programs' windows round it for
-  the take, and refuses while one is still behind it or while Transparency
-  effects are on; the refusals are `.windowsToolRefusals` there. Two more skills are kept in
+  window of Acrylic has a blur of what is behind it in its own picture. Measured
+  on Windows 11, 2027-01-02: a plain window right behind it and Transparency
+  effects off both left the blur there; taking the material off the window
+  (`DWMWA_SYSTEMBACKDROP_TYPE`) did not. So for the take the tool does that, and
+  minimises the other programs' windows round it; it puts both back, and refuses
+  while one is still behind. The refusals are `.windowsToolRefusals` there. Two more skills are kept in
   the repository and HELD from v2.0.0, so no working folder on either
   platform gets them: `plantoir-marking` (#750
   pieces 750a and 750c, five Python scripts in `scripts/` that an assistant

@@ -1,14 +1,13 @@
 // window: a still or a short silent video of ONE window, by its handle, on
 // Windows 10 version 2004 or later. No other window comes into the picture:
 // the only thing it can ask Windows for is a window, and the desktop, the
-// taskbar, a minimised window and a part of a window are refused. Some windows
-// have a blur of what is behind them painted into them by Windows, and a
-// picture of the window has it too. So, as on a Mac, what is behind is cleared
-// first: the other programs' windows round the window are minimised for the
-// take and put back after it. If one of them is still behind, or comes there,
-// the take is refused. Nor is anything taken while Windows' Transparency
-// effects are on: with them off there is no blur, of the wallpaper or of the
-// desktop's icons either. The tool changes no setting itself.
+// taskbar, a minimised window and a part of a window are refused. A window made
+// of Windows' Acrylic has a blur of what is behind it painted into it, and a
+// picture of the window has it too. So for the take such a window is drawn
+// without that material, and, as on a Mac, what is behind is cleared first: the
+// other programs' windows round the window are minimised. Both are put back
+// after it. If another program's window is still behind, or comes there, the
+// take is refused.
 //
 // Usage: window windows processID              lists that app's windows
 //        window still out.png handle           a picture of one of them
@@ -244,13 +243,13 @@ public static class OneWindow
 }
 
 /// <summary>
-/// Keeps the place behind the named window clear while it is pictured. Some of
-/// Windows' materials (Acrylic) paint a blur of whatever lies behind a window
-/// into that window itself, and a picture of the window has the blur too. A
-/// plain window of the tool's own put right behind it did not change that
-/// (measured, Windows 11). What does: no other program's window there, and
-/// Windows' Transparency effects off, which is asked of every window, because
-/// Windows cannot say of another program's window whether it paints such a blur.
+/// Keeps what is behind the named window out of its picture. Windows paints a
+/// blur of whatever lies behind an Acrylic window into that window itself, and a
+/// picture of the window has the blur too. Measured on Windows 11, 2027-01-02: a
+/// plain window right behind it did not stop that, nor did turning Transparency
+/// effects off; taking the material off the window did. So that is done for the
+/// take. No other program's window is left behind either, in case a window is
+/// see-through in a way it cannot be asked about.
 /// </summary>
 public sealed class ClearBehind : IDisposable
 {
@@ -263,6 +262,12 @@ public sealed class ClearBehind : IDisposable
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint otherwise);
     [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int which, out uint across, out uint down);
 
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+    [DllImport("dwmapi.dll")] private static extern int DwmFlush();
+
+    private const int Material = 38;              // DWMWA_SYSTEMBACKDROP_TYPE
+    private const int Plain = 1, Acrylic = 3;     // DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW
     private const int Reach = 100;   // points past each edge, at the display's own scale: a blur draws on what is just past the edge too
 
     /// <summary>One of the windows minimised for the take, and how it was.</summary>
@@ -274,14 +279,13 @@ public sealed class ClearBehind : IDisposable
 
     private readonly IntPtr window, inUse;
     private readonly OneWindow.Edges frame, around;
-    private readonly Windows.UI.ViewManagement.UISettings settings = new Windows.UI.ViewManagement.UISettings();
+    private bool isDrawnPlain;   // as the next: only the thread that takes the picture uses it
     private readonly List<PutAside> aside = new List<PutAside>();   // the one in front first; only the thread that takes the picture uses it
 
     /// <summary>Comes back when nothing is behind the window; or is refused, and every window is as it was.</summary>
     public ClearBehind(IntPtr window)
     {
         this.window = window;
-        MustHaveNoBlur();
         inUse = GetForegroundWindow();
         frame = OneWindow.FrameOf(window);
         uint across, down;
@@ -290,17 +294,34 @@ public sealed class ClearBehind : IDisposable
         around = new OneWindow.Edges { Left = frame.Left - reach, Top = frame.Top - reach, Right = frame.Right + reach, Bottom = frame.Bottom + reach };
         try
         {
+            DrawPlain();
             MinimiseTheOthers();
             MustBeClear();
         }
         catch (Exception) { Dispose(); throw; }
     }
 
-    private void MustHaveNoBlur()
+    /// <summary>A Windows that does not know the question has no such material.</summary>
+    private bool IsAcrylic()
     {
-        if (settings.AdvancedEffectsEnabled)
-            throw new Refused("Windows' Transparency effects are on, so what is behind the window could show in its picture. " +
-                              "Turn them off in Settings, Personalization, Colors, and take it again. They can be turned on again afterwards.");
+        int material;
+        return DwmGetWindowAttribute(window, Material, out material, sizeof(int)) == 0 && material == Acrylic;
+    }
+
+    private Refused ShowsThrough()
+    {
+        return new Refused("What is behind the window " + window.ToInt64() + " shows through it, and Windows would not stop that. No picture was kept.");
+    }
+
+    private void DrawPlain()
+    {
+        if (!IsAcrylic()) return;
+        int plain = Plain;
+        if (DwmSetWindowAttribute(window, Material, ref plain, sizeof(int)) != 0) throw ShowsThrough();
+        isDrawnPlain = true;
+        // Drawn so on the screen before the capture starts: once for the window, and once more for what lies over it.
+        Marshal.ThrowExceptionForHR(DwmFlush());
+        Marshal.ThrowExceptionForHR(DwmFlush());
     }
 
     /// <summary>A window of another program that reaches into the place round the named one. The same program's own windows are left.</summary>
@@ -335,11 +356,11 @@ public sealed class ClearBehind : IDisposable
             if (!IsHungAppWindow(one.Window)) ShowWindow(one.Window, minimisedAndNotInUse);
     }
 
-    /// <summary>The window is where it was, nothing of another program is behind it, and Windows paints no blur.</summary>
+    /// <summary>The window is where it was, nothing of another program is behind it, and it is not Acrylic.</summary>
     public void MustBeClear()
     {
         OneWindow.MustBe(window);
-        MustHaveNoBlur();
+        if (IsAcrylic()) throw ShowsThrough();   // its app has put it back
         OneWindow.Edges now = OneWindow.FrameOf(window);
         if (now.Right - now.Left != frame.Right - frame.Left || now.Bottom - now.Top != frame.Bottom - frame.Top) throw WindowFrames.ChangedSize();
         if (now.Left != frame.Left || now.Top != frame.Top) throw new Refused("The window moved while its picture was being taken. Take it again.");
@@ -352,7 +373,7 @@ public sealed class ClearBehind : IDisposable
         }
     }
 
-    /// <summary>Puts each window back as it was: its size, its place, and the windows it was behind.</summary>
+    /// <summary>Puts each window back as it was: its size, its place, and the windows it was behind; and the named one its material.</summary>
     public void Dispose()
     {
         const int asItWas = 9, asItWasAndNotInUse = 4;                         // SW_RESTORE, SW_SHOWNOACTIVATE
@@ -367,6 +388,11 @@ public sealed class ClearBehind : IDisposable
         }
         if (aside.Count > 0 && inUse != IntPtr.Zero && GetForegroundWindow() != inUse) SetForegroundWindow(inUse);
         aside.Clear();
+        int material, acrylic = Acrylic;
+        // If its app has chosen another meanwhile, that one stays.
+        if (isDrawnPlain && DwmGetWindowAttribute(window, Material, out material, sizeof(int)) == 0 && material == Plain)
+            DwmSetWindowAttribute(window, Material, ref acrylic, sizeof(int));
+        isDrawnPlain = false;
     }
 }
 

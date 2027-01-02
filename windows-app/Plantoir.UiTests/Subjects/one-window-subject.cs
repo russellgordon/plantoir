@@ -5,7 +5,7 @@
 //   subject app x y width height     a blue window with a red square; a click on the square turns it green
 //   subject other x y width height   a bright magenta window with no edge, kept in front
 //   subject behind x y width height  the same, not kept in front
-//   subject stays x y width height   the same as behind, and nobody can minimise it
+//   subject stays x y width height   the same as behind, but minimised it shows another just like it in its place: "again N"
 //   subject mica x y width height    a window with nothing but Windows' own see-through material in it
 //   subject acrylic x y width height the other such material, with a red block that nothing shows through
 //   subject accent x y width height  a like blur that Windows is asked for in another way, so it is no "material" to ask about; the block too
@@ -14,15 +14,23 @@
 // It says each thing as it happens: "handle N" once it is on the screen,
 // "clicked N" for the square, "pressed" for any press on a magenta window,
 // "put away" and "put back" when a magenta window is minimised and brought back.
-// It is told "dialog", "menu", "minimise", "maximise", "shrink", "grow", "use" (it
-// answers once it is the window in use) or "stir" (it goes on drawing its block
-// again, so that Windows goes on sending pictures of it), one a line, and
-// answers when that is on the screen; it ends when its input does.
+// It is told one word a line, and answers when that is on the screen: "dialog",
+// "menu", "minimise", "maximise", "shrink", "grow", "use" (answered once it is the
+// window in use), "stir" (it goes on drawing its block again, so that Windows
+// goes on sending pictures of it), "own x y width height" (a magenta window of
+// this same app, behind) or "under N" (it goes right behind window N). It ends
+// when its input does.
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
+
+/// <summary>Shown without becoming the window in use.</summary>
+internal sealed class Quiet : Form
+{
+    protected override bool ShowWithoutActivation { get { return true; } }
+}
 
 internal sealed class Subject : Form
 {
@@ -34,13 +42,9 @@ internal sealed class Subject : Form
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
     [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(IntPtr window, ref Margins margins);
 
-    private delegate IntPtr Hook(int what, IntPtr first, IntPtr second);
     [StructLayout(LayoutKind.Sequential)] private struct Accent { public int State, Flags, Colour, Animation; }
     [StructLayout(LayoutKind.Sequential)] private struct Composition { public int What; public IntPtr Data; public int Size; }
 
-    [DllImport("user32.dll")] private static extern IntPtr SetWindowsHookEx(int kind, Hook hook, IntPtr module, uint thread);
-    [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr unused, int what, IntPtr first, IntPtr second);
-    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] private static extern bool SetWindowCompositionAttribute(IntPtr window, ref Composition composition);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr screen);
     [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr drawing, IntPtr thing);
@@ -49,7 +53,7 @@ internal sealed class Subject : Form
     [DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr to, int x, int y, int width, int height, IntPtr from, int fromX, int fromY, int how);
 
     private readonly bool isTheApp, isBlurred;
-    private readonly Hook noMinimising;   // kept here, or it is thrown away while Windows still calls it
+    private Form again;
     private bool isPutAway, isSecondShade;
     private int clicks;
 
@@ -87,17 +91,18 @@ internal sealed class Subject : Form
                 bool isMinimised = WindowState == FormWindowState.Minimized;
                 if (isMinimised == isPutAway) return;
                 isPutAway = isMinimised;
+                // At once, inside the asking: whoever minimised this one finds the other there when it comes back from it.
+                if (kind == "stays" && isMinimised)
+                {
+                    again = new Quiet { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, AutoScaleMode = AutoScaleMode.None,
+                                        ShowInTaskbar = false, BackColor = Color.Magenta, Bounds = place };
+                    again.Show();
+                    Say("again " + again.Handle.ToInt64());
+                    return;
+                }
+                if (again != null) { again.Close(); again = null; return; }
                 Say(isMinimised ? "put away" : "put back");
             };
-        }
-        if (kind == "stays")
-        {
-            noMinimising = delegate(int what, IntPtr first, IntPtr second)
-            {
-                const int sizeIsToChange = 1;   // HCBT_MINMAX: anything but 0 and it does not
-                return what == sizeIsToChange ? new IntPtr(1) : CallNextHookEx(IntPtr.Zero, what, first, second);
-            };
-            SetWindowsHookEx(5, noMinimising, IntPtr.Zero, GetCurrentThreadId());   // WH_CBT, for this thread alone
         }
         Shown += delegate
         {
@@ -193,6 +198,21 @@ internal sealed class Subject : Form
                 once = delegate { Activated -= once; Refresh(); Say("in use"); };
                 Activated += once;
             }
+        }
+        if (word.StartsWith("own "))
+        {
+            string[] at = word.Split(' ');
+            var own = new Quiet { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, AutoScaleMode = AutoScaleMode.None, ShowInTaskbar = false,
+                                  BackColor = Color.Magenta, Bounds = new Rectangle(int.Parse(at[1]), int.Parse(at[2]), int.Parse(at[3]), int.Parse(at[4])) };
+            own.Show();
+            own.Refresh();
+            Say("own " + own.Handle.ToInt64());
+        }
+        if (word.StartsWith("under "))
+        {
+            const uint sameSize = 0x1, samePlace = 0x2, notInUse = 0x10;
+            SetWindowPos(Handle, new IntPtr(long.Parse(word.Substring(6))), 0, 0, 0, 0, sameSize | samePlace | notInUse);
+            Say("under");
         }
         if (word == "stir")
         {

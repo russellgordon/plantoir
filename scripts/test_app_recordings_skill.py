@@ -205,10 +205,10 @@ class TheWindowsTools(unittest.TestCase):
         self.assertEqual(2, self.window.count("Newest().Surface"))
         self.assertNotIn("newest.Surface", self.window)
         asked = self.window.split("public void MustBeClear()")[1].split("    }\n")[0]
-        self.assertIn("MustHaveNoBlur();", asked)
-        # The blur is asked about before any window is minimised.
-        made = self.window.split("public ClearBehind(IntPtr window)")[1].split("    }\n")[0]
-        self.assertLess(made.index("MustHaveNoBlur();"), made.index("MinimiseTheOthers();"))
+        self.assertIn("if (IsAcrylic()) throw ShowsThrough();", asked)
+        self.assertIn("IsAnothersAndNear(next)", asked)
+        made = self.window.split("public ClearBehind(IntPtr window)")[1]
+        self.assertRegex(made, r"DrawPlain\(\);\s+MinimiseTheOthers\(\);\s+MustBeClear\(\);")
 
     def test_its_refusals_are_the_contracts(self):
         expected = []
