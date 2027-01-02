@@ -54,7 +54,7 @@ public static class DeployTokenWording
     public const string ProblemTokenExpired = "That token has already expired. Nothing was changed.";
     public const string ProblemTokenDisabled = "{service} says that token is turned off. Nothing was changed.";
     /// <summary>GitHub only (#1275): the token signs in, and may not make a website.</summary>
-    public const string ProblemTokenCannotDoThis = "Your {service} token can’t deploy to your account.\n\n“All repositories” was probably not chosen when the token was made, or the form was filled in without Plantoir’s link.";
+    public const string ProblemTokenCannotDoThis = "Your {service} token can’t deploy to your account.\n\n“All repositories” was probably not chosen when the token was made, or the form was filled in without Plantoir’s link.\n\nChoose “All repositories”.";
     public const string ProblemTokenCannotUseAccount = "That token cannot deploy to the Cloudflare account in Settings. Check that it has the 'Cloudflare Pages - Edit' permission and names that account.";
     public const string ProblemUnheard = "Plantoir could not reach {service} to check this token, so it was not saved.\n\nThis {machine} may be offline, or the network may be waiting for you to sign in.\n\nConnect, then choose Save again.";
     public const string ProblemCouldNotSave = "{service} accepted this token, but it could not be saved on this {machine}.\n\nThe {machine}’s {passwordStore}, where passwords are kept, may be locked.\n\nRestart the {machine}, then add the token again.";

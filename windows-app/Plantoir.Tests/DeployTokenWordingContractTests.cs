@@ -37,7 +37,13 @@ public class DeployTokenWordingContractTests : IDisposable
     private static JsonNode Tokens => ContractLoader.LoadJson("shared-rules.json")["deployTokens"]!;
     private static string ContractWord(string key) => (string)Tokens["words"]![key]!;
     private static DeployTokenDestination Destination(JsonNode row) =>
-        (string)row["destination"]! == "cloudflare" ? DeployTokenDestination.Cloudflare : DeployTokenDestination.Netlify;
+        (string)row["destination"]! switch
+        {
+            "cloudflare" => DeployTokenDestination.Cloudflare,
+            "github" => DeployTokenDestination.GitHub,
+            "netlify" => DeployTokenDestination.Netlify,
+            var other => throw new InvalidOperationException($"the contract names no such destination: {other}"),
+        };
     private static DateTimeOffset Moment(JsonNode row) => DateTimeOffset.Parse((string)row["now"]!, CultureInfo.InvariantCulture);
     private static TimeZoneInfo Zone(JsonNode row) => TimeZoneInfo.FindSystemTimeZoneById((string)row["timeZone"]!);
     private static DeployTokenAnswer Save(string answer, string? problem) => new(false, answer, null, problem, Array.Empty<string>(), Array.Empty<string>());

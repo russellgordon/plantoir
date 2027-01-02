@@ -133,7 +133,7 @@ Removing a token here does not delete it at the service. To stop a token working
 
 A warning shows when the end date of a Cloudflare or GitHub token is less than 30 days away, and after that date. It is above the website of every section that deploys to that service. Netlify gives no end date, so there is no warning for a Netlify token. The warning has an {{control:deployTokenEndOpenSettings}} button, which opens the {{control:plantoirSettingsDeployingPane}} pane.
 
-Make a new token at the service, with an end date after the end of your school year, and change it here. The warning goes once the new token is saved.
+Make a new token at the service, with an end date after the end of your school year, and change it here. A Cloudflare token can also have no end date. The warning goes once the new token is saved.
 
 ## If it does not work
 

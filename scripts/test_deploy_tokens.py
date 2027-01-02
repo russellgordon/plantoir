@@ -328,14 +328,17 @@ class ThePasteRule(unittest.TestCase):
 
 class TheWordsForATokenThatCannotDeploy(unittest.TestCase):
 
-    def test_they_are_two_sentences_plantoir_already_has(self):
-        """#1275: what a deploy says of the likely cause, after the sentence
-        for a token that cannot deploy. Nothing was written for it."""
+    def test_every_paragraph_is_one_plantoir_already_has(self):
+        """#1275: what went wrong, then the likely cause and what to do in the
+        words a deploy uses (ruling 313.13). Nothing was written for it."""
         cannot = _section("deployGreyed")
-        cause = contracts.section("shared-rules", "githubPages", "failures", "tokenCannotDoThis", "lines")[1].strip()
-        first, second = _section("words", "problemTokenCannotDoThis").split("\n\n")
+        _, cause, recovery = contracts.section(
+            "shared-rules", "githubPages", "failures", "tokenCannotDoThis", "lines")
+        first, second, third = _section("words", "problemTokenCannotDoThis").split("\n\n")
         self.assertIn(json.dumps(first, ensure_ascii=False), json.dumps(cannot, ensure_ascii=False))
-        self.assertEqual(second, cause)
+        self.assertEqual(second, cause.strip())
+        self.assertEqual(third, "Choose “All repositories”.")
+        self.assertIn(third, recovery)
 
 
 class TheEndDateReading(unittest.TestCase):
