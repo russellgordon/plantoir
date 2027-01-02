@@ -7613,7 +7613,15 @@ import type { Look } from "./diagramLooks"
     ("  async function renderMermaid() {\n", "  async function drawIn(look: Look, nodes: HTMLElement[]) {\n"),
     ("window.getComputedStyle(document.documentElement).getPropertyValue(key)", "lookColour(key, look)"),
     ('const darkMode = document.documentElement.getAttribute("saved-theme") === "dark"', 'const darkMode = look === "dark"'),
-    ("        ...pieSliceColours,\n", "        ...everyKindsColours(computedStyleMap, sliceColours),\n        ...pieSliceColours,\n"),
+    # Started twice: what Mermaid makes of Quartz's colours is known only then.
+    ("    mermaid.initialize({\n", "    const settings: any = {\n"),
+    ("        ...pieSliceColours,\n      },\n    })\n", """        ...pieSliceColours,
+      },
+    }
+    mermaid.initialize(settings)
+    Object.assign(settings.themeVariables, everyKindsColours(computedStyleMap, mermaid.mermaidAPI.getConfig().themeVariables))
+    mermaid.initialize(settings)
+"""),
     # Mermaid names a drawing by the clock, a thousandth of a second apart at
     # best: two drawn sooner had one name, and one was put inside the other.
     ("      startOnLoad: false,\n", """      startOnLoad: false,

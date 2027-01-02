@@ -42,61 +42,91 @@ export function lookColour(name: string, look: Look): string {
   return found || getComputedStyle(document.documentElement).getPropertyValue(name)
 }
 
-// Mermaid's own colours for the kinds of diagram Quartz names none for. They are
-// worked out from the page's accents, and left dark words on dark shapes: a
-// timeline, a mind map, a Git graph, a journey (#1272). `tints` are the pie's,
-// each apart from the page and from the others; brought nearer the page here until
-// small words on them have room to spare, since Mermaid brightens some as it draws.
-export function everyKindsColours(colours: Record<string, string>, tints: string[]) {
+// Mermaid works out from the page's accents the colours Quartz does not name
+// (`own`: what it makes of them), and left dark words on dark shapes: a timeline, a
+// mind map, a Git graph, a journey (#1272). A shape keeps its colour when the page's
+// words can be read on it, and otherwise becomes lighter or darker, in the same hue,
+// until they can. Two things that mean something different never become alike.
+export function everyKindsColours(colours: Record<string, string>, own: Record<string, any>) {
   const words = colours["--dark"]
   const page = colours["--light"]
   const line = colours["--darkgray"]
-  const behind = (colour: string) => {
+  // Mermaid brightens some boxes as it draws them: read on both.
+  const readable = (colour: string, room: number) =>
+    Math.min(contrast(colour, words), contrast(brightened(colour), words)) >= room
+  const behind = (colour: string, enough = WORDS_READ) => {
+    if (readable(colour, enough)) {
+      return colour
+    }
+    const lighter = contrast(words, "#fff") > contrast(words, "#000")
+    const [hue, full, start] = hueOf(colour)
+    let light = start
+    // Almost black and almost white have a hue nobody sees until it is moved.
+    const strength = start < 0.15 || start > 0.85 ? Math.min(full, 0.45) : full
     let nearer = colour
-    for (let step = 1; step <= 20 && contrast(nearer, words) < BEHIND_WORDS; step += 1) {
-      nearer = mixed(colour, page, step / 20)
+    for (let step = 0; step < 100 && !readable(nearer, BEHIND_WORDS); step += 1) {
+      light = Math.max(0, Math.min(1, light + (lighter ? 0.01 : -0.01)))
+      nearer = ofHue(hue, strength, light)
     }
     return nearer
   }
-  const behindWords = tints.map(behind)
-  const tint = (index: number) => (behindWords.length > 0 ? behindWords[index % behindWords.length] : page)
+  // The first of some colours that can be told from all of those.
+  const apartFrom = (others: string[], wanted: string[], enough = TOLD_APART) => {
+    const nearest = (colour: string) => Math.min(...others.map((other) => difference(colour, other)))
+    let best = wanted[0]
+    for (const colour of wanted) {
+      if (nearest(colour) >= enough) {
+        return colour
+      }
+      if (nearest(colour) > nearest(best)) {
+        best = colour
+      }
+    }
+    return best
+  }
+  const turned = (colour: string) => {
+    const [hue, strength, light] = hueOf(colour)
+    return [0, 40, -40, 80, -80, 120, -120, 180].map((by) => ofHue(hue + by, Math.max(strength, by === 0 ? 0 : 0.35), light))
+  }
+  const accents = [colours["--secondary"], colours["--tertiary"]]
+  const finished = behind(own.doneTaskBkgColor)
+  const critical = behind(own.critBkgColor)
+  // Strong, with black or white words (finishDrawings), and never a red or a grey.
+  const redOrGrey = (colour: string) => {
+    const [hue, strength] = hueOf(colour)
+    return strength < 0.1 || (strength > 0.3 && Math.abs(((hue + 540) % 360) - 180) < 25)
+  }
+  const underWay = apartFrom([page, finished, critical], [...accents, BLUE].filter((colour) => !redOrGrey(colour)), 0.15)
   const theme: Record<string, unknown> = {
     textColor: words,
     titleColor: words,
     nodeTextColor: words,
     // Behind a word on an arrow: the site's highlight, as strong as Mermaid's two
     // see-through layers of it were, but solid.
-    edgeLabelBackground: behind(mixed(page, colours["--highlight"], 0.575)),
+    edgeLabelBackground: behind(mixed(page, colours["--highlight"], 0.575), BEHIND_WORDS),
     // What stands behind a word on a line, in a row of a table.
-    secondaryColor: tint(1),
-    tertiaryColor: tint(0),
+    secondaryColor: behind(colours["--secondary"]),
+    tertiaryColor: behind(colours["--tertiary"]),
     secondaryTextColor: words,
     tertiaryTextColor: words,
-    // A note is yellow, as paper notes are.
-    noteBkgColor: behind(NOTE),
+    noteBkgColor: behind(own.noteBkgColor),
     noteTextColor: words,
-    noteBorderColor: line,
     labelTextColor: words,
     loopTextColor: words,
     signalTextColor: words,
     actorTextColor: words,
-    attributeBackgroundColorOdd: page,
-    attributeBackgroundColorEven: page,
+    attributeBackgroundColorOdd: behind(own.attributeBackgroundColorOdd),
+    attributeBackgroundColorEven: behind(own.attributeBackgroundColorEven),
     relationLabelColor: words,
     requirementTextColor: words,
-    // Gantt
-    sectionBkgColor: page,
-    altSectionBkgColor: page,
-    sectionBkgColor2: page,
-    gridColor: line,
-    taskBkgColor: tint(0),
-    activeTaskBkgColor: tint(1),
-    // Finished is grey and critical is red, as in any Gantt chart.
-    doneTaskBkgColor: behind(colours["--lightgray"]),
-    critBkgColor: behind(CRITICAL),
+    // Gantt: to do is an outline, finished is grey, critical is red, and under way
+    // is the course's accent, or its second, or blue, when those are red or grey.
+    taskBkgColor: page,
     taskBorderColor: line,
+    activeTaskBkgColor: underWay,
     activeTaskBorderColor: line,
-    doneTaskBorderColor: line,
+    doneTaskBkgColor: finished,
+    critBkgColor: critical,
     critBorderColor: CRITICAL,
     taskTextColor: words,
     taskTextDarkColor: words,
@@ -108,9 +138,8 @@ export function everyKindsColours(colours: Record<string, string>, tints: string
     commitLabelBackground: page,
     tagLabelColor: words,
     tagLabelBackground: page,
-    tagLabelBorder: line,
     xyChart: {
-      backgroundColor: page,
+      ...own.xyChart,
       titleColor: words,
       xAxisTitleColor: words,
       xAxisLabelColor: words,
@@ -120,40 +149,108 @@ export function everyKindsColours(colours: Record<string, string>, tints: string
       yAxisLabelColor: words,
       yAxisTickColor: line,
       yAxisLineColor: line,
-      plotColorPalette: [colours["--secondary"], line, colours["--tertiary"], colours["--gray"]].join(","),
+      plotColorPalette: plots(own.xyChart, [accents[0], ...STRONG, accents[1]], apartFrom).join(","),
     },
   }
+  // A timeline and a mind map. In a course whose page is white Mermaid makes most of
+  // these one grey: one that cannot be told from its neighbour changes too.
+  const scale: string[] = []
   for (let index = 0; index < 12; index += 1) {
-    theme["cScale" + index] = tint(index)
+    const wanted = own["cScale" + index]
+    const before = scale.slice(-2)
+    let colour = behind(wanted)
+    if (before.length > 0 && (colour !== wanted || difference(colour, before[before.length - 1]) < THE_SAME)) {
+      colour = apartFrom(before, turned(colour).map((one) => behind(one, BEHIND_WORDS)))
+    }
+    scale.push(colour)
+    theme["cScale" + index] = colour
     theme["cScaleLabel" + index] = words
-    theme["cScaleInv" + index] = line
   }
+  // A branch is a line on the page before it is a box with a name: it keeps a colour
+  // that can be seen there, and the name on it is set in what can be read on it.
+  const branches: string[] = [page]
   for (let index = 0; index < 8; index += 1) {
-    theme["git" + index] = tint(index)
-    theme["gitInv" + index] = line
-    theme["gitBranchLabel" + index] = words
+    const colour = apartFrom(branches, [...turned(own["git" + index]), ...STRONG])
+    branches.push(colour)
+    theme["git" + index] = colour
+    theme["gitBranchLabel" + index] = contrast(colour, words) >= WORDS_READ ? words : readOn(brightness(colour) ?? 0)
+    theme["fillType" + index] = behind(own["fillType" + index])
   }
   return theme
 }
 
-const BEHIND_WORDS = 7
-const NOTE = "#fff5ad"
-const CRITICAL = "#d92d20"
+// A chart's bars and lines, in Mermaid's own colours when they can be seen on it.
+function plots(chart: Record<string, string>, instead: string[], apartFrom: (others: string[], wanted: string[], enough: number) => string) {
+  const wanted = chart.plotColorPalette.split(",")
+  const seen = (colour: string) => contrast(colour, chart.backgroundColor) >= 2
+  if (wanted.slice(0, 2).every(seen)) {
+    return wanted
+  }
+  const chosen = [chart.backgroundColor]
+  for (let index = 0; index < 5; index += 1) {
+    chosen.push(apartFrom(chosen, instead.filter((colour) => seen(colour) && !chosen.includes(colour)), 0.15))
+  }
+  return chosen.slice(1)
+}
 
-// A colour's channels, 0 to 255, from `#abc`, `#aabbcc` or `rgb(…)`.
+const BEHIND_WORDS = 7
+const WORDS_READ = 5
+// The least difference that is seen at a glance between two boxes (OKLab).
+const TOLD_APART = 0.08
+// Under this two colours are taken for one.
+const THE_SAME = 0.01
+const CRITICAL = "#d92d20"
+const BLUE = "#2a78c2"
+const STRONG = ["#c2570c", BLUE, "#2b8a4b", "#a23e9c", "#8a6d00"]
+
+// A colour's channels, 0 to 255, however it is written.
+const paint = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D
 function channels(colour: string): number[] {
-  const text = colour.trim()
+  paint.fillStyle = "#000"
+  paint.fillStyle = colour
+  const text = String(paint.fillStyle)
   if (!text.startsWith("#")) {
     return (text.match(/[\d.]+/g) ?? []).map(Number)
   }
-  const long = text.length < 6 ? text.replace(/[^#]/g, (digit: string) => digit + digit) : text
-  return [1, 3, 5].map((start) => parseInt(long.slice(start, start + 2), 16))
+  return [1, 3, 5].map((start) => parseInt(text.slice(start, start + 2), 16))
 }
+
+const written = (parts: number[]) =>
+  "#" + parts.map((value) => Math.round(Math.max(0, Math.min(255, value))).toString(16).padStart(2, "0")).join("")
 
 function mixed(from: string, to: string, amount: number): string {
   const end = channels(to)
-  const parts = channels(from).slice(0, 3).map((value, index) => Math.round(value + (end[index] - value) * amount))
-  return "#" + parts.map((value) => value.toString(16).padStart(2, "0")).join("")
+  return written(channels(from).slice(0, 3).map((value, index) => value + (end[index] - value) * amount))
+}
+
+const brightened = (colour: string) => written(channels(colour).slice(0, 3).map((value) => value * 1.2))
+
+// Hue in degrees, strength and lightness from 0 to 1 (HSL), and back.
+function hueOf(colour: string): number[] {
+  const [red, green, blue] = channels(colour).map((value) => value / 255)
+  const most = Math.max(red, green, blue)
+  const range = most - Math.min(red, green, blue)
+  const light = most - range / 2
+  if (range === 0) {
+    return [0, 0, light]
+  }
+  const sixth = most === red ? (green - blue) / range : most === green ? 2 + (blue - red) / range : 4 + (red - green) / range
+  return [sixth * 60, range / (1 - Math.abs(2 * light - 1)), light]
+}
+
+const ofHue = (hue: number, strength: number, light: number) =>
+  written(channels(`hsl(${(hue + 360) % 360}, ${strength * 100}%, ${light * 100}%)`))
+
+// How different two colours look (OKLab): 0 for the same, 1 for black and white.
+function difference(one: string, two: string): number {
+  const [first, second] = [one, two].map((colour) => {
+    const [red, green, blue] = channels(colour).slice(0, 3).map(linear)
+    const l = Math.cbrt(0.4122 * red + 0.5363 * green + 0.0514 * blue)
+    const m = Math.cbrt(0.2119 * red + 0.6807 * green + 0.1074 * blue)
+    const s = Math.cbrt(0.0883 * red + 0.2817 * green + 0.6300 * blue)
+    return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s]
+  })
+  return Math.hypot(...first.map((value, index) => value - second[index]))
 }
 
 const contrast = (one: string, two: string) => apart(brightness(one) ?? 0, brightness(two) ?? 0)
@@ -210,19 +307,23 @@ function ownNames(drawing: Element) {
 
 // How bright a colour is as WCAG counts it; null for none to see.
 function brightness(colour: string): number | null {
-  const parts = channels(colour)
+  const parts = colour === "none" ? [] : channels(colour)
   if (parts.length < 3 || parts[3] === 0) {
     return null
   }
-  const linear: number[] = []
-  for (const part of parts.slice(0, 3)) {
-    const value = part / 255
-    linear.push(value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
-  }
-  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+  const [red, green, blue] = parts.slice(0, 3).map(linear)
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
+function linear(part: number): number {
+  const value = part / 255
+  return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
 }
 
 const apart = (one: number, two: number) => (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05)
+
+// Black or white, whichever is read better on a colour this bright.
+const readOn = (behind: number) => (apart(behind, 0) >= apart(behind, 1) ? "#000" : "#fff")
 
 // What is put right in each drawing just made.
 export function finishDrawings(diagrams: HTMLElement[]) {
@@ -245,6 +346,14 @@ function wordsOnColouredBoxes(diagrams: HTMLElement[]) {
     for (const word of diagram.querySelectorAll<SVGElement>('svg[aria-roledescription="c4"] g.person-man text[fill]')) {
       word.style.setProperty("fill", word.getAttribute("fill"))
     }
+    // A task under way in a Gantt chart, its words inside it.
+    for (const word of diagram.querySelectorAll<SVGElement>('svg text.taskText[class*=" activeText"]')) {
+      const task = word.ownerDocument.getElementById(word.id.replace(/-text$/, ""))
+      const behind = task && brightness(getComputedStyle(task).fill)
+      if (typeof behind === "number") {
+        word.style.setProperty("fill", readOn(behind), "important")
+      }
+    }
     for (const box of diagram.querySelectorAll("svg g.node")) {
       const shape = box.querySelector<SVGElement>(":scope > :is(rect, circle, ellipse, polygon, path), :scope > g:not(.label) > path")
       if (!shape || shape.style.getPropertyValue("fill") === "") {
@@ -260,8 +369,7 @@ function wordsOnColouredBoxes(diagrams: HTMLElement[]) {
         if (colour === null || apart(colour, behind) >= 4.5) {
           continue
         }
-        const readable = apart(behind, 0) >= apart(behind, 1) ? "#000" : "#fff"
-        word.style.setProperty(property, readable, "important")
+        word.style.setProperty(property, readOn(behind), "important")
       }
     }
   }

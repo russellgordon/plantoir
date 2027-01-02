@@ -65,6 +65,7 @@ import { outsidePins, pinnedButNotAsked, sortAsked, stoppedFailing } from "./lib
 import { whoseRefusal } from "./lib/frame_refusals.mjs"
 import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./lib/index_wait.mjs"
 import { byDesignFor, hashOf, inlineScriptsIn, isRefusalLine, judgeRefusals, loaderIn, namedHash, refusalMessages, runsAsScript, sortRefusedScripts } from "./lib/refused_by_design.mjs"
+import { COLOURS_TOLD_APART, tooAlike } from "./lib/diagram_colours.mjs"
 import { keepWhatIsDrawn } from "./lib/kept_drawing.mjs"
 import { hasInk, inkFromBehind, modelIn, readPng, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
 import { mustRedProblems } from "./lib/must_red.mjs"
@@ -2444,9 +2445,15 @@ async function wordsOfDiagrams(page) {
     // The ink alone: a word on an arrow has its patch of colour on the same element.
     away.textContent = "html:not(#a):not(#b) article pre > code svg :is(text, tspan) { fill: transparent !important; stroke: transparent !important } html:not(#a):not(#b) article pre > code svg foreignObject * { color: transparent !important }"
     document.head.append(away)
+    // A colour written on the word itself outranks any sheet.
+    window.__plantoirRenderedInk = Array.from(document.querySelectorAll('article pre > code svg [style*="important"]')).map((word) => [word, word.getAttribute("style")])
+    for (const [word] of window.__plantoirRenderedInk) for (const ink of ["fill", "color"]) word.style.removeProperty(ink)
   })
   const without = readPng(await page.screenshot(DIAGRAM_PICTURE))
-  await page.evaluate(() => document.getElementById("plantoir-rendered-no-words").remove())
+  await page.evaluate(() => {
+    document.getElementById("plantoir-rendered-no-words").remove()
+    for (const [word, style] of window.__plantoirRenderedInk) word.setAttribute("style", style)
+  })
   const kinds = new Set(words.map((one) => one.kind)).size
   const unread = words.map((one) => ({ ...one, apart: inkFromBehind(picture, without, one) })).filter((one) => one.apart < 4.5)
   const said = unread.map((one) => `${one.kind} "${one.text}" ${one.apart.toFixed(1)}`).join(", ")
@@ -2510,6 +2517,33 @@ ROW_CHECKS["diagram words"] = async ({ page }) => {
   }
   if (problems.length > 0) return { fail: problems.join("; ") }
   return { ok: `on a light page and a dark one, all ${seen.words} words of ${seen.kinds} kinds of diagram can be read` }
+}
+
+// What a diagram tells apart by colour (#1272): lib/diagram_colours.mjs.
+const TOLD_APART_ON_THE_PAGE = { gantt: 4, gitGraph: 3, xychart: 3, timeline: 6, mindmap: 3, journey: 2, pie: 4 }
+ROW_CHECKS["diagram colours"] = async ({ page }) => {
+  const problems = []
+  let judged = 0
+  try {
+    for (const look of ["light", "dark"]) {
+      await theComputerSays(page, look, null)
+      const turned = await waitInPage(page, (wanted) => document.documentElement.getAttribute("saved-theme") === wanted, 10000, look)
+      if (!turned || !(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: `not every diagram is drawn on a ${look} page` }
+      const found = await page.evaluate(COLOURS_TOLD_APART)
+      for (const [kind, wanted] of Object.entries(TOLD_APART_ON_THE_PAGE)) {
+        const most = Math.max(0, ...found.filter((one) => one.kind === kind).map((one) => one.colours.length))
+        if (most < wanted) return { fail: `only ${most} of ${wanted} colours found in a ${kind} on a ${look} page, so the row would prove nothing` }
+      }
+      const { alike, pairs } = tooAlike(found)
+      judged = pairs
+      if (alike.length > 0) problems.push(`on a ${look} page ${alike.map((one) => one.said).join(", ")}`)
+    }
+  } finally {
+    await theComputerSays(page, "light", null)
+    await waitInPage(page, EVERY_DRAWN, 30000)
+  }
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: `on a light page and a dark one, all ${judged} pairs of colours that ${Object.keys(TOLD_APART_ON_THE_PAGE).length} kinds of diagram tell things apart by can be told apart` }
 }
 
 // Two pages drawing at once (#1261): a visitor follows a link before the diagram

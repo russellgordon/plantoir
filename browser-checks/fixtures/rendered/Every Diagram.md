@@ -51,6 +51,18 @@ timeline
     1913 : Bohr
 ```
 
+## Timeline without sections
+
+```mermaid
+timeline
+    1803 : Dalton
+    1897 : Thomson
+    1911 : Rutherford
+    1913 : Bohr
+    1926 : Schrodinger
+    1932 : Chadwick
+```
+
 ## Sequence
 
 ```mermaid

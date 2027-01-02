@@ -689,7 +689,9 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
     fill: var(--dark);
   }
 
-  & tspan {
+  // A branch's name in a Git graph has a colour of its own, as its box has.
+  & tspan,
+  & .branchLabel text {
     fill: inherit;
   }
 

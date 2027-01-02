@@ -329,7 +329,7 @@ build means a re-run of the setup wizard (or a hand edit of
 | C2-14 | **Mermaid label hyphenation off** | `quartz/styles/base.scss` (appended) | Quartz hyphenates body text, and it leaked into diagram labels — WebKit acts on it, Chromium ignores it, so the same flowchart read "Ca-reers" in a preview and correctly in Chrome. `.mermaid, .mermaid *` now set `hyphens: none`. |
 | C2-15 | **Mermaid waits for the code font** | `quartz/components/scripts/mermaid.inline.ts` | Mermaid sizes each box by measuring its label in the course's code font. It now calls `document.fonts.load()` for weights 400 and 700 and awaits `document.fonts.ready` before `mermaid.run()`, so boxes are never sized for a fallback face. |
 | C2-16 | **Pie chart viewBox re-fit** | `mermaid.inline.ts` | Mermaid centres a pie title on the pie, which the legend pushes leftward, and never widens the chart — the overflow fell outside the viewBox and was clipped. Every pie's viewBox is re-fitted from `getBBox()` after render, so a long title widens the chart instead of losing its first words. |
-| C2-17 | **Pie chart palette** | `mermaid.inline.ts` | Mermaid takes `pie1` from `primaryColor`, which Quartz sets to `--light` — the page background, so the first slice vanished, legend swatch and all. The palette is now SOLVED per colour scheme at render time from that scheme's own accents (contrast-filtered, then farthest-point selection), with `pieOpacity: 1`. Fixed fractions failed 74 of 86 scheme-and-mode combinations, which is why it must stay solved rather than tuned. `patch_mermaid_two_looks`, after it, gives the other kinds of diagram colours from the same tints and keeps a light drawing for paper on a dark page (#1261, #1272; F4). |
+| C2-17 | **Pie chart palette** | `mermaid.inline.ts` | Mermaid takes `pie1` from `primaryColor`, which Quartz sets to `--light` — the page background, so the first slice vanished, legend swatch and all. The palette is now SOLVED per colour scheme at render time from that scheme's own accents (contrast-filtered, then farthest-point selection), with `pieOpacity: 1`. Fixed fractions failed 74 of 86 scheme-and-mode combinations, which is why it must stay solved rather than tuned. `patch_mermaid_two_looks`, after it, mends the colours of the other kinds of diagram and keeps a light drawing for paper on a dark page (#1261, #1272; F4). |
 | C2-18 | **Right sidebar column sharing** | `base.scss` (appended) | On a much-linked page the backlinks crowded out the table of contents. The contents are capped at 50% of the column (only when they have a sibling), the backlinks take the rest, and both lists scroll. |
 | C2-19 | **The site's own fonts** (#566) | `quartz/components/Head.tsx`, `quartz/static/fonts/` | Quartz links Google's font stylesheet on every page. `patches/Head.tsx` links the site's own `static/fonts/fonts.css` instead, written on every build by `scripts/site_fonts.py` (05 → "A site serves its own fonts"). This replaced the patch that filtered system stacks out of Google's request (Google refused the whole request over one unknown family, HTTP 400, so NO fonts came, including the code font mermaid measures in); a section whose `theme.ts` still carries that filter is unharmed, since nothing calls it. The font VARIABLES in `theme.ts` are C2-31's. |
 | C2-20 | **mhchem enabled** | `quartz/plugins/transformers/latex.ts` | Adds `import "katex/contrib/mhchem"`, so `$\ce{CaCO3(s) <=> CaO(s) + CO2(g)}$` renders. KaTeX runs at build time here, and the `katex` package Quartz already installs ships the extension, so this downloads nothing. |
@@ -988,18 +988,34 @@ page's).
 
 **Every kind of diagram can be read, light and dark (#1272).** Quartz gives Mermaid a
 few colours and Mermaid works out the rest from the accents: dark words on dark shapes
-in a timeline, a mind map, a Git graph, a journey, a Gantt chart. `everyKindsColours`
-names them all, from the pie's tints (C2) brought nearer the page's colour until the
-page's words are 7 to 1 from them. A colour that means something keeps its meaning,
-brought nearer the page in the same way: a critical task of a Gantt chart is red with
-a red edge, a finished one grey, a note yellow. The patch behind a word on an arrow is
-solid, as strong as Mermaid's two see-through layers of the highlight were: words on it
-were under 4.5 to 1 in some team colours, and a line ran through them in a state diagram. Two more causes: the site's own colour for `text`, `tspan` and
-`p` overrode the diagram's (`print.scss` gives it back; a C4 box's words in
-`finishDrawings`), and a box the teacher coloured without a colour for its words had
-the page's (black or white now, when the page's cannot be read). Row `diagram words`
-reads a picture of 19 kinds in both looks, with and without the ink of the words: hiding
-the words' elements hid the patch too, and passed the words on arrows.
+in a timeline, a mind map, a Git graph, a journey, a Gantt chart. The build starts
+Mermaid twice: first with Quartz's colours, to learn what Mermaid makes of them, then
+with `everyKindsColours`. A shape keeps the colour Mermaid gave it when the page's words
+are 5 to 1 from it, and otherwise becomes lighter or darker in the same hue until they
+are 7 to 1. Nothing is changed for its looks alone.
+- **Two things that mean something different are never alike.** The first mend gave
+  every kind a few tints of the accents, and a Gantt chart's task under way and a
+  finished one were both grey. To do is an outline, finished is grey, critical is red
+  with a red edge, and under way is the accent at full strength with black or white
+  words (`finishDrawings`): the first accent, the second when the first is a red or a
+  grey, or blue. A Git graph's branch is a line on the page before it is a box with a
+  name, so it keeps its colour and the name on it changes. A chart's bars and line keep
+  Mermaid's colours when those can be seen (on a dark page), or take the accent and an
+  orange. In a course whose page is white Mermaid made most of a timeline's colours one
+  grey; neighbours no longer are.
+- **The patch behind a word on an arrow is solid**, as strong as Mermaid's two
+  see-through layers of the highlight were: words on it were under 4.5 to 1 in some team
+  colours, and a line ran through them in a state diagram.
+- Two more causes: the site's own colour for `text`, `tspan` and `p` overrode the
+  diagram's (`print.scss` gives it back; a C4 box's words in `finishDrawings`), and a box
+  the teacher coloured without a colour for its words had the page's (black or white
+  now, when the page's cannot be read).
+- **Checked** by two rows on one of each kind, in both looks. `diagram words` reads a
+  picture, with and without the ink of the words: hiding the words' elements hid the
+  patch too, and passed the words on arrows. `diagram colours`
+  (`lib/diagram_colours.mjs`) measures what is told apart by colour: the four states of
+  a task, branches, bars and line are seen apart at a glance, and neighbours in a
+  timeline, a mind map, a journey and a pie are not one colour.
 
 **Safari limit, measured:** Safari lays a printed page out at the WINDOW's
 width (`innerWidth` 1512 while printing from a 1512 px window) and shrinks it
@@ -5378,7 +5394,7 @@ diagram paper (#1251: an ordinary page printed by the browser keeps a diagram
 whole and leaves its buttons off), handout diagram (#1252: on a printable page a
 diagram's words stand in the middle of their boxes and can be read, from a light
 page and a dark one), print theme (#1261: a print leaves a
-page's light or dark look as it was), diagram words (#1272: one diagram of each kind, every word readable in both looks), diagrams on paper (#1261: the same from a dark page as from a light one), handout words (#577: the faces of a printable page are there
+page's light or dark look as it was), diagram words (#1272: one diagram of each kind, every word readable in both looks), diagram colours (#1272: what a diagram tells apart by colour can be told apart), diagrams on paper (#1261: the same from a dark page as from a light one), handout words (#577: the faces of a printable page are there
 as a print begins, and every word has ink before they come), handout words by link
 (the same, reached by a link inside the site),
 katex, tikz, graph, the four statplot rows (#1093, below), python (Run, then a

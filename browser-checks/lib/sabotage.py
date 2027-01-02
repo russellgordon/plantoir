@@ -572,6 +572,11 @@ def diagram_words_pale(site: Path) -> str:
     return "a timeline's words in the colour of the shape behind them"
 
 
+def diagram_colours_alike(site: Path) -> str:
+    add_style(site, "Every Diagram", "html:not(#a):not(#b) svg rect.task:is(.active0, .active1, .done0, .done1) { fill: #777 !important; }")
+    return "a Gantt chart's task under way in the grey of a finished one"
+
+
 def diagram_prints_dark(site: Path) -> str:
     add_style(site, "Every Diagram", "@media print { html:not(#a):not(#b) pre > code.mermaid { display: grid !important; } "
               "html:not(#a):not(#b) .plantoir-diagram-for-paper { display: none !important; } }")
@@ -987,6 +992,7 @@ DOERS = {
     "handout words early": handout_words_early,
     "print theme taken": print_theme_taken,
     "diagram words pale": diagram_words_pale,
+    "diagram colours alike": diagram_colours_alike,
     "diagram prints dark": diagram_prints_dark,
     "diagrams by link dark": diagrams_by_link_dark,
     "handout words late": handout_words_late,
