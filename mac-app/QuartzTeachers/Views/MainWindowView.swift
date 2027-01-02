@@ -247,7 +247,7 @@ struct MainWindowView: View {
                     } else {
                         ArchivedItemLine(
                             item: item,
-                            courseThere: CourseRestorer.courseToMoveToArchived(item, courses: workspace.courses)?.directoryURL,
+                            courseThere: CourseRestorer.courseItMayReplace(item, courses: workspace.courses)?.directoryURL,
                             usualLine: archivedDescription(item.subtitle)
                         )
                     }

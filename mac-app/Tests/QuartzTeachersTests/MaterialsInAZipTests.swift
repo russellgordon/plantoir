@@ -578,7 +578,7 @@ final class MaterialsInAZipTests: XCTestCase {
         )
         XCTAssertEqual(told?.sentence, try words("archiveKept", folder: "ICS3U Materials"))
         let kept: URL? = await MaterialsComingBack.folderKept(
-            byRestoring: archive.fileURL, ofCourse: "ICS3U", over: courseURL
+            byRestoring: archive, over: courseURL
         )
         XCTAssertEqual(kept?.path, materialsURL.path, "the archive's page names it")
         XCTAssertEqual(files(in: materialsURL).count, 1)
@@ -601,7 +601,7 @@ final class MaterialsInAZipTests: XCTestCase {
 
         try FileManager.default.moveItem(at: materialsURL, to: workingFolder.appendingPathComponent("Older"))
         let keptNow: URL? = await MaterialsComingBack.folderKept(
-            byRestoring: archive.fileURL, ofCourse: "ICS3U", over: courseURL
+            byRestoring: archive, over: courseURL
         )
         XCTAssertNil(keptNow, "renamed, the page says nothing of it")
         let again: URL = try await CourseArchiver.archiveCourse(course, coursesDirectoryURL: coursesURL)

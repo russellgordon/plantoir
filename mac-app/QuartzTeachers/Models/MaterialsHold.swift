@@ -64,6 +64,13 @@ final class MaterialsLooks {
     /// The courses that cannot be copied now, by the path of their folder.
     private(set) var holds: [String: MaterialsHold] = [:]
 
+    /// The archives, by path, that hold a course kept for reference, which
+    /// comes back beside the course that is there. What an archive holds
+    /// never changes, so each is read once.
+    private(set) var archivesKeptForReference: Set<String> = []
+
+    @ObservationIgnored private var archivesLookedAt: Set<String> = []
+
     /// The courses being looked at now.
     @ObservationIgnored private var beingLookedAt: Set<String> = []
 
@@ -104,6 +111,25 @@ final class MaterialsLooks {
                 holds[path] = found
             }
         }
+    }
+
+    /// Reads, once, whether an archive holds a course kept for reference.
+    func look(atArchive item: ArchivedItem) {
+        if !archivesLookedAt.insert(item.fileURL.path).inserted {
+            return
+        }
+        Task { @MainActor in
+            let isKept: Bool = await Task.detached(priority: .userInitiated) {
+                return CourseRestorer.isKeptForReference(item)
+            }.value
+            if isKept {
+                archivesKeptForReference.insert(item.fileURL.path)
+            }
+        }
+    }
+
+    func isKnownToBeKeptForReference(_ item: ArchivedItem) -> Bool {
+        return archivesKeptForReference.contains(item.fileURL.path)
     }
 
     /// The disk's answer, waited for off the main actor.

@@ -27,6 +27,9 @@ extension WorkspaceModel {
         for course in courses {
             materialsLooks.look(atCourse: course.directoryURL)
         }
+        for item in archivedItems where CourseRestorer.courseItMayReplace(item, courses: courses) != nil {
+            materialsLooks.look(atArchive: item)
+        }
     }
 
     /// Why the course cannot be copied now, as the last look found it; nil
@@ -49,9 +52,11 @@ extension WorkspaceModel {
     }
 
     /// Why this archive cannot come back now: the course it replaces is
-    /// archived first. Nil for one that comes back beside it, or alone.
+    /// archived first. Nil for one that comes back beside it, or alone. Asked
+    /// while a page is drawn, so the zip is not read here.
     func materialsHold(onRestoring item: ArchivedItem) -> MaterialsHold? {
-        guard let replaced = CourseRestorer.courseToMoveToArchived(item, courses: courses) else {
+        guard let replaced = CourseRestorer.courseItMayReplace(item, courses: courses),
+              !materialsLooks.isKnownToBeKeptForReference(item) else {
             return nil
         }
         return materialsHold(ofCourse: replaced.code)

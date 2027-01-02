@@ -575,8 +575,18 @@ enum CourseRestorer {
     /// The course that moves to Archived first when `item` comes back
     /// (`restoreWholeCourse.fromArchivedCases`): the one in the sidebar with
     /// its folder, neither kept for reference. Nil when the copy is added.
+    /// Reads the zip, and so is never asked while a view is drawn.
     static func courseToMoveToArchived(_ item: ArchivedItem, courses: [Course]) -> Course? {
-        if item.sectionNumber != nil || isKeptForReference(item) {
+        guard let course = courseItMayReplace(item, courses: courses), !isKeptForReference(item) else {
+            return nil
+        }
+        return course
+    }
+
+    /// The same, as far as it can be told without the zip: the course, not
+    /// kept for reference, with the code of an archived whole course.
+    static func courseItMayReplace(_ item: ArchivedItem, courses: [Course]) -> Course? {
+        if item.sectionNumber != nil {
             return nil
         }
         for course in courses where course.code.caseInsensitiveCompare(item.courseCode) == .orderedSame {
@@ -604,7 +614,7 @@ enum CourseRestorer {
     /// Whether an archive holds a whole course kept for reference, read from
     /// the settings inside the zip. False when they cannot be read: the
     /// restore then says so itself.
-    static func isKeptForReference(_ item: ArchivedItem) -> Bool {
+    nonisolated static func isKeptForReference(_ item: ArchivedItem) -> Bool {
         if item.sectionNumber != nil {
             return false
         }
@@ -621,10 +631,12 @@ enum CourseRestorer {
         }
         let data: Data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        guard let values = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+        guard let values = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let stored = values["kept_for_reference"],
+              CFGetTypeID(stored as CFTypeRef) == CFBooleanGetTypeID() else {
             return false
         }
-        return CourseConfiguration(values: values, lastSavedData: data).keptForReference
+        return (stored as? NSNumber)?.boolValue == true
     }
 
     /// Puts an archived course back in the place of the one that is there

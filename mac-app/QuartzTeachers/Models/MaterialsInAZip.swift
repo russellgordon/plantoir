@@ -474,11 +474,13 @@ nonisolated final class MaterialsComingBack {
     /// The folder an archive's page names: the one `folderKept` would keep if
     /// the archive were restored now, over the course at `courseURL`, and in
     /// which something of the archive's is missing or differs. Nil when the
-    /// archive holds no materials, or none that is not in that folder. Off the
+    /// archive holds no materials, or none that is not in that folder, or is of
+    /// a course kept for reference, which comes back beside it. Off the
     /// main actor: the archive's materials are unpacked to be compared.
     @concurrent
-    static func folderKept(byRestoring zipURL: URL, ofCourse inZip: String, over courseURL: URL) async -> URL? {
-        if !MaterialsInAZip.areIn(zipURL) {
+    static func folderKept(byRestoring item: ArchivedItem, over courseURL: URL) async -> URL? {
+        let zipURL: URL = item.fileURL
+        if !MaterialsInAZip.areIn(zipURL) || CourseRestorer.isKeptForReference(item) {
             return nil
         }
         guard let staging = try? FileManager.default.url(
@@ -490,8 +492,8 @@ nonisolated final class MaterialsComingBack {
             MaterialsInAZip.remove(staging)
         }
         // None recorded in there: the folder is the course's default.
-        _ = MaterialsInAZip.take(inZip + "/.internal/handouts", outOf: zipURL, into: staging)
-        let payload: URL = staging.appendingPathComponent(inZip)
+        _ = MaterialsInAZip.take(item.courseCode + "/.internal/handouts", outOf: zipURL, into: staging)
+        let payload: URL = staging.appendingPathComponent(item.courseCode)
         let recorded: String = MaterialsFolder.location(courseDirectory: courseURL, recordedIn: payload).path
         if !MaterialsInAZip.isAFolder(recorded)
             || !MaterialsInAZip.take(MaterialsInAZip.nameInTheZip, outOf: zipURL, into: staging) {

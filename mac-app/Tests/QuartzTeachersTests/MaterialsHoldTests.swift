@@ -215,6 +215,22 @@ final class MaterialsHoldTests: XCTestCase {
         XCTAssertFalse(workspace.restoreFromArchivedWaits(archive))
     }
 
+    /// An archive of a course kept for reference comes back beside the course
+    /// of its code, which is then not archived.
+    func testAnArchiveKeptForReferenceIsNotHeld() async throws {
+        let workspace: WorkspaceModel = openWorkspace()
+        let settings: URL = courseURL.appendingPathComponent("course_config.json")
+        let live: Data = try Data(contentsOf: settings)
+        try write("{\"course_code\": \"ICS3U\", \"section_numbers\": [1], \"kept_for_reference\": true}", to: settings)
+        let archive: ArchivedItem = try await anArchive(in: workspace)
+        try live.write(to: settings)
+        try record("/Volumes/no-drive-1257/Handouts")
+        workspace.reloadCourses()
+        try await wait("the course is held", until: { return workspace.materialsHold(ofCourse: "ICS3U") != nil })
+        try await wait("the archive is known", until: { return workspace.materialsHold(onRestoring: archive) == nil })
+        XCTAssertFalse(workspace.restoreFromArchivedWaits(archive))
+    }
+
     // MARK: - Found only at the copy
 
     /// Back Up Now: the file is named, and Try Again backs up once it opens.
@@ -350,7 +366,7 @@ final class MaterialsHoldTests: XCTestCase {
         ]
         for (selection, button) in pages {
             workspace.selection = selection
-            try await wait("\(button): the line", until: { 
+            try await wait("\(button): the line", until: {
                 // Both pages have the same line, so its own button is there too.
                 return element(button) != nil && theWindowsSay(hold.restoreLine(course: "ICS3U"))
             })

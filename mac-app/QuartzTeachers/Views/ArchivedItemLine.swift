@@ -26,7 +26,8 @@ struct ArchivedItemLine: View {
 
     let item: ArchivedItem
 
-    /// The folder of the course a restore would move to Archived first.
+    /// The folder of the course a restore would move to Archived first, unless
+    /// the archive is of one kept for reference, which the look finds.
     let courseThere: URL?
 
     let usualLine: String
@@ -63,7 +64,7 @@ struct ArchivedItemLine: View {
         var found: URL? = nil
         if let courseThere {
             found = await MaterialsComingBack.folderKept(
-                byRestoring: item.fileURL, ofCourse: item.courseCode, over: courseThere
+                byRestoring: item, over: courseThere
             )
         }
         // Another archive was selected meanwhile: the next look answers.
