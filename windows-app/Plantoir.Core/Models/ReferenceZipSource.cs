@@ -148,7 +148,7 @@ public static class ReferenceZipSource
         }
 
         var atTheTop = Directory.EnumerateFileSystemEntries(opened)
-            .Where(entry => Path.GetFileName(entry) is var name && !name.StartsWith('.') && name != FinderResourceFolder).ToList();
+            .Where(entry => Path.GetFileName(entry) is var name && !name.StartsWith('.') && name != FinderResourceFolder && name != MaterialsInAZip.NameInTheZip).ToList();
         int courses = atTheTop.Count(HoldsACourse);
         if (courses > 1) return ReferenceImport.ZipHoldsSeveralCourses(zipName);
         if (atTheTop.Count != 1 || courses != 1) return ReferenceImport.ZipHoldsNoCourse(zipName);

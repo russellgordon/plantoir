@@ -6,6 +6,8 @@ covers:
 - contracts/app-rules.json
 keywords:
 - handout
+- materials
+- materials folder
 - handouts
 - worksheet
 - worksheets
@@ -42,7 +44,7 @@ Plantoir needs no assistant, and a page of a class website can be printed withou
 alt: An assistant's window with a teacher's request for a handout typed in it.
 
 4. Say which kind you want, if it asks. The guide has the assistant offer a PDF made only for printing, or a page on the class website that prints. This page is about the first.
-5. Say where to keep the files. The first time, the assistant asks where this course's handouts should go. It should be a folder of your own outside the course, such as a folder for the course inside your Documents folder. The assistant keeps your answer with the course, and says the folder back each time it uses it.
+5. Read where it keeps the files. Each course has a folder for its materials, named for the course, such as ICS3U Materials. It is in your working folder, beside the folder named `courses`. The assistant makes the folder with the first handout, and says which folder it uses each time. To use another one, see Choose the folder for the materials, below.
 6. Answer its other questions. If the course's settings hold no school name, it asks for one. It does not take a school's name from anywhere else.
 
 ## What comes back
@@ -62,11 +64,54 @@ The guide asks the assistant to check every answer and to look at every page of 
 
 For a unit test with a marking guide, see [Write a unit test](page:test-authoring).
 
+## Choose the folder for the materials
+
+1. In the sidebar, select the course. Its settings open.
+2. In the part named {{control:printingPart}}, find {{control:materialsFolder}}, at the end. It is there when Claude Code, Codex or GitHub Copilot is installed on this {{machine}}, or when an assistant has already made that folder. It shows where the folder is, even before the first handout is made.
+{{mac}}
+3. Press {{control:deployingPartChooseFolderButton}}. Pick a folder, or press New Folder and type any name you like. Then press Choose.
+{{/mac}}
+{{windows}}
+3. Press {{control:deployingPartChooseFolderButton}}. Pick a folder, or choose New folder and type any name you like. Then press Select Folder.
+{{/windows}}
+
+New materials go to the folder you chose. The ones you already have stay where they are. To take the change back, choose {{menu:editUndo}}. You can also tell the assistant to use another folder, and it then shows here.
+
+{{mac}}
+Some folders are grey and cannot be picked: those inside your courses, those your courses are in, and those outside your home folder.
+{{/mac}}
+
+{{windows}}
+A folder inside your courses cannot be picked, and neither can one that your courses are in. Plantoir says one of these, and you pick another:
+
+{{say:shared-rules#courseSettingsWording.materialsFolderInsideACourse}}
+
+{{say:shared-rules#courseSettingsWording.materialsFolderHoldsTheCourses}}
+{{/windows}}
+
+A course kept for reference has {{control:materialsFolder}} too. Select the course in the sidebar: it is on the page that opens, under the course's folder.
+
+Renaming the course leaves the folder and its name as they are. A folder inside your working folder moves with it when you move the working folder.
+
+## Materials in archives and backups
+
+When you remove a course, its materials folder stays where it is, and a copy goes into the course's archive. {{menu:courseBackUpNow}} puts a copy into the backup too. Both hold the copy wherever the folder is, inside your working folder or outside it. The backups Plantoir makes by itself hold no materials.
+
+When you restore the course and the materials folder is still there, it is kept as it is. When the folder is gone, the copy is put back. The same happens when you take back the removal with {{menu:editUndo}}. Restoring one section leaves the materials alone.
+
+If the copy cannot go back where it was, on another computer for example, it goes into a new folder in your working folder. Plantoir tells you the folder's name, and the course's {{control:materialsFolder}} row shows it.
+
+An archive stays in {{control:sidebarArchived}} when it holds materials that are not in the folder that was kept. Plantoir says so, and so does the archive's page. To get them, rename the folder, then restore the archive again. The course's pages then come back from the archive too, and the course as it is now moves to {{control:sidebarArchived}}.
+
+The copy holds the answer keys as well. Keep that in mind before you give an archive or a backup to anyone.
+
+A course you import for reference from an archive comes without its materials. They stay in the archive.
+
 ## Why the files are kept outside the course
 
 A file in a course folder that is not a page can reach the class website. It goes there once a page students can see links to it or shows it. An answer key kept in the course would be one link away from students.
 
-So the guide has the assistant keep every source, answer key and PDF in the folder you named, outside the course. Look in that folder and in the course yourself to see that the files are where you expect.
+So the guide has the assistant keep every source, answer key and PDF in the course's materials folder, outside the course. Look in that folder and in the course yourself to see that the files are where you expect.
 
 ## Put a handout on the class website
 
@@ -96,6 +141,17 @@ The assistant also asks, in its own window, before it runs a command on this {{m
 
 - **The assistant's item is greyed under Revise With.** That assistant is not set up on this {{machine}}. See [Set up an assistant's command-line tool](page:set-up-assistant).
 - **The assistant makes a web page or a document of another kind.** Say that you want a PDF for printing, in the house style of its handouts guide.
-- **The assistant asks again where the handouts go.** It asks again on another computer, or when the folder has been renamed.
+- **The assistant asks where the materials go.** The folder it used has been renamed or moved, or is not on this {{machine}}. A question mark shows on it in the course's settings as well, with this line:
+
+  {{say:shared-rules#courseSettingsWording.materialsFolderGone}}
+- **{{menu:removeCourse}}, {{menu:courseRemoveGroup}}, {{menu:courseBackUpNow}} or Restore is greyed.** The drive that holds the course's materials may not be connected. Connect it, or select the course and choose another folder beside {{control:materialsFolder}}.
+- **They are greyed, and {{control:materialsFolder}} shows a folder that has your courses in it.** Choose another folder beside {{control:materialsFolder}}, and move the materials into it.
+{{mac}}
+- **An alert says a file could not be read.** Check in the Finder that the file opens, then press Try Again.
+{{/mac}}
+{{windows}}
+- **An alert says a file could not be read.** Check in File Explorer that the file opens, then press Try Again.
+{{/windows}}
+- **An alert says the materials could not be put back.** Make room on the disk and press Try Again. If you make another change first, the copy goes to {{control:sidebarArchived}}. Restore it from there.
 - **A program is missing and you would sooner not add it.** Say so. The assistant is told not to switch to another kind of file without asking you.
-- **You cannot find the handout.** Ask the assistant where the folder is. It is the folder you named, not the course.
+- **You cannot find the handout.** Look beside {{control:materialsFolder}} in the course's settings. It shows the folder, and a double-click on the folder's name opens it.

@@ -1122,7 +1122,7 @@ public static class RestoreSettle
             foreach (string entry in Directory.EnumerateFileSystemEntries(staging))
             {
                 string name = Path.GetFileName(entry);
-                if (name != RestoreSwap.UnpackName && name != RestoreRecord.TemporaryName) return false;
+                if (name != RestoreSwap.UnpackName && name != RestoreRecord.TemporaryName && name != MaterialsComingBack.CopyNoteName) return false;
             }
             return true;
         }

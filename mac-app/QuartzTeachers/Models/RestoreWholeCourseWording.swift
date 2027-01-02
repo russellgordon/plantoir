@@ -201,6 +201,40 @@ nonisolated enum RestoreWholeCourseWording {
              + "You do not need that folder unless something is missing from \(course). Delete it whenever you like."
     }
 
+    /// After a restore that worked, when the materials could not go back where
+    /// they were (rulings 378 and 384; `backups.materials.wording`).
+    static func materialsPutInstead(folder: String) -> String {
+        return "Its materials are now in the folder “\(folder)” in your working folder, "
+             + "because the folder they were in could not be used."
+    }
+
+    /// After a restore from Archived that kept the materials folder there,
+    /// while the archive holds more (`backups.materials.wording`).
+    static func materialsArchiveKept(folder: String) -> String {
+        return "The folder “\(folder)” was still there, so it was kept as it is. "
+             + "The archive holds other or older materials, so it is still in Archived."
+    }
+
+    /// On that archive's page: how to get them.
+    static func archiveHoldsOtherMaterials(folder: String) -> String {
+        return "This archive holds materials that are not in the folder “\(folder)”, or older versions of them. "
+             + "To get them, rename that folder, then restore this archive again. "
+             + "The course as it is now then moves to Archived."
+    }
+
+    /// After an Undo that brought several courses back.
+    static func restoredTitle(courses: [String]) -> String {
+        if courses.count == 1 {
+            return restoredTitle(course: courses[0])
+        }
+        return list(courses) + " are restored."
+    }
+
+    /// "ICS3U", "ICS3U and ADA1O".
+    static func list(_ courses: [String]) -> String {
+        return courses.formatted(.list(type: .and).locale(Locale(identifier: "en_CA")))
+    }
+
     /// After a restore that worked, when files of the course as it was may
     /// not be in the archive made first (the third case).
     static func keptWhatTheArchiveMayNotHold(course: String, keptAt: String) -> String {

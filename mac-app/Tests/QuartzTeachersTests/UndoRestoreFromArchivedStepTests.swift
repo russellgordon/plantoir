@@ -197,8 +197,8 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         return nil
     }
 
-    func restore(_ item: ArchivedItem) throws {
-        try CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [loadCourse()])
+    func restore(_ item: ArchivedItem) async throws {
+        try await CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [loadCourse()])
     }
 
     func undo() -> UndoOutcome {
@@ -230,7 +230,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         let item: ArchivedItem = try await archiveTheCourse()
         let archiveName: String = item.fileURL.lastPathComponent
         try shelveTheCourse()
-        try restore(item)
+        try await restore(item)
         XCTAssertNil(placementOfTheCourse(), "filed by its school year")
         XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("course_config.json").path))
         XCTAssertEqual(archives(), [], "the archive is no longer in Archived")
@@ -263,7 +263,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         let item: ArchivedItem = try await archiveTheCourse()
         let archiveBytes: Data? = bytes(of: item.fileURL)
         try shelveTheCourse()
-        try restore(item)
+        try await restore(item)
         XCTAssertEqual(undo(), .undone(seq: 1))
         XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path), "the course is gone")
         XCTAssertEqual(placementOfTheCourse(), "g-0000abcd", "the shelf as it was")
@@ -276,7 +276,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
     /// held place.
     func testRedoRestoresItAgain() async throws {
         let item: ArchivedItem = try await archiveTheCourse()
-        try restore(item)
+        try await restore(item)
         let restored: [String: Data] = snapshotOfTheCourse()
         XCTAssertEqual(undo(), .undone(seq: 1))
         XCTAssertEqual(redo(), .redone(seq: 1))
@@ -294,7 +294,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         let item: ArchivedItem = try await archiveSectionTwo()
         let archiveBytes: Data? = bytes(of: item.fileURL)
         let sectionURL: URL = courseURL.appendingPathComponent("section2")
-        try restore(item)
+        try await restore(item)
         XCTAssertTrue(FileManager.default.fileExists(atPath: sectionURL.appendingPathComponent("All Classes").path))
         XCTAssertEqual(loadCourse().sectionNumbers, [1, 2])
         XCTAssertEqual(archives(), [])
@@ -329,7 +329,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         let item: ArchivedItem = try await archiveTheCourse()
         let archiveBytes: Data? = bytes(of: item.fileURL)
         UndoKillPoints.hook = { point in point == .beforeApplied }
-        XCTAssertThrowsError(try restore(item))
+        await assertThrowsWhenAwaited({ try await restore(item) })
         UndoKillPoints.hook = nil
         WholeCourseRestore.settleUnfinishedRestores(in: coursesURL)
         try recover()
@@ -353,7 +353,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
     /// the list, never while it is on it.
     func testTheHeldArchiveGoesOnlyWhenTheStepLeavesTheList() async throws {
         let item: ArchivedItem = try await archiveTheCourse()
-        try restore(item)
+        try await restore(item)
         let workingRoot: URL = root
         try journal().withLock { writer in
             UndoPruning.releaseUnneededHolds(writer, resolveRoot: { _ in workingRoot })
@@ -374,7 +374,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
     /// held.
     func testAPageEditedSinceGreysUndo() async throws {
         let item: ArchivedItem = try await archiveTheCourse()
-        try restore(item)
+        try await restore(item)
         let workingRoot: URL = root
         XCTAssertEqual(
             UndoMadeFolderCheck.answers(in: journal(), resolveRoot: { _ in workingRoot }),
@@ -434,9 +434,9 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         let item: ArchivedItem = try await archiveTheCourse()
         let archiveName: String = item.fileURL.lastPathComponent
         try WholeCourseRestoreDoorTests.replaceInsideZip(item.fileURL, entry: "ICS3U/course_config.json", with: "not settings")
-        XCTAssertThrowsError(try restore(item)) { error in
+        await assertThrowsWhenAwaited({ try await restore(item) }, check: { error in
             XCTAssertEqual(error.localizedDescription, CourseRestorer.Problem.backupSettingsUnreadable("ICS3U").localizedDescription)
-        }
+        })
         try assertLeftAsItWas(archiveName)
         XCTAssertTrue(trailText().contains(leftAsItWasLine(archiveName, .unreadable)), trailText())
     }
@@ -444,7 +444,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
     /// (9) An archive filed under ICS3U whose one folder is another course:
     /// the different-course check refuses it on the Archived path, with
     /// the archive's own sentence and the trail's line.
-    func testAnArchiveOfAnotherCourseIsRefused() throws {
+    func testAnArchiveOfAnotherCourseIsRefused() async throws {
         let other: URL = root.appendingPathComponent("other", isDirectory: true)
         let otherCourse: URL = other.appendingPathComponent("HIST2O/section1", isDirectory: true)
         try FileManager.default.createDirectory(at: otherCourse, withIntermediateDirectories: true)
@@ -455,9 +455,9 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         let archiveURL: URL = backupsURL.appendingPathComponent(archiveName)
         try WholeCourseRestoreDoorTests.runZip(["-r", "-q", "-X", archiveURL.path, "HIST2O"], in: other)
         let item: ArchivedItem = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "ICS3U"))
-        XCTAssertThrowsError(try restore(item)) { error in
+        await assertThrowsWhenAwaited({ try await restore(item) }, check: { error in
             XCTAssertEqual(error.localizedDescription, CourseRestorer.Problem.backupHoldsNoCopy("ICS3U").localizedDescription)
-        }
+        })
         try assertLeftAsItWas(archiveName)
         XCTAssertTrue(trailText().contains(leftAsItWasLine(archiveName, .unreadable)), trailText())
     }
@@ -471,7 +471,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
             .appendingPathComponent("section1/index.html")
         try FileManager.default.createDirectory(at: builtSite.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("<html>old</html>".utf8).write(to: builtSite)
-        try restore(item)
+        try await restore(item)
         XCTAssertFalse(FileManager.default.fileExists(atPath: builtSite.path), "the old built site is thrown away")
         XCTAssertEqual(undo(), .undone(seq: 1))
         XCTAssertFalse(FileManager.default.fileExists(atPath: builtSite.path), "no built site without its course")
@@ -484,7 +484,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         let record: URL = UnitWordRenamer.renameMarkerURL(courseDirectory: courseURL)
         try FileManager.default.createDirectory(at: record.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("{}".utf8).write(to: record)
-        try restore(item)
+        try await restore(item)
         XCTAssertFalse(FileManager.default.fileExists(atPath: record.path), "the rename record is cleared")
     }
 
@@ -495,12 +495,12 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         let archiveName: String = item.fileURL.lastPathComponent
         let hold: RestoreSwap.CourseHold = RestoreSwap.holdTheCourse("ICS3U", coursesDirectoryURL: coursesURL)
         defer { RestoreSwap.letGo(hold) }
-        XCTAssertThrowsError(try restore(item)) { error in
+        await assertThrowsWhenAwaited({ try await restore(item) }, check: { error in
             XCTAssertEqual(
                 error.localizedDescription,
                 CourseRestorer.Problem.refused(RestoreWholeCourseWording.anotherRestoreUnderWay(course: "ICS3U")).localizedDescription
             )
-        }
+        })
         try assertLeftAsItWas(archiveName)
         let line: String = leftAsItWasLine(archiveName, .anotherRestore)
             + ", asked " + WholeCourseRestore.AskedWhen.whenItBegan.rawValue
@@ -531,11 +531,11 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         let archiveName: String = item.fileURL.lastPathComponent
         let descriptor: Int32 = try holdTheListsLock()
         defer { close(descriptor) }
-        XCTAssertThrowsError(try restore(item)) { error in
+        await assertThrowsWhenAwaited({ try await restore(item) }, check: { error in
             let expected: String = RefusedForAnotherChange.said(RefusedForAnotherChange.restoreCourse(course: "ICS3U", listIsBusy: true))
             XCTAssertEqual((error as? CourseRestorer.Problem)?.wordsForRestoreFromArchived, expected)
             XCTAssertEqual(error.localizedDescription, expected)
-        }
+        })
         try assertLeftAsItWas(archiveName)
         XCTAssertTrue(trailText().contains(RefusedForAnotherChange.restoreCourseTrailLine(course: "ICS3U", listIsBusy: true)), trailText())
         XCTAssertFalse(trailText().contains(leftAsItWasLine(archiveName, .aMoveFailed)), trailText())
@@ -549,10 +549,10 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         let archiveName: String = item.fileURL.lastPathComponent
         let descriptor: Int32 = try holdTheListsLock()
         defer { close(descriptor) }
-        XCTAssertThrowsError(try restore(item)) { error in
+        await assertThrowsWhenAwaited({ try await restore(item) }, check: { error in
             let expected: String = RefusedForAnotherChange.said(RefusedForAnotherChange.restoreSection(section: 2, course: "ICS3U", listIsBusy: true))
             XCTAssertEqual((error as? CourseRestorer.Problem)?.wordsForRestoreFromArchived, expected)
-        }
+        })
         XCTAssertTrue(
             trailText().contains(RefusedForAnotherChange.restoreSectionTrailLine(section: 2, course: "ICS3U", listIsBusy: true)), trailText()
         )
@@ -582,10 +582,10 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         defer { UndoTrailHook.couldNotRecordLine = previousHook }
         try? FileManager.default.removeItem(at: listFolder)
         try Data("not a folder".utf8).write(to: listFolder)
-        XCTAssertThrowsError(try restore(item)) { error in
+        await assertThrowsWhenAwaited({ try await restore(item) }, check: { error in
             XCTAssertFalse(error.localizedDescription.contains(RestoreSwap.listBusyReason), error.localizedDescription)
             XCTAssertEqual(error.localizedDescription, JournaledStepError.couldNotRecordTheStep.localizedDescription)
-        }
+        })
         try FileManager.default.removeItem(at: listFolder)
         try assertLeftAsItWas(archiveName)
         XCTAssertEqual(changes.value, [.nothingWasChanged], "the trail says nothing was changed")
@@ -651,7 +651,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
             }
         }
         defer { CourseRestorer.whileStaged = nil }
-        _ = try? restore(item)
+        _ = try? await restore(item)
         XCTAssertTrue(stagingWasThere.value, "the staging is in the swept place, with its record")
         XCTAssertEqual(seenWhileLive.value.count, 1, "a live restore's staging is never swept")
         XCTAssertEqual(seenAfterTheKill.value, [], "a killed restore's staging is swept at the next reading")
@@ -667,7 +667,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
             seen.value = UndoRestoreFromArchivedStepTests.restoringFolders(in: coursesURL)
         }
         defer { CourseRestorer.whileStaged = nil }
-        try restore(item)
+        try await restore(item)
         XCTAssertEqual(seen.value.count, 1, "staged where RestoreSettle sweeps")
         XCTAssertEqual(restoringFolders(), [], "and removed at the end")
         XCTAssertFalse(FileManager.default.fileExists(atPath: RestoreSwap.restoringFolder(coursesURL).path))

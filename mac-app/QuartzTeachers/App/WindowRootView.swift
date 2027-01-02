@@ -119,6 +119,7 @@ struct WindowRootView: View {
             }
             .modifier(LooksAgainAtDeployFolders {
                 workspace.lookAtTheFoldersDrive()
+                workspace.lookAtTheMaterials()
             })
             .onChange(of: workspace.folderIsAway) {
                 workspace.theFoldersDriveWentOrCameBack()

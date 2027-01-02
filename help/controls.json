@@ -873,6 +873,16 @@
     "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
    }
   },
+  "materialsFolder": {
+   "label": "Materials",
+   "mac": {
+    "wording": "CourseSettingsWording.materialsFolderLabel"
+   },
+   "windows": {
+    "label": "Materials",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
+  },
   "printingCourseCodePrints": {
    "label": "Course code prints",
    "mac": {
@@ -2264,11 +2274,11 @@
   "deployingPartChooseFolderButton": {
    "label": "Choose\u2026",
    "mac": {
-    "file": "mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift"
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/ChosenFolderRow.swift"
    },
    "windows": {
     "label": "Choose\u2026",
-    "file": "windows-app/Plantoir/Views/PublishingChoiceView.cs"
+    "file": "windows-app/Plantoir/Views/ChosenFolderRow.cs"
    }
   },
   "deployingPartAccountIDNotSetYet": {

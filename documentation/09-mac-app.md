@@ -6178,15 +6178,79 @@ rejected:
   draw.
 - **Where a course's handouts live: `courses/<CODE>/.internal/handouts/handouts.json`**
   (`{folder, teacherSaid, recorded}`), read and written by the assistant
-  only. (Since #707 it is one of the places under a dot folder an
+  and, since #1257, by Course Settings (`MaterialsFolder.swift`; no second
+  copy of the value anywhere). (Since #707 it is one of the places under a dot folder an
   assistant writes; the other is `.internal/planning/`: "Unit planning (#707)" below. The marking skill's `.internal/marking/marking.json` is a third when that skill ships; it is held from v2.0.0: "Held from v2.0.0" under "Tests, marking and report comments" below.) It sits inside the course so it travels with a backup, an archive
   and a restore, as `.internal/timetable/` does; a reference import keeps
   `.internal` minus `activity`. It never reaches a site: discovery skips
   dot-named folders (`_is_hidden` in `build_site.py`), so nothing under
   `.internal` is a page or an asset. The skill says the folder back on every
-  use, because a course outlives a `2026-27` path, and asks again when the
-  folder is gone (another Mac, a rename). The default suggestion is
-  `handouts/<CODE>/` in the teacher's Documents folder. REJECTED: a
+  use, because a course outlives a `2026-27` path, and asks when a folder it
+  recorded is gone (a rename, a move). With nothing recorded it asks
+  nothing (#1257, page fifty-five 1a): it uses `<CODE> Materials` in the
+  working folder (`file-formats.json` → `handoutsFolder.defaultFolder`),
+  made and recorded with the first material. A recorded folder inside the
+  working folder is written from there, so both move together; that is also
+  how a default not made yet (nothing recorded, not missing) differs from
+  one that was made and is gone. The Mac's chooser greys `courses` and what
+  is outside the home folder. Measured 2027-01-01: the system greys Choose
+  itself while an open panel stands in a folder `panel(_:shouldEnable:)`
+  disables, reached by a typed path (Cmd+Shift+G), a folder dropped on the
+  panel or a link alike. Apple does not promise that, so `validate` still
+  refuses a folder inside `courses`, or one that holds them. A folder inside
+  a grey one can still be picked while the panel stands there. The panel starts beside the folder in
+  use, since one that opens where the last chooser stood can open all grey.
+  What an archive and a backup hold of the folder (#1257, rulings 368, 372,
+  375 to 378 and 384) is `course-management.json` → `backups.materials`, and
+  `MaterialsInAZip.swift` here: Back Up Now and a course's archive hold it
+  whole, wherever it is, as `_Materials` beside the course in the zip; the
+  copies Plantoir saves by itself hold none, so the shared store (#785) and
+  its list are as they were. A restore puts it back only when no folder is at
+  its place (`MaterialsComingBack`), as one more `createTree` of the
+  restore's step, held by the same zip; when its place cannot be made, in a
+  new folder in the working folder. A zip the Undo list would delete is
+  first compared with the folder (`MaterialsInAZip.areOnly`) and goes back to
+  Archived when it holds more; an Undo that brings a course back puts its
+  materials back after the move (`MaterialsAfterUndo`), outside the step,
+  because the removal never took the folder. A put-back that fails is said
+  in an alert with Not Now and Try Again (`StoppedChange.materialsNotPutBack`);
+  Try Again runs `putBack` for the same step alone, with the courses held as
+  the move held them (`UndoLeaseTaking.putTheMaterialsBackAgain`).
+  What can be known beforehand is greyed and never said in an alert (ruling
+  384, page fifty-nine): `MaterialsInAZip.hold(ofCourseAt:)` is the one rule
+  (drive not connected, or a folder that holds the courses), asked off the
+  main actor by `MaterialsLooks`, whose last answer the menus, the remove
+  button, the Materials row and the pages of backups and archives all read.
+  Remove Group has it through `groupHeld`, the Restore items through
+  `restoreOfABackupWaits` and `restoreFromArchivedWaits`; it is NOT in
+  `copyOrRemovalWaits`, which also holds functions that copy nothing. The
+  same rule is asked again at the copy, and that stop, or a file that cannot
+  be read, uses the window's one slot for a stopped command
+  (`WorkspaceModel.say(_:title:goingOnWith:)`), so Try Again does the command
+  again. An archive's page compares its materials with the folder when it is
+  shown (`ArchivedItemLine`), and nothing remembers the answer: renaming the
+  folder in the Finder changes it. REJECTED: asking the disk while a menu is
+  drawn, because a network drive can hold the answer for half a minute.
+  A whole course is restored off the main actor, so the window goes on
+  meanwhile (`WholeCourseRestore.restoreOffTheMainActor`). A quit waits for it,
+  asking nothing, as for a rename's swap (`CourseActivity.waitForEveryRestore`,
+  woken by `endRestore`), and none begins once a quit has gone ahead. While the
+  course is being zipped first, the quit asks about that copy, as before, and
+  Quit Anyway does not wait: nothing has moved yet. If the window shows another
+  working folder by the end, nothing is said, read or selected there
+  (`stillShows`), and the refusals and the copy made first are of the folder
+  the restore began in. Delete Archive is grey meanwhile (`deleteArchiveWaits`),
+  since the archive is being read. The reading at the end keeps what is typed in
+  another course's Course Settings, and reads the restored course afresh.
+  Tests: `RestoreUnderWayTests`.
+  REJECTED: an alert when an archive goes back to Archived with its step: it
+  can be weeks after the restore, in the middle of other work; Help says it.
+  REJECTED: copying everything
+  but the courses when the recorded folder holds them (it may be the whole
+  home folder): the action stops and says so. REJECTED: the materials' own folder name
+  at the zip's top, because a folder may be named as a course is. Outside the home folder is grey
+  because the builder that typesets (#1254) is handed the materials folder
+  itself, which it reaches only inside the home folder. REJECTED: a
   `course_config.json` key - it would need a `file-formats.json` key both
   apps show in Course Settings, and the skill tells assistants not to edit
   that file (unknown keys are preserved, so it stays possible later); a
@@ -12363,7 +12427,8 @@ kill the preview a reference course exists to give.
 `course_config.json` (the school year can be changed, and the build's preflight
 rewrites it), `course_config.backup.json` (written beside it by that same
 preflight, with `shutil.copy2`, which raises on a locked destination),
-`.obsidian/` and everything under it, `.merged_output`, and `.DS_Store` — and,
+`handouts.json` (since ruling 383 the teacher can choose another materials
+folder on a reference course too, #1257), `.obsidian/` and everything under it, `.merged_output`, and `.DS_Store` — and,
 since 2026-10-03 (#415), `desktop.ini` and `Thumbs.db`, File Explorer's twins of
 `.DS_Store`, proposed from Windows. They are left alone on the mac too so the two
 apps keep ONE `neverLocked` list (`ReferenceCourseTests` pins it equal to the

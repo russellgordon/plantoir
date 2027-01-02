@@ -147,6 +147,9 @@ public static class RestoreSwap
         /// (the mac's <c>picturesNotPutBack</c>, #912 W8a).
         /// </summary>
         public IReadOnlyList<string> PicturesNotPutBack { get; init; } = [];
+
+        /// <summary>What the teacher is told of the course's materials, if anything (#1257).</summary>
+        public MaterialsNews? Materials { get; init; }
     }
 
     /// <summary>What the steps after the commit came to (the mac's <c>Finished</c>): whether the staging folder is gone, and where what was replaced was kept.</summary>
@@ -279,12 +282,15 @@ public static class RestoreSwap
         private readonly Dictionary<string, ArchiveEntry> _files = new(StringComparer.Ordinal);
         private readonly HashSet<string> _folders = new(StringComparer.Ordinal);
 
+        /// <summary>The materials beside the course (#1257): not in the course, and unpacked with it.</summary>
+        private long _materialsBytes;
+
         /// <summary>The zip's uncompressed total, every file it lists (<c>unpackedBytes</c> in <c>spaceCases</c>).</summary>
         public long UncompressedBytes
         {
             get
             {
-                long total = 0;
+                long total = _materialsBytes;
                 foreach (var entry in _files.Values) total += entry.Size;
                 return total;
             }
@@ -319,6 +325,11 @@ public static class RestoreSwap
                     string name = entry.FullName.Replace('\\', '/');
                     int first = name.IndexOf('/');
                     if (first < 0) continue; // nothing inside the course folder
+                    if (MaterialsInAZip.IsAmongThem(name))
+                    {
+                        listing._materialsBytes += entry.Length;
+                        continue;
+                    }
                     string inside = name[(first + 1)..].Normalize(NormalizationForm.FormC);
                     bool isAFolder = inside.EndsWith('/');
                     inside = inside.TrimEnd('/');
@@ -1258,7 +1269,7 @@ public static class RestoreSwap
             {
                 string entryName = entry.FullName.Replace('\\', '/');
                 int firstSlash = entryName.IndexOf('/');
-                if (firstSlash > 0)
+                if (firstSlash > 0 && !MaterialsInAZip.IsAmongThem(entryName))
                 {
                     pictureNames.CountAsTaken(entryName.Substring(firstSlash + 1),
                         Path.Combine(root, entryName.Substring(0, firstSlash)));
@@ -1270,7 +1281,7 @@ public static class RestoreSwap
                 // under a name it does, before the path is read (#912 night-4w); every other entry is as written.
                 string entryName = entry.FullName.Replace('\\', '/');
                 int firstSlash = entryName.IndexOf('/');
-                if (firstSlash > 0)
+                if (firstSlash > 0 && !MaterialsInAZip.IsAmongThem(entryName))
                 {
                     string courseFolderName = entryName.Substring(0, firstSlash);
                     string pathInCourse = entryName.Substring(firstSlash + 1);
@@ -1293,6 +1304,7 @@ public static class RestoreSwap
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     entry.ExtractToFile(target, overwrite: false);
+                    if (MaterialsInAZip.IsAmongThem(entryName)) MaterialsInAZip.CheckItIsWhole(entry, target);
                 }
                 count++;
                 unpackedAnEntry?.Invoke(count);
@@ -1327,6 +1339,7 @@ public static class RestoreSwap
     /// <summary>Removes a staging folder's <c>backup\</c> and <c>as-it-was\</c>, then its record, then the folder, <c>restoring</c> and <c>.internal</c>, each only when empty.</summary>
     internal static void RemoveStaging(string staging)
     {
+        MaterialsComingBack.ClearACopyLeft(staging);
         foreach (string inner in new[] { Path.Combine(staging, UnpackName), Path.Combine(staging, AsideName) })
         {
             // Litter, never loss.

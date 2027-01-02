@@ -493,6 +493,121 @@ final class RemoveGroupTests: XCTestCase {
         XCTAssertEqual(try journal().read().records.count, 0)
     }
 
+    /// The materials of the second cannot be copied: neither course goes, and
+    /// the first one's archive does not stay (#1257).
+    func testMaterialsThatCannotBeCopiedLeaveTheWholeGroup() async throws {
+        let materials: URL = root.appendingPathComponent(RemoveGroupTests.firstFolder + " Materials")
+        try FileManager.default.createDirectory(at: materials, withIntermediateDirectories: true)
+        let quiz: URL = materials.appendingPathComponent("quiz.tex")
+        try Data("quiz".utf8).write(to: quiz)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: quiz.path)
+        let before: [String: Data] = try snapshot()
+        let workspace: WorkspaceModel = freshWorkspace()
+        XCTAssertEqual(try group(in: workspace).courses.first?.code, RemoveGroupTests.secondFolder, "the other is the second")
+
+        try await removeTheGroup(in: workspace)
+
+        XCTAssertNil(workspace.referenceGroupProblem)
+        let said: StoppedChange = try XCTUnwrap(workspace.commandStoppedByTheFolder)
+        XCTAssertEqual(said.title, MaterialsNotCopied.Wording.groupNotRemovedTitle(group: try group(in: workspace).title))
+        XCTAssertEqual(
+            said.paragraphs, MaterialsNotCopied.couldNotBeRead(file: "quiz.tex", folder: materials.path).paragraphs
+        )
+        assertSame(try snapshot(), before)
+        XCTAssertEqual(archivedCodes(in: freshWorkspace()), [], "no archive is left behind")
+        XCTAssertEqual(try journal().read().records.count, 0)
+    }
+
+    /// Try Again under that alert removes the group once the file opens.
+    func testTryAgainRemovesTheGroupOnceTheFileOpens() async throws {
+        let materials: URL = root.appendingPathComponent(RemoveGroupTests.firstFolder + " Materials")
+        try FileManager.default.createDirectory(at: materials, withIntermediateDirectories: true)
+        let quiz: URL = materials.appendingPathComponent("quiz.tex")
+        try Data("quiz".utf8).write(to: quiz)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: quiz.path)
+        let workspace: WorkspaceModel = freshWorkspace()
+        try await removeTheGroup(in: workspace)
+        XCTAssertNotNil(workspace.commandStoppedByTheFolder)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: quiz.path)
+        workspace.tryTheStoppedCommandAgain()
+        let end: Date = Date(timeIntervalSinceNow: 20)
+        while archivedCodes(in: freshWorkspace()).count < 2 && Date() < end {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(archivedCodes(in: freshWorkspace()).count, 2)
+        XCTAssertNil(workspace.commandStoppedByTheFolder)
+    }
+
+    /// Try Again with the drive still away says the same again, though Remove
+    /// Group itself is greyed by then (#1257).
+    func testTryAgainSaysItAgainWhileTheDriveIsAway() async throws {
+        let workspace: WorkspaceModel = freshWorkspace()
+        workspace.materialsLooks = MaterialsLooks()
+        let removed: ReferenceShelfGroup = try group(in: workspace)
+        let record: URL = MaterialsFolder.fileURL(courseDirectory: folder(of: RemoveGroupTests.firstFolder))
+        try FileManager.default.createDirectory(at: record.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("{\"folder\": \"/Volumes/no-drive-1257/Handouts\"}".utf8).write(to: record)
+        let words: [String] = MaterialsNotCopied.driveIsNotConnected(folder: "/Volumes/no-drive-1257/Handouts").paragraphs
+        try await removeTheGroup(in: workspace)
+        XCTAssertEqual(workspace.commandStoppedByTheFolder?.paragraphs, words)
+        let isGreyed: Bool = try await wait(until: { return !workspace.mayRemoveReferenceGroup(removed) })
+        XCTAssertTrue(isGreyed, "the look after the stop greys it")
+
+        workspace.tryTheStoppedCommandAgain()
+
+        let isSaidAgain: Bool = try await wait(until: { return workspace.commandStoppedByTheFolder != nil })
+        XCTAssertTrue(isSaidAgain, "Try Again did nothing and said nothing")
+        XCTAssertEqual(workspace.commandStoppedByTheFolder?.paragraphs, words)
+        XCTAssertEqual(archivedCodes(in: freshWorkspace()), [])
+    }
+
+    /// One course of the group on a drive that is not connected: Remove Group
+    /// waits, and the remove button names that course (#1257, ruling 384).
+    func testACourseWhoseMaterialsAreAwayHoldsTheGroup() async throws {
+        let workspace: WorkspaceModel = freshWorkspace()
+        let held: ReferenceShelfGroup = try group(in: workspace)
+        workspace.isShowingReferenceCourses = true
+        workspace.selection = SidebarSelection.referenceGroup(held.id)
+        XCTAssertTrue(workspace.mayRemoveReferenceGroup(held))
+        let second: URL = folder(of: RemoveGroupTests.secondFolder)
+        workspace.materialsLooks = MaterialsLooks(holdOnDisk: { (courseURL: URL) in
+            return courseURL.lastPathComponent == second.lastPathComponent ? .driveIsNotConnected : nil
+        })
+        workspace.lookAtTheMaterials()
+        let end: Date = Date(timeIntervalSinceNow: 10)
+        while workspace.materialsHold(ofGroup: held) == nil && Date() < end {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertFalse(workspace.mayRemoveReferenceGroup(held))
+        var situation: SubjectMenuRules.Situation = SubjectMenuRules.Situation()
+        workspace.putTheSelectedGroup(into: &situation)
+        XCTAssertTrue(situation.groupHeld)
+        let name: String = try XCTUnwrap(workspace.materialsHold(ofGroup: held)?.course)
+        XCTAssertEqual(workspace.removeButtonHelp, "\(name)’s materials are on a drive that is not connected")
+    }
+
+    /// Removed, the folders deleted, and the removal undone: every course has
+    /// its materials again (#1257).
+    func testUndoBringsTheMaterialsOfEveryCourseBack() async throws {
+        var folders: [URL] = []
+        for code in [RemoveGroupTests.firstFolder, RemoveGroupTests.secondFolder] {
+            let folder: URL = root.appendingPathComponent(code + " Materials")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(code.utf8).write(to: folder.appendingPathComponent("quiz.tex"))
+            folders.append(folder)
+        }
+        try await removeTheGroup(in: freshWorkspace())
+        for folder in folders {
+            try FileManager.default.removeItem(at: folder)
+        }
+        let undone: UndoOutcome = await move(.backward)
+        XCTAssertEqual(undone, .undone(seq: 1))
+        for folder in folders {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("quiz.tex").path), folder.path)
+        }
+        assertIsLocked(RemoveGroupTests.firstFolder)
+    }
+
     func testKilledPartWayTheNextLaunchPutsItAllBack() async throws {
         let before: [String: Data] = try snapshot()
         let workspace: WorkspaceModel = freshWorkspace()
@@ -535,7 +650,7 @@ final class RemoveGroupTests: XCTestCase {
         }
         let item: ArchivedItem = try XCTUnwrap(restoring)
 
-        try CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: workspace.courses)
+        try await CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: workspace.courses)
 
         XCTAssertNil(arrangement.archivedGroups[item.fileURL.lastPathComponent])
         XCTAssertEqual(arrangement.archivedGroups.count, 1, "the other course's entry stays")

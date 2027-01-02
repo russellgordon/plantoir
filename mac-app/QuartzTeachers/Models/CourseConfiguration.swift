@@ -1213,6 +1213,15 @@ class CourseConfiguration {
         self.lastSavedData = lastSavedData
     }
 
+    /// Whether `init(contentsOf:)` would load this file. For a check made away
+    /// from the main actor, where no configuration can be made.
+    nonisolated static func canBeRead(at url: URL) -> Bool {
+        guard let data = try? Data(contentsOf: url) else {
+            return false
+        }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] != nil
+    }
+
     /// Loads a configuration from `course_config.json` on disk.
     convenience init(contentsOf url: URL) throws {
         let data: Data = try Data(contentsOf: url)

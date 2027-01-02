@@ -20196,7 +20196,7 @@
           "quitReason": "theTeacherAskedToQuit"
         },
         "expectAsk": true,
-        "why": "#909: a whole-course restore makes its archive first, and the archive's copy record makes quitting ask, as any copy does. What follows the archive (the unpack, the check and the swap) runs without yielding on the mac, so no quit lands between it and the commit; a Force Quit, a crash or a power cut there is settled at the next reading of the folder instead (course-management.json -> backups.restoreWholeCourse.recoveryCases), which leaves the course as it was. The restore also holds a course-wide build lease from the click to the commit (workLeases.declining)."
+        "why": "#909: a whole-course restore makes its archive first, and the archive's copy record makes quitting ask, as any copy does. What follows the archive (the unpack, the check and the swap) is waited for, asking nothing, as a Rename folder's swap is, and no restore begins once a quit has gone ahead (#1257: it runs off the main thread, and on Windows off the window's, so a quit could land in the middle of it); a Force Quit, a crash or a power cut there is settled at the next reading of the folder instead (course-management.json -> backups.restoreWholeCourse.recoveryCases), which leaves the course as it was. The restore also holds a course-wide build lease from the click to the commit (workLeases.declining)."
       },
       {
         "name": "a deployed folder is open in the browser",
@@ -21052,7 +21052,7 @@
         "Rename (Course ▸ Rename and the row's menu; \"Rename Course\" before the HIG sweep, #457) (the folder carries the year and course_code carries the real code; the two are allowed to disagree only here, and a rename would collapse them)",
         "Add Section...",
         "Remove Section N (removing the whole course stays)",
-        "the Course Settings FORM itself - a reference course's row opens a short read-only summary instead (the real code and name, its school year with the Set School Year... action beside it, its sections, and the two sentences). The form asked a never-deployed course to choose a deploy folder, greyed Save for ever with no explanation, and let every OTHER setting be saved - including the deploying settings whose emptiness is what makes an older Plantoir refuse the course",
+        "the Course Settings FORM itself - a reference course's row opens a short read-only summary instead (the real code and name, its school year with the Set School Year... action beside it, its sections, its Materials row, and the two sentences). The form asked a never-deployed course to choose a deploy folder, greyed Save for ever with no explanation, and let every OTHER setting be saved - including the deploying settings whose emptiness is what makes an older Plantoir refuse the course",
         "Course Settings' writes: the folder and unit-word renames, and Restore Section N...",
         "the Site Health REPAIR button. The findings may still be reported; the button may not be drawn, because a repair returns no attempts on a frozen course and the zero-attempt branch reads as 'That is already put right. Nothing needed changing.' - about a folder that is really missing",
         "Rename from EVERY route, not just the context menu: the Edit menu item (Course ▸ Rename since v1.5.0, #457) and the Return key both went through courseThatCanBeRenamed, which said yes, set a rename in motion on a row that draws no editing field, and left Return-to-rename dead for every other course in the window",
@@ -21061,7 +21061,7 @@
         "Revise With ▸ Local AI Assistant...",
         "Keep a Copy for Reference... (a copy of a frozen copy has no purpose a teacher would recognise)"
       ],
-      "theReadOnlySummary": "What a reference course's row opens instead of the settings form: the code a teacher reads and the course name; the school year, with the one action a frozen course still offers; the sections; the FOLDER name, which is the one place a folder name is the fact; and wording.neverDeployed, wording.pagesAreLocked and wording.obsidianOpensThemForReading. No fields, no Save, and no control that can never become available.",
+      "theReadOnlySummary": "What a reference course's row opens instead of the settings form: the code a teacher reads and the course name; the school year, with Set School Year... beside it; the sections; the FOLDER name, which is the one place a folder name is the fact; the Materials row, by its one rule for every course (app-rules.json -> configurationRules.materialsFolderRow, ruling 383), the same control with the same alerts; and wording.neverDeployed, wording.pagesAreLocked and wording.obsidianOpensThemForReading. No other field, no Save, and no control that can never become available.",
       "whatIsOffered": [
         "Preview - the whole point of keeping the course",
         "Copy a Page from This Course... - ALLOWED, and offered on every course row. It only READS this course; what it writes goes into a course the teacher TEACHES, chosen inside the sheet, which is never a reference course. Copying a page out of last year is a large part of why the course was kept, and the copy arrives UNLOCKED (see frozen.copyingOut) and hidden from students. Issue #207",
@@ -21115,7 +21115,7 @@
     "frozen": {
       "theWalk": "Every content FILE, at every depth. skipDescendants() is for a never-locked FOLDER and must never be called for a never-locked FILE: the enumerator applies the skip to the next directory it has not descended into, so the folder AFTER course_config.json - which every course has at its top level - was never walked and never locked. Measured on a real course: 842 of 934 files walked, 27 real pages left editable, and WHICH folder was lost moved between passes with readdir order, so the course came out mostly locked and never entirely locked. Counting what the pass WALKED against what is locked afterwards does NOT catch this - a walk that skips a folder never counts that folder, so the two numbers agree and the fault reports success (it did: nine pages editable, everything-is-locked true). What catches it is an independent CENSUS taken after the pass: a plain full listing of the course with no skip logic at all, each regular file classified by the never-locked rule alone, and the number that SHOULD be locked compared with the number whose flag says locked. A mismatch is put on the trail with both numbers, and the sentence that says the pages are kept locked is not shown. Measured with the old fault put back: 13 of 16.",
       "offTheMainActor": "The walk runs off the caller's actor - measured at ~24 ms with nothing to do and ~80 ms for a full pass on 1,220 files, which is not a teacher's click to wait for after every sheet. On the mac that takes @concurrent, not merely `nonisolated async`: the target builds with SWIFT_APPROACHABLE_CONCURRENCY, under which a nonisolated async function runs on its CALLER's actor - so the obvious spelling would have kept every stat on the main actor while reading as though it did not. A test asserts the work is not on the main thread rather than trusting the annotation. No DispatchQueue and no sleeps anywhere.",
-      "rule": "The pages of a reference course are LOCKED ON DISK - Finder's Locked, the user-immutable flag - on every content FILE and on no directory. Plantoir itself offers nothing that changes a page, a setting or the shape of the course.",
+      "rule": "The pages of a reference course are LOCKED ON DISK - Finder's Locked, the user-immutable flag - on every content FILE and on no directory. Plantoir itself offers nothing that changes a page, a setting or the shape of the course, but for two: its school year, and the folder for its materials (app-rules.json -> configurationRules.materialsFolderRow, ruling 383).",
       "mechanism": "chflags uchg, and only that. Modes are left exactly as they are.",
       "windowsMechanism": {
         "appliesOn": ["windows"],
@@ -21137,6 +21137,10 @@
         {
           "name": "course_config.json.tmp",
           "why": "The other half of that atomic write - it exists only between the open() and the os.replace(). A build interrupted between the two leaves it on disk, and a LOCKED one would then fail every later preflight twice over: the write into it and the cleanup that removes it. That course's settings could never be reconciled again. Anything ending .tmp is left alone for the same reason, whatever its name."
+        },
+        {
+          "name": "handouts.json",
+          "why": "Where the course's materials are (file-formats.json -> handoutsFolder). The teacher can choose another folder on a reference course too (#1257, ruling 383): one on a drive that is gone would otherwise keep the course from ever being removed. One an earlier version locked is unlocked when a folder is chosen."
         },
         {
           "name": ".obsidian",
@@ -25224,7 +25228,7 @@
           { "name": "settings with only a count, as the sidebar reads them", "settings": { "num_sections": 2 }, "expect": [1, 2] },
           { "name": "no settings to read: no sections", "settings": null, "expect": [] }
         ],
-        "theGroupsRow": "It can be selected (subjectMenus and sidebarDeleteKey, row archivedGroup). It has two commands: Restore, in its right-click menu, on its page, and as File > Restore from Archive; and Delete {count} Archives (delete, below; ruling 269.2). Its page is an archived course's page with the group's name and picture, the same line under it and the same two buttons: a group has no Show in Finder, since it is no file. Restore waits, grey, while any one of its courses' own Restore waits (course-management.json -> backups.restoreWholeCourse.fromArchivedWaitsCases), and while the groups cannot be changed (wording.arrangedByANewerPlantoir). Meanwhile a right-click leaves it out, as of an archived course's menu, and Delete stays.",
+        "theGroupsRow": "It can be selected (subjectMenus and sidebarDeleteKey, row archivedGroup). It has two commands: Restore, in its right-click menu, on its page, and as File > Restore from Archive; and Delete {count} Archives (delete, below; ruling 269.2). Its page is an archived course's page with the group's name and picture, the same line under it and the same two buttons: a group has no Show in Finder, since it is no file. Restore waits, grey, while any one of its courses' own Restore waits (course-management.json -> backups.restoreWholeCourse.fromArchivedWaitsCases), and while the groups cannot be changed (wording.arrangedByANewerPlantoir). Meanwhile a right-click leaves it out, as of an archived course's menu, and Delete stays, but while one of its courses is being restored (#1257, subjectMenus restoring).",
         "delete": "Ruling 269.2 (Russell, 2026-12-27, page thirty, 2a). Delete {count} Archives, naming how many archives the group holds now (Delete Archive for one): on the group's page after Restore, in its right-click menu after Restore and a separator, as the Course menu's Delete Archive item, whose title it becomes while such a group is selected, and by the Delete key, which runs that item (course-management.json -> deleteArchive.title and .titleSeveral). Nothing is asked: every archive goes to the Trash (the Recycle Bin on Windows) as ONE Undo step, action deleteArchive, one trash op for each archive, with the course named only when all of them are of one course. Edit says Undo Delete Archive whatever the number. Undo puts every archive back, and with them the group, since its archivedGroups entries were left as they are: nothing is written in the shelf's file. Redo sends them all to the Trash again. An archive that cannot be moved never stops the rest, as with several backups: it stays in the group, and one alert says how many are left and why (deleteArchive.severalNotDeleted); one already gone from the disk leaves the list and nothing is said. The questions already approved come first, asked ONCE for the group and before anything goes: where the drive has no Trash (on Windows, also an archive too big for the Recycle Bin), course-management.json -> deletingForGood, which says how many, names the group and says why Undo cannot bring them back (rulings 272, 274.3 and 277), or, when only one archive is asked about, names it by its file name with the reason for one; Delete then removes those for good with no step and sends any others to the Trash as one step, Cancel leaves every one. On Windows an archive kept online only is asked about in deleteArchive's onlineOnlySeveral words. It does not wait while Restore waits, as an archived course's own Delete Archive does not; it is grey only while the working folder's drive is not connected (subjectMenus.whileTheFolderIsAway) and under a sheet. The trail writes 'archive deleted' once for each archive that went. Afterwards nothing is selected, unless part of the group is still there.",
         "restore": "Nothing is asked. ONE step with no course, action restoreFromArchive (Undo Restore from Archive): for each course the createTree and the archive's move to the held place that the restore of one course makes, then the shelf file's groups, placements and archivedGroups, planned as ONE change. The group comes back with its own id and name and every course that is still in it, never to a school year, and its entries go. Every archive is unpacked and checked BEFORE anything moves; all or none, so a failure on the way, a shelf file that cannot be changed included, leaves Archived and the shelf as they were. The courses are held until it ends, as Remove Group holds them. A course whose folder's name is taken comes back in the next free folder, as fromArchivedReferenceCases says; its name is judged in its group, where no other course can have it. A deploy that Remove Group turned off stays off, as when one course is restored. Undo takes every course out again and puts the archives and the group back in Archived; Redo does it again. The trail writes 'course restored from a backup' once for each course. Afterwards the group is open on the shelf and is the selected row. Refused because another change is under way: undo.wording's restoreCourse sentences with the group's name, as ruling 57 has it for Remove Group; every other failure says what the restore of the one course it happened to says.",
         "shownNote": "archives are in Archived's own order, newest first; a section number makes it a section's archive. archivedGroups is by the archive's folder, for the file name it stands for. expect is Archived's rows from the top: a string is an archive on its own, an object a group and what it holds.",
@@ -28220,6 +28224,14 @@
     "printingNotPrinted": "Not printed",
     "printingCaption": "Used on pages whose settings say printable: true, when a student or you press Print.",
     "printingSampleTitle": "Page title",
+    "materialsFolderLabel": "Materials",
+    "materialsFolderCaption": "Where an assistant puts the materials you ask it to make for this course, such as handouts and vocabulary sets.",
+    "materialsFolderGone": "Select a new folder for this course’s materials.",
+    "materialsFolderDriveAway": "The drive that holds this folder is not connected. Connect it, or choose another folder, before you remove or back up {CODE}.",
+    "materialsFolderHasTheCourses": "This folder has your courses in it. Choose another folder and move the materials into it, before you remove or back up {CODE}.",
+    "materialsFolderInsideACourse": "Choose a folder outside your courses. A file kept inside a course can reach the class website.",
+    "materialsFolderHoldsTheCourses": "Choose a folder that does not have your courses in it.",
+    "materialsFolderWhen": "#1257: the row at the end of Printing. app-rules.json → configurationRules.materialsFolderRow says when each is shown. materialsFolderInsideACourse and materialsFolderHoldsTheCourses are said by the folder chooser, which stays open: on Windows whenever such a folder is picked (one inside courses; the working folder or one it is in), because its chooser cannot grey one. A Mac greys the folder, and its Choose button too, and says it only if that greying is ever got round.",
     "sectionSettingsHeader": "Section Settings",
     "settingsForLabel": "Settings for",
     "myProgressHeader": "My progress",
@@ -34725,6 +34737,9 @@
       "structuralHold": false,
       "busy": false,
       "copying": false,
+      "materialsHeld": false,
+      "restoring": false,
+      "isTheOnlySection": false,
       "deploying": false,
       "sectionDeploying": false,
       "folderRenameUnderWay": false,
@@ -34757,6 +34772,9 @@
       "structuralHold": "Rename and Add Section must wait: the course is previewing or deploying, or a session from an outside door is open on it in another program (#458).",
       "busy": "The course is previewing or deploying.",
       "copying": "A copy of the course is being zipped — a backup, or the archive before a restore or removal (#351).",
+      "materialsHeld": "Row course or section: the course's materials folder is on a drive that is not connected, or holds the courses, as the last look found it (#1257, ruling 384; course-management.json -> backups.materials.greyed), so no whole copy of the course can be made. Back Up Now and Remove Course are greyed, and Remove Section where isTheOnlySection. Remove Group has groupHeld for it, and the two Restore items structuralHold.",
+      "restoring": "Row archived or archivedGroup: the archive's course (any one of the group's) is being restored now, in any window (#1257). The restore reads the archive, so Delete Archive is greyed at every door until it ends: the page's button and the menu bar's item dimmed, the right-click menu's left out.",
+      "isTheOnlySection": "Row section: the course has no other section, so Remove Section removes the course.",
       "deploying": "A deploy of the course is running, any section of it, by this app or by another program (#1152).",
       "sectionDeploying": "A deploy of the SELECTED SECTION is running, by this app or by another program, or another program's deploy that names no section. A deploy of a sibling section leaves it false (#835): the section's Preview button is greyed by the same question.",
       "folderRenameUnderWay": "One of the long changes holds the selected course, or the selected section's course, in any window (#1067): a Rename Folder, a Rename Course, a rename of the Unit word, a restore of the whole course, or an Undo or Redo moving part of it (the mac greys for any part of the course; Windows only for the selected section or the whole course, SubjectMenuRules.WhileUndoing, and both are right). Get Ready for the Start of the Year…, Publish Pages That Links Lead To…, Copy a Page…, the assistant's eight functions and Rebuild Preview wait for it.",
@@ -34777,7 +34795,7 @@
       "websiteCheckIsRunning": "Plantoir is checking the selected section's website now (websiteCheck, #1233).",
       "groupKind": "Which kind of group the selected group is (row referenceGroup): year, noYear or made; none for every other row, a course inside a group included.",
       "groupsCannotChange": "Row referenceGroup only: the arrangement of the groups is there and cannot be read, or was written by a newer Plantoir (referenceCourses.groups), so no group can be changed.",
-      "groupHeld": "Row referenceGroup only: a course of the selected made group is previewing, deploying, being copied, held by a long change or open in Obsidian, or the group is already being removed. Always false for an empty group."
+      "groupHeld": "Row referenceGroup only: a course of the selected made group is previewing, deploying, being copied, held by a long change or open in Obsidian, or the group is already being removed, or the materials of one cannot be copied (materialsHeld). Always false for an empty group."
     },
     "whileTheFolderIsAway": {
       "note": "Ruling 225.5 (Russell, 2026-12-24, page eleven, 5a): \"Grey these commands as soon as Plantoir sees that the drive is gone.\" On both computers, for every command that needs the working folder. The message for a command chosen before Plantoir has seen it, or for a folder gone for another reason, is another rule.",
@@ -34935,6 +34953,116 @@
       }
     },
     "cases": [
+      {
+        "why": "#1257, ruling 384: a course whose materials cannot be copied, because their drive is not connected or their folder holds the courses. Back Up Now and Remove Course wait; what makes no whole copy of the course does not.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "course",
+          "materialsHeld": true
+        },
+        "enabled": [
+          "addSection",
+          "copyAPage",
+          "courseNewTerminalAtFolder",
+          "courseOpenInObsidian",
+          "courseReviseWithClaude",
+          "courseReviseWithCodex",
+          "courseReviseWithCopilot",
+          "courseShowInFinder",
+          "importCoursesForReference",
+          "keepACopyForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "rename"
+        ]
+      },
+      {
+        "why": "#1257: one of several sections of such a course. Back Up Now acts on the course; Remove Section archives the section alone, which holds no materials, and stays live.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": true,
+          "materialsHeld": true
+        },
+        "enabled": [
+          "addClass",
+          "addSection",
+          "classDates",
+          "copyAPage",
+          "deploy",
+          "getReadyForTheStartOfTheYear",
+          "hidePages",
+          "importCoursesForReference",
+          "keepACopyForReference",
+          "makeRoomForClasses",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "publishClassForADate",
+          "publishPages",
+          "reDateClasses",
+          "reloadCourses",
+          "removeSection",
+          "rename",
+          "rollOverToANewYear",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
+        ]
+      },
+      {
+        "why": "#1257: the only section of such a course. Removing it removes the course, so Remove Section waits too.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": true,
+          "materialsHeld": true,
+          "isTheOnlySection": true
+        },
+        "enabled": [
+          "addClass",
+          "addSection",
+          "classDates",
+          "copyAPage",
+          "deploy",
+          "getReadyForTheStartOfTheYear",
+          "hidePages",
+          "importCoursesForReference",
+          "keepACopyForReference",
+          "makeRoomForClasses",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "publishClassForADate",
+          "publishPages",
+          "reDateClasses",
+          "reloadCourses",
+          "rename",
+          "rollOverToANewYear",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
+        ]
+      },
       {
         "why": "A live section whose website can be checked (#1233): Check Website joins the deploy commands.",
         "situation": {
@@ -35455,6 +35583,41 @@
         },
         "enabled": [
           "deleteArchive",
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "An archived row whose course is being restored (#1257): the archive is being read, so Delete Archive is greyed with Restore from Archive until the restore ends.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "archived",
+          "structuralHold": true,
+          "restoring": true
+        },
+        "enabled": [
+          "courseShowInFinder",
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "A group in Archived, one of whose courses is being restored (#1257): the same, for the whole group.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "archivedGroup",
+          "structuralHold": true,
+          "restoring": true
+        },
+        "enabled": [
           "importCoursesForReference",
           "newCourse",
           "openRecent",
@@ -37618,7 +37781,7 @@
         ]
       },
       "handoutsSkill": {
-        "rule": "The skill `plantoir-handouts` (#631) sits beside the others in support/agent_guidance/skills and reaches a working folder the same way, so a new skill needs no code on either platform: both apps enumerate the folder. It carries the house style for paper made OUTSIDE the site - a LaTeX source compiled with tectonic to `Name.pdf`, with `Name - Answers.pdf` (`- Solutions` for a quiz or test) from the same source behind the \\qa/\\onlyq/\\onlya switch - and tells an assistant to OFFER it first whenever a teacher asks for something to print, in any course, beside `plantoir-printing` for a page that prints. It lays the corners out as the course's print settings do (`print_school_name`, `print_school_name_at`, `print_course_code_at`, `print_blanks`, read the way scripts/print_settings.py reads them, with the handout's title before whatever is placed bottom left), and when `print_school_name` is empty the assistant asks. A quiz or test for marks is usually printed this way; whether it also goes on the website is the teacher's call, and the assistant asks. Sources and answer keys are kept OUT of `courses/`, because every file in a course folder that is not a page is copied to the website (Quartz's Assets emitter). It ships the starters listed here, compiled and looked at when they were written. Since #715 it also carries `patterns/` - tables.tex (a new table in nicematrix, an existing colortbl table with the inset \\rowcolor, tables side by side), finite_differences.tex and finite_differences.py (the scaffold) - which are not starters (listed in `patterns` since #859), and the house rules for tables (a full border always, each value of a column holding any negative value or mixing whole numbers and decimals right-aligned in a box as wide as the column's widest value without its sign, the box centred (the starters' N column; on a page, `---:`), and any other column centred - the first #715 merge centred a mixed column, corrected 2026-11-01 - decimals to the same places in a column and never padded in running text, the x and y columns one width from the widest value in either and the two difference columns one width, every value centred in a row of one pitch so the first and last sit half a pitch from the heading and bottom rules (a strut of equal height and depth in every cell, \\valuepitch, taller for a table with room to write), a horizontal two-row table only where no finite differences are asked and every table used for finite differences vertical, a look at every table at 80 dpi for its top edge and at 600 dpi for notches), the finite-difference scaffold and task cards. Since 2026-11-01 it also says that the answer key keeps the question copy's layout - each table and graph authored once, with the same orientation, alignment, axis ranges, scale and printed size, and only the cells and the plotted answer switched - and that a graph of an abstract relation runs to the edge of the grid with an arrowhead at each end (`<->, >=latex`, a domain that ends at the edge and never past it, where the axis clips the arrowheads off) while a graph that models a context stops at the end points the situation gives it, with none; and that any line carrying a blank students write on is about two lines tall, through an invisible strut in the blank macro (the starters' \\fillin, which writes the answer on the same line in the key), never spaced by hand - a printed page has only a quiz's blank, and the printing skill sends written answers that need the room to a PDF handout. It remembers the folder a course's handouts are kept in, in `courses/<CODE>/.internal/handouts/handouts.json` ({folder, teacherSaid, recorded}): written and read by the assistant only, neither app reads it and both leave it alone; inside `.internal` it travels with a backup, an archive and a restore and never reaches a site. On the site goes only the PDF a page hands out - `Name.pdf`, or a worksheet's merged `Name - with Answers.pdf` when its page gives the answers; a quiz or test may go there, its solutions never. It is NOT in pageAuthoringSkill.routesTo: that table routes the parts of a PAGE, and a handout made as a PDF is not one; `plantoir-printing` and `plantoir-page-authoring` each name it in a sentence instead (mentionedBy). The root AGENTS.md and CLAUDE.md sections name it in one bullet each. Since #754 (ruled 2026-11-09, written into the skill 2026-11-12) a lettered part on a quiz or test hangs under its first word: `starters/Quiz.tex` defines `\\partindent`, `\\qlabel`, `\\qpart` (the part in the flow of the page, `\\leftskip` set to `\\partindent` and the letter pulled back into it) and `\\partbox` (a part in a slot of fixed height, the same height in the solutions, measured to keep the two copies lined up where a slot added only to the question copy let the key drift up), its question 3 a worked example, and the skill says the macros are a starting point to adjust to the teacher's own house style. starterMacros lists, per starter, the macros it must define and the skill must name. Questions are worded in plain English, for students learning it. Since #765 (2026-11-12) it carries lesson materials (section 13, each rule applying only when the lesson has the thing it names: when a lesson uses task cards, one ask per card and core before extension; when it has a summary, only what the lesson built; an exercise on its lesson's topic unless the teacher asks otherwise; whether there are hints is the teacher's choice, and when there are, a hint never gives the answer (how much more it gives is the teacher's), and a hints sheet on paper, when the teacher wants one, is `Name - Hints.pdf` from the same source through `\\showhints` and `\\hint`, the wrapper `hintsStarter`, deliberately NOT in `starters`, whose every entry defines `\\showanswers`) and wording and contexts (section 14), the four-step review (build, a separate reviewer re-solving every answer and checking every hint, the lead's coherence pass against what the teacher asked, any changed question back to the reviewer), the `Adapted from` line (never on an assessment) and equal axis units on a card's graph that compares width or steepness. The course's How I Teach page comes first; otherwise the teacher's request. One teacher's lesson shape (Russell's: the warmup's movie-trailer shape, one big idea per class built by a progression of task cards, visibly random groups at vertical whiteboards with each graph on its own grid and at most four per set (the #715 card rules, moved into the template), the exercise following from that day's cards and summary, hints on every exercise on the page and on paper that point back to a card or summary rather than give a first step, the exercise as the only homework) ships as a TEMPLATE named in `offeredTemplate`, OFFERED, never applied, and only to a teacher who has shown an interest in BOTH halves of what it bridges, constructivist and Thinking Classrooms practice and a school where students often miss class (one without the other is not enough, and a no is not asked again in that conversation) (Russell, 2026-11-12, on #765). Since #859 (2026-11-13, the owner's bar: teachers get handouts at the quality he produces) the starters are finished sheets to imitate rather than sparse templates (worked examples with substituted values in red via \\sv, side notes via \\sidenote, a \\method heading, a table and a graph inside a box, a context graph that stops at its end points, an N column wherever a column holds a negative, the corners defaulting to an empty school name and the Name and Date blanks, the key's equivalent-forms line); a C cell holding a math minus prints a red `use N` so a centred negative column shows on the rendered page; `patterns` and `checker` (above) ship and are named; the tools are checked before writing, with a route for each on a Mac and on Windows that never runs an installer in the working folder, and a rendering fallback; the hints sheet is the hints ALONE, one block after \\begin{document} ending in its own \\end{document}, with joined `- with Hints` and `- with Answers` files (pdfunite, or tectonic with pdfpages); and two suggestions are offered, never applied: the page's Print button handing out the PDF (a file holding answers only after the teacher is told students will get the answers and says yes; an answer key alone never), and hints first, then the answers, with the swap done in written steps through the existing publish tools and the assistant's own file edits (#753 would make it one step). Ruled in the fix round: a graph only in the key is allowed where it serves the topic (a note, never a failure); a shared exercise page swaps ONCE, after the last section has checked its homework, since the rename changes every section's link at once; and the joined answers file stays outside the course until the swap, because the build drops a `publish: false` page before it writes anything but copies every file in `Media` to the site. And (the Fable sweep, measured with build_site.process_frontmatter) a copy of a published SHARED page keeps its `publishForSection<N>: true` lines, which win over a `publish: false` added beside them, so the answers copy is hidden by setting EVERY per-section line false (or `unpublish_pages`) and confirmed with `plan_unpublish_pages`; the checker's `answers-copy-published` fails a copy that would publish beside its published hints page. #859 (the owner's rulings of 2026-12-18 and 2026-12-20): sections 15 to 17 say how working is set out, what each reserved colour means and what a package for working alone holds; the starter carries `\\eqout`, `\\tint` and the three tints, and no shipped starter or pattern runs a working along one line (scripts/test_handout_starters.py). #859 (the owner's rulings of 2026-11-15, 2026-11-16 and 2026-12-20 to 2026-12-23): a quiz's or test's solutions, the marking key (`Name - Solutions`, its marks printed in grey through \\markflag and \\markernote) and the students' copy (`Name - Full Solutions`, a source of its own, the paper itself filled in, on as many pages) alike, are never on a course page or in `Media`, at any time, while students do get a practice test's full solutions; a question set has three roles (a writer, a checker, an adversarial reviewer) and a question-and-answer audit of six checks apart from solving the answers again; a summary is short, two pages or four, and a section of it may run over a page (this replaces the rule of 2026-12-20 that it never does); a warmup may take two pages, and its key's pages match through \\answerroom.",
+        "rule": "The skill `plantoir-handouts` (#631) sits beside the others in support/agent_guidance/skills and reaches a working folder the same way, so a new skill needs no code on either platform: both apps enumerate the folder. It carries the house style for paper made OUTSIDE the site - a LaTeX source compiled with tectonic to `Name.pdf`, with `Name - Answers.pdf` (`- Solutions` for a quiz or test) from the same source behind the \\qa/\\onlyq/\\onlya switch - and tells an assistant to OFFER it first whenever a teacher asks for something to print, in any course, beside `plantoir-printing` for a page that prints. It lays the corners out as the course's print settings do (`print_school_name`, `print_school_name_at`, `print_course_code_at`, `print_blanks`, read the way scripts/print_settings.py reads them, with the handout's title before whatever is placed bottom left), and when `print_school_name` is empty the assistant asks. A quiz or test for marks is usually printed this way; whether it also goes on the website is the teacher's call, and the assistant asks. Sources and answer keys are kept OUT of `courses/`, because every file in a course folder that is not a page is copied to the website (Quartz's Assets emitter). It ships the starters listed here, compiled and looked at when they were written. Since #715 it also carries `patterns/` - tables.tex (a new table in nicematrix, an existing colortbl table with the inset \\rowcolor, tables side by side), finite_differences.tex and finite_differences.py (the scaffold) - which are not starters (listed in `patterns` since #859), and the house rules for tables (a full border always, each value of a column holding any negative value or mixing whole numbers and decimals right-aligned in a box as wide as the column's widest value without its sign, the box centred (the starters' N column; on a page, `---:`), and any other column centred - the first #715 merge centred a mixed column, corrected 2026-11-01 - decimals to the same places in a column and never padded in running text, the x and y columns one width from the widest value in either and the two difference columns one width, every value centred in a row of one pitch so the first and last sit half a pitch from the heading and bottom rules (a strut of equal height and depth in every cell, \\valuepitch, taller for a table with room to write), a horizontal two-row table only where no finite differences are asked and every table used for finite differences vertical, a look at every table at 80 dpi for its top edge and at 600 dpi for notches), the finite-difference scaffold and task cards. Since 2026-11-01 it also says that the answer key keeps the question copy's layout - each table and graph authored once, with the same orientation, alignment, axis ranges, scale and printed size, and only the cells and the plotted answer switched - and that a graph of an abstract relation runs to the edge of the grid with an arrowhead at each end (`<->, >=latex`, a domain that ends at the edge and never past it, where the axis clips the arrowheads off) while a graph that models a context stops at the end points the situation gives it, with none; and that any line carrying a blank students write on is about two lines tall, through an invisible strut in the blank macro (the starters' \\fillin, which writes the answer on the same line in the key), never spaced by hand - a printed page has only a quiz's blank, and the printing skill sends written answers that need the room to a PDF handout. It remembers the folder a course's handouts are kept in, in `courses/<CODE>/.internal/handouts/handouts.json` ({folder, teacherSaid, recorded}): written and read by an assistant and, since #1257, by Course Settings (app-rules.json → configurationRules.materialsFolderRow). With nothing recorded the assistant asks nothing: it uses the default, file-formats.json → handoutsFolder.defaultFolder in the working folder, says so, and makes and records it with the first material; the skill states that name word for word; inside `.internal` it travels with a backup, an archive and a restore and never reaches a site. On the site goes only the PDF a page hands out - `Name.pdf`, or a worksheet's merged `Name - with Answers.pdf` when its page gives the answers; a quiz or test may go there, its solutions never. It is NOT in pageAuthoringSkill.routesTo: that table routes the parts of a PAGE, and a handout made as a PDF is not one; `plantoir-printing` and `plantoir-page-authoring` each name it in a sentence instead (mentionedBy). The root AGENTS.md and CLAUDE.md sections name it in one bullet each. Since #754 (ruled 2026-11-09, written into the skill 2026-11-12) a lettered part on a quiz or test hangs under its first word: `starters/Quiz.tex` defines `\\partindent`, `\\qlabel`, `\\qpart` (the part in the flow of the page, `\\leftskip` set to `\\partindent` and the letter pulled back into it) and `\\partbox` (a part in a slot of fixed height, the same height in the solutions, measured to keep the two copies lined up where a slot added only to the question copy let the key drift up), its question 3 a worked example, and the skill says the macros are a starting point to adjust to the teacher's own house style. starterMacros lists, per starter, the macros it must define and the skill must name. Questions are worded in plain English, for students learning it. Since #765 (2026-11-12) it carries lesson materials (section 13, each rule applying only when the lesson has the thing it names: when a lesson uses task cards, one ask per card and core before extension; when it has a summary, only what the lesson built; an exercise on its lesson's topic unless the teacher asks otherwise; whether there are hints is the teacher's choice, and when there are, a hint never gives the answer (how much more it gives is the teacher's), and a hints sheet on paper, when the teacher wants one, is `Name - Hints.pdf` from the same source through `\\showhints` and `\\hint`, the wrapper `hintsStarter`, deliberately NOT in `starters`, whose every entry defines `\\showanswers`) and wording and contexts (section 14), the four-step review (build, a separate reviewer re-solving every answer and checking every hint, the lead's coherence pass against what the teacher asked, any changed question back to the reviewer), the `Adapted from` line (never on an assessment) and equal axis units on a card's graph that compares width or steepness. The course's How I Teach page comes first; otherwise the teacher's request. One teacher's lesson shape (Russell's: the warmup's movie-trailer shape, one big idea per class built by a progression of task cards, visibly random groups at vertical whiteboards with each graph on its own grid and at most four per set (the #715 card rules, moved into the template), the exercise following from that day's cards and summary, hints on every exercise on the page and on paper that point back to a card or summary rather than give a first step, the exercise as the only homework) ships as a TEMPLATE named in `offeredTemplate`, OFFERED, never applied, and only to a teacher who has shown an interest in BOTH halves of what it bridges, constructivist and Thinking Classrooms practice and a school where students often miss class (one without the other is not enough, and a no is not asked again in that conversation) (Russell, 2026-11-12, on #765). Since #859 (2026-11-13, the owner's bar: teachers get handouts at the quality he produces) the starters are finished sheets to imitate rather than sparse templates (worked examples with substituted values in red via \\sv, side notes via \\sidenote, a \\method heading, a table and a graph inside a box, a context graph that stops at its end points, an N column wherever a column holds a negative, the corners defaulting to an empty school name and the Name and Date blanks, the key's equivalent-forms line); a C cell holding a math minus prints a red `use N` so a centred negative column shows on the rendered page; `patterns` and `checker` (above) ship and are named; the tools are checked before writing, with a route for each on a Mac and on Windows that never runs an installer in the working folder, and a rendering fallback; the hints sheet is the hints ALONE, one block after \\begin{document} ending in its own \\end{document}, with joined `- with Hints` and `- with Answers` files (pdfunite, or tectonic with pdfpages); and two suggestions are offered, never applied: the page's Print button handing out the PDF (a file holding answers only after the teacher is told students will get the answers and says yes; an answer key alone never), and hints first, then the answers, with the swap done in written steps through the existing publish tools and the assistant's own file edits (#753 would make it one step). Ruled in the fix round: a graph only in the key is allowed where it serves the topic (a note, never a failure); a shared exercise page swaps ONCE, after the last section has checked its homework, since the rename changes every section's link at once; and the joined answers file stays outside the course until the swap, because the build drops a `publish: false` page before it writes anything but copies every file in `Media` to the site. And (the Fable sweep, measured with build_site.process_frontmatter) a copy of a published SHARED page keeps its `publishForSection<N>: true` lines, which win over a `publish: false` added beside them, so the answers copy is hidden by setting EVERY per-section line false (or `unpublish_pages`) and confirmed with `plan_unpublish_pages`; the checker's `answers-copy-published` fails a copy that would publish beside its published hints page. #859 (the owner's rulings of 2026-12-18 and 2026-12-20): sections 15 to 17 say how working is set out, what each reserved colour means and what a package for working alone holds; the starter carries `\\eqout`, `\\tint` and the three tints, and no shipped starter or pattern runs a working along one line (scripts/test_handout_starters.py). #859 (the owner's rulings of 2026-11-15, 2026-11-16 and 2026-12-20 to 2026-12-23): a quiz's or test's solutions, the marking key (`Name - Solutions`, its marks printed in grey through \\markflag and \\markernote) and the students' copy (`Name - Full Solutions`, a source of its own, the paper itself filled in, on as many pages) alike, are never on a course page or in `Media`, at any time, while students do get a practice test's full solutions; a question set has three roles (a writer, a checker, an adversarial reviewer) and a question-and-answer audit of six checks apart from solving the answers again; a summary is short, two pages or four, and a section of it may run over a page (this replaces the rule of 2026-12-20 that it never does); a warmup may take two pages, and its key's pages match through \\answerroom.",
         "skill": "plantoir-handouts",
         "starters": [
           "starters/Handout.tex",
@@ -64664,7 +64827,7 @@
       {"name": "a zip in the held place stays while its step is on the list", "kind": "removeTree", "zip": "inTheHeldPlace", "then": ["undo"], "expect": "kept", "folderEndsAt": "there"},
       {"name": "a removeTree without heldBy is unchanged: undo makes the folder from the list", "kind": "removeTree", "zip": "none", "then": ["undo"], "expect": "undone", "folderEndsAt": "there"}
     ],
-    "replaceContentsCasesHow": "#899 u7-5a: file-formats.json -> undoJournal.opKinds.replaceContents, judged. Each row gives the direction asked (undo or redo); listing, what the course folder's listing hashes to now (after: after.listingSha; before: before.listingSha; other: neither; cannotTell: a section's op whose outside names files other than the restore's own list, so its listing cannot be told, u7-6b-2); beforeZip and afterZip, what each side's zip is now by identity alone (same: that very zip; gone: nothing at its path; changed: another file there, a copy included); leftOutZip (none: the op has no leftOut; same, gone, changed as above); unsettled (true: a restore record of the course's own is still unsettled). expect: undo or redo (that direction is offered and runs) or greyed (not available, nothing written, the list kept, never refused). Only the zip the direction opens is checked (before's and leftOut's for an undo, after's for a redo); the other side's zip, when gone, is only not used as the restore's archive, so the restore keeps the whole copy it replaces in Backups. replaceContentsSectionShapeCases (u7-6b-1): each row gives an op as it is written in the list, and readable, whether the list reads it as a replaceContents (true) or as an op it cannot read (false): a section's own folder with outside, or a course's own folder without it.",
+    "replaceContentsCasesHow": "#899 u7-5a: file-formats.json -> undoJournal.opKinds.replaceContents, judged. Each row gives the direction asked (undo or redo); listing, what the course folder's listing hashes to now (after: after.listingSha; before: before.listingSha; other: neither; cannotTell: a section's op whose outside names files other than the restore's own list, so its listing cannot be told, u7-6b-2; when after.listingSha and before.listingSha are the same, as after a restore that brought back only the materials, #1257, a course that lists so is the side the direction asked starts from: after for an undo, before for a redo); beforeZip and afterZip, what each side's zip is now by identity alone (same: that very zip; gone: nothing at its path; changed: another file there, a copy included); leftOutZip (none: the op has no leftOut; same, gone, changed as above); unsettled (true: a restore record of the course's own is still unsettled). expect: undo or redo (that direction is offered and runs) or greyed (not available, nothing written, the list kept, never refused). Only the zip the direction opens is checked (before's and leftOut's for an undo, after's for a redo); the other side's zip, when gone, is only not used as the restore's archive, so the restore keeps the whole copy it replaces in Backups. replaceContentsSectionShapeCases (u7-6b-1): each row gives an op as it is written in the list, and readable, whether the list reads it as a replaceContents (true) or as an op it cannot read (false): a section's own folder with outside, or a course's own folder without it.",
     "replaceContentsZipPlaceHow": "#1162: a side of a replaceContents names its zip where the step LEAVES it, and the same step may move that zip there (Restore from Archive over a course in the sidebar: after is the archive, moved from Archived to the held place), as heldBy's zip is. Each row gives where that very zip is now: at the move's to, at its from, or at neither, and place, where it is read, whichever way the step is going: a contents move is made before the step's own moves, and may have to be put back before they are. None: greyed. A side whose zip no move of the step names is read at its own place.",
     "replaceContentsZipPlaceCases": [
       {"name": "the step's move is made: read where it leaves it", "zipIsAt": ["to"], "place": "to"},
@@ -73631,6 +73794,8 @@
       { "id": "anotherChangeReachedAPage", "says": "shared-rules.json undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.reachedAsPublished", "couldBeLost": null, "critical": false },
       { "id": "anotherProgramsVersionWasKept", "says": "shared-rules.json undo.savesOfSeveralPages.whenAnotherProgramChangedAPage.wording.changedAtTheSameMoment", "couldBeLost": null, "critical": false },
       { "id": "changeNotSaved", "says": "shared-rules.json undo.savesOfSeveralPages.wording", "couldBeLost": null, "critical": false },
+      { "id": "materialsCouldNotBeCopied", "says": "course-management.json backups.materials.wording.notCopied.titles.removeCourse", "couldBeLost": null, "critical": false },
+      { "id": "materialsCouldNotBePutBack", "says": "course-management.json backups.materials.wording.notPutBack.title", "couldBeLost": null, "critical": false },
       { "id": "backupStoppedAChange", "says": "course-management.json backups.stoppedByTheBackup.wording.title", "couldBeLost": null, "critical": false },
       { "id": "anotherChangeIsStillBeingMade", "says": "shared-rules.json undo.savesOfSeveralPages.anotherChange", "couldBeLost": null, "critical": false },
       { "id": "sectionNotRolledOver", "says": "assist-wording.json wording.rollOverStoppedTitle", "couldBeLost": null, "critical": false },

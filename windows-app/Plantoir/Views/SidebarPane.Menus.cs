@@ -374,6 +374,7 @@ public sealed partial class SidebarPane
             CourseActivity.AssistChanged -= Changed;
             Plantoir.Core.Assist.LeaseWatcher.Changed -= Changed;
             WorkingFolderDrive.Looks.Changed -= Changed;
+            MaterialsHolds.Looks.Changed -= Changed;
             CourseActivity.UndoHoldsChanged -= Changed;
             CopyMarkChanged -= Changed;
             _openMenusStopListening.Remove(menu);
@@ -390,6 +391,7 @@ public sealed partial class SidebarPane
                 CourseActivity.AssistChanged += Changed;
                 Plantoir.Core.Assist.LeaseWatcher.Changed += Changed;
                 WorkingFolderDrive.Looks.Changed += Changed;   // #1068: the folder's drive gone or back
+                MaterialsHolds.Looks.Changed += Changed;   // #1257: a materials folder's
                 // #949 E3: an Undo of this copy beginning or ending (E2b's leftover).
                 CourseActivity.UndoHoldsChanged += Changed;
                 CopyMarkChanged += Changed;   // a copy of a course beginning or ending: Back Up Now waits for it
@@ -556,7 +558,7 @@ public sealed partial class SidebarPane
         return folder is null ? null : Plantoir.Core.Assist.TaskScheduling.NextRunAsLastRead(folder, courseCode, section);
     }
 
-    /// <summary>Courses this app is zipping right now (Back Up Now, the one-section restore, the whole-course restore's archive), by folder and code (#351's "copying").</summary>
+    /// <summary>Courses this app is zipping right now (Back Up Now, Remove Course, the one-section restore, the whole-course restore's archive), by folder and code (#351's "copying").</summary>
     private static readonly HashSet<string> _zipping = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -565,6 +567,9 @@ public sealed partial class SidebarPane
     /// folder's <c>CourseActivity.FolderRenameChanged</c> does. Raised on the thread that changed the mark.
     /// </summary>
     internal static event Action? CopyMarkChanged;
+
+    /// <summary>A quit has gone ahead, or was taken back: every window greys or ungreys its Restores, which wait for it as for a copy (<see cref="RestoreWaits"/>, #1257).</summary>
+    internal static void TheQuitChanged() => CopyMarkChanged?.Invoke();
 
     private static string ZipKey(string folder, string code) => WorkingFolder.Resolved(folder) + "|" + code;
 
@@ -589,6 +594,8 @@ public sealed partial class SidebarPane
         {
             // ZipKey: the folder, a bar (which no path may hold), the course's folder name.
             string code = mark[(mark.LastIndexOf('|') + 1)..];
+            // Its copy is made, or none was needed: the quit waits for the rest of the restore and asks nothing (#1257).
+            if (CourseActivity.ARestoreHoldsAQuit(mark[..mark.LastIndexOf('|')], code)) continue;
             Course? course = shown.FirstOrDefault(one => one.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
             codes.Add(course is null ? code : ReferenceCourse.ShownCode(course));
         }

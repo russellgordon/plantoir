@@ -242,8 +242,14 @@ struct MainWindowView: View {
                 } description: {
                     if workspace.isASectionWithoutItsCourse(item) {
                         Text(RestoreWholeCourseWording.sectionNeedsItsCourse(course: item.courseCode))
+                    } else if let hold = workspace.materialsHold(onRestoring: item) {
+                        Text(hold.restoreLine(course: item.courseCode))
                     } else {
-                        Text(archivedDescription(item.subtitle))
+                        ArchivedItemLine(
+                            item: item,
+                            courseThere: CourseRestorer.courseItMayReplace(item, courses: workspace.courses)?.directoryURL,
+                            usualLine: archivedDescription(item.subtitle)
+                        )
                     }
                 } actions: {
                     Button("Restore") {
@@ -261,7 +267,7 @@ struct MainWindowView: View {
                             workspace.deleteArchive(item)
                         }
                     }
-                    .disabled(workspace.folderIsAway)
+                    .disabled(workspace.deleteArchiveWaits(item))
                     .accessibilityIdentifier("deleteArchivedButton")
                 }
                 .navigationTitle(noneSelectedTitle)
@@ -311,7 +317,7 @@ struct MainWindowView: View {
                             workspace.deleteArchivedGroup(group)
                         }
                     }
-                    .disabled(workspace.folderIsAway)
+                    .disabled(workspace.deleteArchivedGroupWaits(group))
                     .accessibilityIdentifier("deleteArchivedGroupButton")
                 }
                 .navigationTitle(noneSelectedTitle)
@@ -330,6 +336,9 @@ struct MainWindowView: View {
                     // facts, in the label colour as the question sheets' are.
                     .foregroundStyle(Color.primary)
                     .frame(maxWidth: 420)
+                    if let hold = workspace.materialsHold(ofCourse: item.courseCode) {
+                        Text(hold.restoreLine(course: item.courseCode))
+                    }
                 } actions: {
                     Button("Restore…") {
                         workspace.whenTheFolderIsThere {

@@ -37,12 +37,71 @@ public class BackgroundFinishFolderTests
             new[] { "Workspace.IsShowingBackups = true;", "Workspace.Reload();", "_window.ApplyState();" });
     }
 
+    /// <summary>
+    /// A whole course's zip holds its materials, so it is made off the window's
+    /// thread, marked as Back Up Now marks it (#1257). A second press while it
+    /// is made does nothing, and the window then asks which folder it shows.
+    /// </summary>
+    [Fact]
+    public void RemoveCourseZipsOffTheWindowsThreadAndAsksWhichFolderTheWindowShows()
+    {
+        string run = MethodBody("private async Task<IReadOnlyList<int>> RunTheRemoval(");
+        int marked = run.IndexOf("_zipping.Add(zipKey);", StringComparison.Ordinal);
+        int zipped = run.IndexOf("return await Task.Run(() => removal.Run(course, coursesDirectory));", StringComparison.Ordinal);
+        int cleared = run.IndexOf("_zipping.Remove(zipKey);", StringComparison.Ordinal);
+        Assert.True(marked > 0 && zipped > marked && cleared > zipped, "the course is not marked while it is zipped off the window's thread");
+        string body = MethodBody("private async Task Remove(Course course, int? sectionNumber)");
+        Assert.Contains("if (IsZipping(askedIn, course.Code)) return;", body);
+        Assert.DoesNotContain("removal.Run(", body);
+        int start = 0;
+        for (int shows = 0; shows < 2; shows++)
+        {
+            int ran = body.IndexOf("await RunTheRemoval(", start, StringComparison.Ordinal);
+            int shown = body.IndexOf("ShowRemoved(", Math.Max(ran, 0), StringComparison.Ordinal);
+            Assert.True(ran > 0 && shown > ran, "a removal does not show its result");
+            Assert.Contains(Guard, body[ran..shown]);
+            start = shown;
+        }
+    }
+
+    /// <summary>
+    /// #1257: a restore counts, unpacks and compares the course's materials, so
+    /// the whole of it runs off the window's thread, and nothing of the window
+    /// is read there: what it needs is read first.
+    /// </summary>
+    [Theory]
+    [InlineData("private async Task RestoreWholeCourse(", "restored = await Task.Run(() => CourseRestorer.RestoreWholeCourse(item, current, coursesDirectory));",
+                "Course? current = Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode);")]
+    [InlineData("private async Task RestoreFromTheArchive(", "back = item.SectionNumber is null ? await Task.Run(() => BringItBack())",
+                "IReadOnlyList<Course> courses = [.. Workspace.Courses];")]
+    public void ARestoreRunsOffTheWindowsThreadWithWhatItNeedsReadFirst(string signature, string restores, string readFirst)
+    {
+        string body = MethodBody(signature);
+        int read = body.IndexOf(readFirst, StringComparison.Ordinal);
+        int folder = body.IndexOf("string coursesDirectory = Workspace.CoursesDirectory();", StringComparison.Ordinal);
+        int marked = body.IndexOf("_zipping.Add(zipKey);", StringComparison.Ordinal);
+        int restored = body.IndexOf(restores, StringComparison.Ordinal);
+        int cleared = body.IndexOf("_zipping.Remove(zipKey);", StringComparison.Ordinal);
+        Assert.True(read > 0 && folder > read && marked > folder, "what the restore needs is not read before it starts");
+        Assert.True(restored > marked && cleared > restored, "the restore is not run off the window's thread while the course is marked");
+    }
+
+    /// <summary>A section's restore from Archived changes the settings of the course on show, which only the window's thread may (#1257).</summary>
+    [Fact]
+    public void ASectionsRestoreFromArchivedStaysOnTheWindowsThread()
+    {
+        string body = MethodBody("private async Task RestoreFromTheArchive(");
+        Assert.Contains("Task<CourseRestorer.FromArchived> BringItBack() => CourseRestorer.RestoreFromArchived(item, coursesDirectory, courses);", body);
+        Assert.Contains("await Task.Run(() => BringItBack()) : await BringItBack();", body);
+        Assert.Equal(2, body.Split("Task.Run(").Length);
+    }
+
     [Fact]
     public void RestoreSectionNAsksWhichFolderTheWindowShowsBeforeItReloadsAndSelects()
     {
         string body = MethodBody("private async Task RestoreOneSection(");
         AssertEveryWriteIsGuarded(body, "RestoreOneSection",
-            new[] { "Workspace.Reload();", "Workspace.Selection = new", "_window.ApplyState();" });
+            new[] { "ReadAgainAfterARestoreOf(", "Workspace.Selection = new", "_window.ApplyState();" });
     }
 
     [Fact]
@@ -50,7 +109,7 @@ public class BackgroundFinishFolderTests
     {
         string body = MethodBody("private async Task RestoreWholeCourse(");
         AssertEveryWriteIsGuarded(body, "RestoreWholeCourse",
-            new[] { "Workspace.Reload();", "Workspace.Selection = new", "_window.ApplyState();" });
+            new[] { "ReadAgainAfterARestoreOf(", "Workspace.Selection = new", "_window.ApplyState();" });
     }
 
     [Fact]
@@ -58,7 +117,7 @@ public class BackgroundFinishFolderTests
     {
         string body = MethodBody("private async Task RestoreFromTheArchive(");
         AssertEveryWriteIsGuarded(body, "RestoreFromTheArchive",
-            new[] { "Workspace.Selection = null;", "Workspace.Reload();", "Workspace.Selection = item", "_window.ApplyState();" });
+            new[] { "Workspace.Selection = null;", "ReadAgainAfterARestoreOf(", "Workspace.Selection = item", "_window.ApplyState();" });
     }
 
     [Fact]

@@ -39,6 +39,9 @@ public sealed record EditMenuChoice(bool MovedTheStep, bool ActedOnTheTextBox, s
     /// <summary>Round 43 number 67: what the move does to a removal's bands, in every window on the folder (empty: nothing).</summary>
     public IReadOnlyList<Models.RemovalBannerMove> RemovalBanners { get; init; } = [];
 
+    /// <summary>What there is to say of the materials of the courses the move brought back (#1257); null for nothing.</summary>
+    public Models.MaterialsAfterUndo? Materials { get; init; }
+
     /// <summary>
     /// Nothing moved and the reason has ruled words (#949 E3: a change since,
     /// still working, the list unreadable; Round 28 number 4, Obsidian did not
@@ -164,6 +167,7 @@ public sealed class EditMenuUndo
             DeployOffer = choice.DeployOffer,
             NewWebsiteQuestion = choice.NewWebsiteQuestion,
             RemovalBanners = choice.RemovalBanners,
+            Materials = choice.Materials,
             ChoseCancel = choice.ChoseCancel,
         };
     }
@@ -192,6 +196,7 @@ public sealed class EditMenuUndo
             DeployOffer = choice.DeployOffer,
             NewWebsiteQuestion = choice.NewWebsiteQuestion,
             RemovalBanners = choice.RemovalBanners,
+            Materials = choice.Materials,
             Title = item.Title,
             ChoseCancel = choice.ChoseCancel,
             QuestionCouldNotBeShown = choice.QuestionCouldNotBeShown,

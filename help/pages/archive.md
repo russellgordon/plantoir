@@ -38,6 +38,10 @@ alt: The sidebar with the Archived group, and a removed course listed in it.
 
 A course goes back into {{control:sidebarCoursesAndClubsGroup}}, and a section goes back into its course. A reference course goes back into {{control:referenceCourses}}. If a reference course there already has its name, both are kept. The restored one takes the next free name. It is selected in the sidebar, and is no longer listed as archived. To take this back, choose {{menu:editUndo}}.
 
+{{assistant}}
+The archive of a course also holds a copy of the materials an assistant made for it. They are put back only when that folder is gone. See [Make a handout with an assistant](page:handouts-with-assistant).
+{{/assistant}}
+
 ## A group you removed
 
 A group you removed from {{control:referenceCourses}} is one row under {{control:sidebarArchived}}, with its courses inside it. Click the triangle beside the group to see them.
@@ -96,6 +100,9 @@ To go back to that version straight away, choose {{menu:editUndo}}. Later, for a
 ## If it does not work
 
 - **{{menu:restoreFromArchive}} is greyed.** First select the row of a course, section or group you removed. If it is still greyed, wait until a rename, a preview, a deploy, a copy or a restore of that course has finished. It waits for a running Undo or Redo too.
+{{assistant}}
+- **{{menu:restoreFromArchive}} is greyed for a course, and nothing is at work on it.** The drive that holds the materials an assistant made for the course may not be connected. See [Make a handout with an assistant](page:handouts-with-assistant).
+{{/assistant}}
 - **Restore is greyed for a group.** Plantoir is still working on one of its courses. Wait until that has finished.
 - **A section inside an archived course cannot be restored.** It comes back only with its course. Select the course's row and restore the course.
 - **A course you teach has the same code as the archived one.** Restore still works for a course you teach. The archived copy comes back, and the course that was in {{control:sidebarCoursesAndClubsGroup}} moves to {{control:sidebarArchived}}. Nothing is written over.

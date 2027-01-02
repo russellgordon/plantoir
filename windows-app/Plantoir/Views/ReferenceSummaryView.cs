@@ -11,8 +11,9 @@ namespace Plantoir.Views;
 /// (#241, <c>referenceCourses.interface.theReadOnlySummary</c>): the code a
 /// teacher reads and the name; the school year, with the one action a frozen
 /// course still offers; the sections; the FOLDER name, the one place a folder
-/// name is the fact; and the calm sentences. No fields, no Save, and no
-/// control that can never become available. The form asked a never-deployed
+/// name is the fact; the folder for its materials, in the same row as any
+/// course's (#1257, ruling 383); and the calm sentences. No other field, no
+/// Save, and no control that can never become available. The form asked a never-deployed
 /// course to choose a deploy folder and let every other setting be saved —
 /// including the deploying settings whose emptiness is what makes an older
 /// Plantoir refuse it.
@@ -59,6 +60,15 @@ public sealed class ReferenceSummaryView : UserControl
             ? "Section " + course.SectionNumbers[0]
             : "Sections " + string.Join(", ", course.SectionNumbers)));
         panel.Children.Add(Line("Folder: " + course.Code, 0.75));
+        // What the row could not write is said under it, as on the settings form.
+        var notTaken = StatusColour.Wear(new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed }, StatusKind.Blocking);
+        var materials = new MaterialsFolderView(window, course, sentence =>
+        {
+            notTaken.Text = sentence ?? "";
+            notTaken.Visibility = sentence is null ? Visibility.Collapsed : Visibility.Visible;
+        });
+        panel.Children.Add(materials.Root);
+        panel.Children.Add(StatusColour.WithItsMark(notTaken));
         panel.Children.Add(Line(ReferenceCourse.NeverDeployed(shown)));
         panel.Children.Add(Line(ReferenceCourse.PagesAreLocked));
         // On the ScrollViewer, not on this UserControl: a UserControl has no

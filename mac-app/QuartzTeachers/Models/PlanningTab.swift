@@ -50,6 +50,17 @@ nonisolated enum PlanningTab {
         return claudeIsInstalled || codexIsInstalled || copilotIsInstalled
     }
 
+    /// `isShown` for a course on this Mac.
+    @MainActor
+    static func isShown(for course: Course, presence: OutsideAssistantPresence) -> Bool {
+        return isShown(
+            claudeIsInstalled: presence.claudeIsInstalled,
+            codexIsInstalled: presence.codexIsInstalled,
+            copilotIsInstalled: presence.copilotIsInstalled,
+            courseIsKeptForReference: course.isKeptForReference
+        )
+    }
+
     /// `choiceCases` → `choices`: what the unit popup offers, in order. All
     /// Plans first when the planning folder has its own page, then each plan
     /// that has a page of its own, in the order `UnitPlans.read` gives them

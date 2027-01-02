@@ -692,6 +692,16 @@ public sealed partial class CourseSettingsView : UserControl
         TryAgainButton.Visibility = canTryAgain ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>
+    /// The folder for materials was not taken, or null once one was (#1257).
+    /// With Try Again on screen the row is about a setting that waits; a
+    /// folder does not wait, it is chosen again.
+    /// </summary>
+    private void SayOfTheMaterialsFolder(string? sentence)
+    {
+        if (PageOnScreen is { _canTryAgain: false } page) page.ShowNotWritten(sentence, canTryAgain: false);
+    }
+
     /// <summary>The question about a change that stopped was answered, either way, and another change still waits.</summary>
     private void SayAChangeStillWaits() =>
         OfferTryAgain(PageOnScreen is { } page && page.NotWrittenText.Text.Length > 0 ? page.NotWrittenText.Text
@@ -2331,6 +2341,7 @@ public sealed partial class CourseSettingsView : UserControl
         RefreshSketch();
         Form.Children.Add(sketchBox);
         Form.Children.Add(FormBuilders.ExampleCaption(CourseSettingsWording.PrintingCaption));
+        Form.Children.Add(new MaterialsFolderView(_window, _course, SayOfTheMaterialsFolder).Root);
     }
 
     /// <summary>

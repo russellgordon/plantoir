@@ -196,6 +196,22 @@ nonisolated enum UndoReplaceContents {
         return .neither
     }
 
+    /// The course's state as `direction` asks for it. A course restored to
+    /// just what it was lists as both sides, and is then the side this
+    /// direction starts from: its materials may have come back in the same
+    /// step (#1257), and Redo must bring them back again.
+    static func listingToStartFrom(of op: UndoOp, direction: UndoDirection, root: URL) -> UndoOpState {
+        let listingNow: UndoOpState = state(of: op, root: root)
+        guard let before = op.contentsBefore, let after = op.contentsAfter else {
+            return listingNow
+        }
+        let bothSidesListTheSame: Bool = before.listingSha == after.listingSha
+        if direction == .forward && bothSidesListTheSame && listingNow == .after {
+            return .before
+        }
+        return listingNow
+    }
+
     /// Where a side's zip is now (#1162, `undo.replaceContentsZipPlaceCases`).
     /// A step that moves the zip itself (a restore from Archived takes its
     /// archive into the held place) names it where the step LEAVES it; until
@@ -250,7 +266,7 @@ nonisolated enum UndoReplaceContents {
         )
         return answer(
             direction: direction,
-            listing: state(of: op, root: root),
+            listing: listingToStartFrom(of: op, direction: direction, root: root),
             beforeZip: zipAnswer(zipPlaceNow(before.zip, root: root, in: step), identity: before.identity, root: root),
             afterZip: zipAnswer(zipPlaceNow(after.zip, root: root, in: step), identity: after.identity, root: root),
             leftOutZip: leftOutZip,

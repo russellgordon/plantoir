@@ -417,6 +417,30 @@ final class UndoReplaceContentsTests: XCTestCase {
         XCTAssertEqual(contentsOfThePlace(), UndoReplaceContentsTests.contentsBefore, "nothing written")
     }
 
+    /// A course restored to just what it was lists as both sides: Undo and
+    /// Redo each start from it, and a page edited since greys both (#1257).
+    func testACourseRestoredToJustWhatItWasGoesBothWays() throws {
+        let made: (seq: Int, op: UndoOp) = try makeTheStep()
+        let asItIs: UndoTreeListing = try XCTUnwrap(UndoReplaceContents.listing(ofCourseAt: place))
+        let madeBefore: UndoContentsSide = try XCTUnwrap(made.op.contentsBefore)
+        let madeAfter: UndoContentsSide = try XCTUnwrap(made.op.contentsAfter)
+        let op: UndoOp = UndoOp.replaceContents(
+            path: UndoReplaceContentsTests.placePath,
+            before: UndoContentsSide(
+                zip: madeBefore.zip, identity: madeBefore.identity, inZip: madeBefore.inZip, listingSha: asItIs.sha
+            ),
+            after: UndoContentsSide(
+                zip: madeAfter.zip, identity: madeAfter.identity, inZip: madeAfter.inZip, listingSha: asItIs.sha
+            ),
+            leftOut: nil, addOns: nil
+        )
+        XCTAssertTrue(UndoReplaceContents.isAvailable(op, direction: .backward, root: root))
+        XCTAssertTrue(UndoReplaceContents.isAvailable(op, direction: .forward, root: root))
+        try write(["section1/Day 1.md": "edited since\n"], into: place)
+        XCTAssertFalse(UndoReplaceContents.isAvailable(op, direction: .backward, root: root))
+        XCTAssertFalse(UndoReplaceContents.isAvailable(op, direction: .forward, root: root))
+    }
+
     // MARK: - Tests: recovery
 
     /// 7. An Undo stopped part way (its restore record left at `swapping`

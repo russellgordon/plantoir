@@ -63,12 +63,7 @@ struct CourseDetailView: View {
 
     /// `unitPlanning.tab.tabCases`.
     var showsTheTabs: Bool {
-        return PlanningTab.isShown(
-            claudeIsInstalled: presence.claudeIsInstalled,
-            codexIsInstalled: presence.codexIsInstalled,
-            copilotIsInstalled: presence.copilotIsInstalled,
-            courseIsKeptForReference: course.isKeptForReference
-        )
+        return PlanningTab.isShown(for: course, presence: presence)
     }
 
     /// Whether the Planning tab is on screen: chosen, and still offered. A
@@ -192,18 +187,7 @@ struct CourseDetailContent<Planning: View>: View {
                 }
             }
         }
-        .alert(
-            CourseSettingsWording.couldNotBeSavedTitle(course: course.displayCode),
-            isPresented: Bindable(session).couldNotBeSaved
-        ) {
-            Button("OK") {}
-        } message: {
-            Text(CourseSettingsWording.couldNotBeSavedMessage)
-        }
-        .alertLook(.courseSettingsNotSaved)
-        .settingPutBackAlert(offer: Bindable(session).putBackOffer) { answer, shown in
-            form.answerTheOffer(answer, to: shown)
-        }
+        .modifier(SettingsNotWrittenAlerts(course: course, session: session))
         .stoppedChangeAlert(
             connectionChoice.stopped,
             leave: {
@@ -226,6 +210,34 @@ struct CourseDetailContent<Planning: View>: View {
         )
         .versionsKeptSheet(Bindable(connectionChoice).versionsKept, whenGone: {
         })
+    }
+}
+
+/// The alerts about a setting that was not written: on a course's page, and on
+/// a reference course's, which has the materials folder alone (#1257).
+struct SettingsNotWrittenAlerts: ViewModifier {
+
+    // MARK: - Stored properties
+
+    let course: Course
+    let session: CourseSettingsSession
+
+    // MARK: - Functions
+
+    func body(content: Content) -> some View {
+        content
+            .alert(
+                CourseSettingsWording.couldNotBeSavedTitle(course: course.displayCode),
+                isPresented: Bindable(session).couldNotBeSaved
+            ) {
+                Button("OK") {}
+            } message: {
+                Text(CourseSettingsWording.couldNotBeSavedMessage)
+            }
+            .alertLook(.courseSettingsNotSaved)
+            .settingPutBackAlert(offer: Bindable(session).putBackOffer) { answer, shown in
+                CourseSettingsView(course: course, session: session).answerTheOffer(answer, to: shown)
+            }
     }
 }
 

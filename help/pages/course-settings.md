@@ -59,6 +59,10 @@ The parts come in this order.
 | {{control:courseSettingsSidebarVisibilityPart}} | A table with three columns: {{control:sidebarVisibilityHideColumn}}, {{control:sidebarVisibilityExpandableColumn}} and {{control:sidebarVisibilityFolderOrFileColumn}}. Each folder or file has a row, with a tick box in the first two columns. |
 | {{control:courseSettingsSectionSettingsPart}} | How each section's website looks. The {{control:sectionSettingsFor}} button chooses the section. This part also has the {{control:sectionSettingsAdvanced}} fold-down. |
 
+{{assistant}}
+At the end of {{control:courseSettingsPrintingPart}} is {{control:materialsFolder}}. It is the folder where an assistant puts the materials it makes for this course. It shows when Claude Code, Codex or GitHub Copilot is installed on this {{machine}}, or when an assistant has already made that folder. A course kept for reference shows it too. See [Make a handout with an assistant](page:handouts-with-assistant).
+{{/assistant}}
+
 A club has one more part, {{control:courseSettingsMeetingPagesPart}}, after the first. It is named {{control:courseSettingsClassPagesPart}} if the club calls a meeting a class. It shows the words chosen when the club was made, and they cannot be changed there. A club's first part also has a field for its short label. An older club whose code ends in a grade, such as ROBOT12, may not have the field. Its website always shows its code.
 
 A course that is not a club has the same field only if its website shows a short label in place of the course's code. To show the code again, clear the field, then deploy the section. Once you leave the settings, the field does not come back.

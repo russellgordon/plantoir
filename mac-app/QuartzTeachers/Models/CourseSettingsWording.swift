@@ -102,6 +102,37 @@ enum CourseSettingsWording {
     /// printablePages.footer).
     nonisolated static let printingSampleTitle: String = "Page title"
 
+    /// The row at the end of Printing: the folder where an assistant puts
+    /// the materials it makes (#1257;
+    /// `app-rules.json` → `configurationRules.materialsFolderRow`).
+    nonisolated static let materialsFolderLabel: String = "Materials"
+
+    nonisolated static let materialsFolderCaption: String =
+        "Where an assistant puts the materials you ask it to make for this course, such as handouts and vocabulary sets."
+
+    nonisolated static let materialsFolderGone: String =
+        "Select a new folder for this course’s materials."
+
+    /// Its drive is not connected (ruling 384).
+    nonisolated static func materialsFolderDriveAway(course: String) -> String {
+        return "The drive that holds this folder is not connected. "
+             + "Connect it, or choose another folder, before you remove or back up \(course)."
+    }
+
+    /// An assistant recorded a folder that has the courses in it.
+    nonisolated static func materialsFolderHasTheCourses(course: String) -> String {
+        return "This folder has your courses in it. "
+             + "Choose another folder and move the materials into it, before you remove or back up \(course)."
+    }
+
+    /// Said only if the chooser's greying is ever got round.
+    nonisolated static let materialsFolderInsideACourse: String =
+        "Choose a folder outside your courses. A file kept inside a course can reach the class website."
+
+    /// The same, for the working folder or a folder it is in.
+    nonisolated static let materialsFolderHoldsTheCourses: String =
+        "Choose a folder that does not have your courses in it."
+
     /// The alert's text when a change could not be written, after a second
     /// try (#986; savingSettings.whenAChangeIsWritten).
     nonisolated static let couldNotBeSavedMessage: String =

@@ -190,6 +190,16 @@ nonisolated enum SubjectMenuRules {
         /// A copy of the course is being zipped (#351), or an Undo or Redo is
         /// moving part of it (`WorkspaceModel.copyOrRemovalWaits`).
         var copying: Bool = false
+        /// The course's materials cannot be copied, as the last look found
+        /// (#1257, `backups.materials.greyed`), so no whole copy of it can be
+        /// made: not a backup, and not the archive a removal makes.
+        var materialsHeld: Bool = false
+        /// The course of the selected archive, or one of the selected group's,
+        /// is being restored, so its archive cannot be deleted (#1257).
+        var restoring: Bool = false
+        /// The selected section is the course's only one: removing it removes
+        /// the course.
+        var isTheOnlySection: Bool = false
         /// A deploy of the course is running, from this app or by another
         /// program (#1152).
         var deploying: Bool = false
@@ -244,8 +254,8 @@ nonisolated enum SubjectMenuRules {
         /// The groups cannot be changed: their arrangement cannot be read,
         /// or a newer Plantoir wrote it.
         var groupsCannotChange: Bool = false
-        /// A course of the selected group is busy or open in Obsidian, or
-        /// the group is already being removed.
+        /// A course of the selected group is busy or open in Obsidian, or has
+        /// materials that cannot be copied, or the group is already being removed.
         var groupHeld: Bool = false
     }
 
@@ -383,7 +393,7 @@ nonisolated enum SubjectMenuRules {
             if isLive && !situation.busy {
                 enabled.insert(.keepACopyForReference)
             }
-            if !situation.copying {
+            if !situation.copying && !situation.materialsHeld {
                 enabled.insert(.backUpNow)
             }
         }
@@ -427,10 +437,11 @@ nonisolated enum SubjectMenuRules {
             enabled.insert(.deleteBackup)
         }
         // A group in Archived is deleted whole (#1002, ruling 269.2).
-        if situation.row == .archived || situation.row == .archivedGroup {
+        // Not while the course is being restored: its archive is being read.
+        if (situation.row == .archived || situation.row == .archivedGroup) && !situation.restoring {
             enabled.insert(.deleteArchive)
         }
-        if isCourse && !situation.copying {
+        if isCourse && !situation.copying && !situation.materialsHeld {
             enabled.insert(.removeCourse)
         }
 
@@ -538,7 +549,7 @@ nonisolated enum SubjectMenuRules {
             // withholds "Remove Section N (removing the whole course
             // stays)". Until the HIG sweep (#457) this item was live there,
             // against that contract; Remove Course stays live on one.
-            if isLive && !situation.copying {
+            if isLive && !situation.copying && !(situation.materialsHeld && situation.isTheOnlySection) {
                 enabled.insert(.removeSection)
             }
         }

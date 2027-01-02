@@ -125,7 +125,7 @@ public sealed class FolderRenameButtonsTests : IDisposable
     public void TheBackupPanesRestoreIsDisabledWhileTheCourseIsRenamingAFolder()
     {
         string window = ViewSource("MainWindow.xaml.cs");
-        Assert.Contains("bool enabled = !Sidebar.RestoreWaits(backup.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Backup, backup.CourseCode);", window);
+        Assert.Contains("bool enabled = !Sidebar.RestoreWaits(backup.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Backup, backup.CourseCode) && Sidebar.MaterialsHoldOf(backup.CourseCode) == MaterialsHold.None;", window);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class FolderRenameButtonsTests : IDisposable
     {
         string window = ViewSource("MainWindow.xaml.cs");
         // Drawn through ShowRestorePane since 19b3, so its focus is carried as the backup pane's.
-        Assert.Contains("bool archivedEnabled = !CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses) && !Sidebar.RestoreWaits(item.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode);", window);
+        Assert.Contains("bool archivedEnabled = !CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses) && !Sidebar.RestoreWaits(item.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode) && MaterialsHolds.OnRestoring(item, Workspace.Courses) == MaterialsHold.None;", window);
         Assert.Matches(@"""Restore"", \(\) => Sidebar\.RestoreArchived\(item\),[\s\S]{0,400}?BackupDeleteWording\.DeleteArchiveTitle, \(\) => Sidebar\.DeleteArchive\(item\),\s*actionEnabled: archivedEnabled,", window);
     }
 
@@ -142,7 +142,7 @@ public sealed class FolderRenameButtonsTests : IDisposable
     {
         string sidebar = ViewSource("Views", "SidebarPane.xaml.cs");
         // And while a copy of the course is made or a question asked (RestoreWaits, 873-9b; 873-9d1 scope 3).
-        Assert.Contains("restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);", sidebar);
+        Assert.Contains("restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode) && MaterialsHoldOf(one.CourseCode) == MaterialsHold.None;", sidebar);
         Assert.DoesNotContain("restoreItem.IsEnabled = count == 1;", sidebar);
     }
 
@@ -167,7 +167,10 @@ public sealed class FolderRenameButtonsTests : IDisposable
         string window = ViewSource("MainWindow.xaml.cs");
         int start = window.IndexOf("private bool RestorePaneIsStale()", StringComparison.Ordinal);
         Assert.True(start >= 0, "MainWindow has no RestorePaneIsStale");
-        string stale = window.Substring(start, Math.Min(1200, window.Length - start));
+        // The whole method, to its closing brace, however long it grows (#1257 made it longer), and nothing after it.
+        int end = window.IndexOf("\n    }", start, StringComparison.Ordinal);
+        Assert.True(end > start, "RestorePaneIsStale has no end");
+        string stale = window[start..end];
         Assert.Contains("BackupRestoreEnabled(backup)", stale);
         Assert.Contains("ArchivedRestoreEnabled(item)", stale);
         Assert.Contains("_restorePaneButton?.IsEnabled != enabled", stale);
@@ -223,7 +226,7 @@ public sealed class FolderRenameButtonsTests : IDisposable
             if (File.ReadAllText(file).Contains("CourseActivity.FolderRenameChanged +=", StringComparison.Ordinal))
                 subscribers.Add(Path.GetFileName(file));
         }
-        Assert.Equal(new[] { "AddSectionDialog.cs", "AssistWindow.xaml.cs", "CopyAPageDialog.cs", "CourseSettingsView.Connections.cs", "CourseSettingsView.xaml.cs", "MainWindow.xaml.cs", "SectionDetailView.xaml.cs", "SidebarPane.Menus.cs" },
+        Assert.Equal(new[] { "AddSectionDialog.cs", "AssistWindow.xaml.cs", "CopyAPageDialog.cs", "CourseSettingsView.Connections.cs", "CourseSettingsView.xaml.cs", "MainWindow.xaml.cs", "MaterialsFolderView.cs", "SectionDetailView.xaml.cs", "SidebarPane.Menus.cs" },
                      subscribers.ToArray());
 
         // #1070: Course Settings' curriculum connections follow and let go
@@ -247,6 +250,13 @@ public sealed class FolderRenameButtonsTests : IDisposable
         string letGoBody = copy[letGo..copy.IndexOf("\n    }", letGo, StringComparison.Ordinal)];
         Assert.Contains("CourseActivity.FolderRenameChanged -= FolderRenameChanged;", letGoBody);
         Assert.Contains("_owner.Closed -= OwnerClosed;", letGoBody);
+
+        // #1257: the Materials row, on two pages, follows its window's close
+        // itself, and lets go of everything in the one place.
+        string materials = ViewSource("Views", "MaterialsFolderView.cs");
+        Assert.Equal(1, Count(materials, "CourseActivity.FolderRenameChanged -="));
+        Assert.Contains("_window.Closed += OnWindowClosed;", materials);
+        Assert.Contains("private void OnWindowClosed(object sender, WindowEventArgs args) => Listen(false);", materials);
 
         // #949 E7: Add Section follows the notice; it lets go as the dialog
         // closes, once ShowAsync ends, and as the window that shows it closes.

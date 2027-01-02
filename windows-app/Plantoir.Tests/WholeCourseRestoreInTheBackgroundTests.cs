@@ -9,7 +9,8 @@ namespace Plantoir.Tests;
 /// <c>WorkspaceModel.restoreBackup</c> 2855, whose only <c>await</c> is the
 /// archive at 2905): a whole-course restore makes its archive off the caller's
 /// thread, and only the archive; the three asks and the engine run on the
-/// caller's context. The archive is held open by a gate the test releases
+/// caller's context. The sidebar itself starts the whole restore off the
+/// window's thread, since materials are counted, unpacked and compared too (#1257). The archive is held open by a gate the test releases
 /// (<c>CourseRestorer.WhileArchiving</c>), never by a delay, and the caller is
 /// a single-threaded context of the test's own, standing in for the window's.
 /// </summary>
@@ -205,6 +206,39 @@ public sealed class WholeCourseRestoreInTheBackgroundTests : IDisposable
         }
     }
 
+    // MARK: - Functions: a quit meanwhile
+
+    /// <summary>
+    /// #1257: while the course is zipped first, a quit asks about that copy and
+    /// does not wait; once it is made, the quit waits for the rest of the
+    /// restore, and the restore's end wakes it.
+    /// </summary>
+    [Fact]
+    public async Task AQuitAsksAboutTheCopyAndWaitsForTheRestOfTheRestore()
+    {
+        HoldTheArchive(out TaskCompletionSource entered, out TaskCompletionSource gate);
+        bool heldAfterTheCopy = false;
+        bool endedAtOnce = true;
+        Task? theQuitsWait = null;
+        CourseRestorer.JustAfterTheArchive = () =>
+        {
+            heldAfterTheCopy = CourseActivity.ARestoreHoldsAQuit(Folder, Code) && CourseActivity.AnyRestoreHoldsAQuit();
+            theQuitsWait = CourseActivity.WhenNoRestoreHoldsAQuit();
+            endedAtOnce = theQuitsWait.IsCompleted;
+        };
+        Task<RestoreSwap.Restored> restore = Task.Run(RestoreAsync);
+        await entered.Task.WaitAsync(Deadline);
+        bool heldWhileZipping = CourseActivity.AnyRestoreHoldsAQuit() || CourseActivity.ARestoreHoldsAQuit(Folder, Code);
+        gate.SetResult();
+        await restore.WaitAsync(Deadline);
+
+        Assert.False(heldWhileZipping, "the quit waits for a copy it has just asked about");
+        Assert.True(heldAfterTheCopy, "a quit would land between the copy and the end of the restore");
+        Assert.False(endedAtOnce, "the quit's wait does not wait");
+        await theQuitsWait!.WaitAsync(Deadline);
+        Assert.False(CourseActivity.AnyRestoreHoldsAQuit());
+    }
+
     // MARK: - Functions: the door, read from its source (the views are not in this project)
 
     private static string Sidebar() =>
@@ -229,7 +263,7 @@ public sealed class WholeCourseRestoreInTheBackgroundTests : IDisposable
     {
         string body = DoorBody();
         Assert.Matches(@"^\s*(//[^\n]*\n\s*)*string\? askedIn = Workspace\.WorkspacePath;\s*if \(askedIn is null \|\| RestoreWaits\(item\.CourseCode\)\) return;", body);
-        Assert.Matches(@"try\s*\{\s*lock \(_zipping\) _zipping\.Add\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);\s*restored = await CourseRestorer\.RestoreWholeCourse\(", body);
+        Assert.Matches(@"try\s*\{\s*lock \(_zipping\) _zipping\.Add\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);\s*restored = await Task\.Run\(\(\) => CourseRestorer\.RestoreWholeCourse\(", body);
         Assert.Matches(@"finally\s*\{\s*lock \(_zipping\) _zipping\.Remove\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);\s*\}", body);
         Assert.True(body.IndexOf("RestoreWaits(", StringComparison.Ordinal) < body.IndexOf("_zipping.Add(", StringComparison.Ordinal),
             "the door marks the course before it asks whether a copy is already being made");
@@ -242,10 +276,10 @@ public sealed class WholeCourseRestoreInTheBackgroundTests : IDisposable
         string sidebar = Sidebar();
         int adds = System.Text.RegularExpressions.Regex.Matches(sidebar, @"_zipping\.Add\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);").Count;
         int removes = System.Text.RegularExpressions.Regex.Matches(sidebar, @"_zipping\.Remove\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);").Count;
-        // Back Up Now, Restore Section N, the whole course, and Restore from Archive (#1162).
-        Assert.Equal(4, adds);
-        Assert.Equal(4, removes);
-        Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(sidebar, @"_zipping\.Add\(").Count);
+        // Back Up Now, Remove Course (#1257), Restore Section N, the whole course, and Restore from Archive (#1162).
+        Assert.Equal(5, adds);
+        Assert.Equal(5, removes);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(sidebar, @"_zipping\.Add\(").Count);
         string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs"));
         Assert.Contains("SidebarPane.CopyMarkChanged += ActivityChanged;", window);
         Assert.Contains("SidebarPane.CopyMarkChanged += RestorePaneChanged;", window);
@@ -257,7 +291,7 @@ public sealed class WholeCourseRestoreInTheBackgroundTests : IDisposable
     [Fact]
     public void AllBackupsRestoreReadsRestoreWaits()
     {
-        Assert.Contains("restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);", Sidebar());
+        Assert.Contains("restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode) && MaterialsHoldOf(one.CourseCode) == MaterialsHold.None;", Sidebar());
     }
 
     /// <summary>

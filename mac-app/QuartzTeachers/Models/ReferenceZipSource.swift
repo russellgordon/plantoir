@@ -365,7 +365,8 @@ nonisolated enum ReferenceZipSource {
         }
         var folders: [URL] = []
         for entry in entries {
-            if entry.lastPathComponent == ReferenceZipSource.finderResourceFolder {
+            if entry.lastPathComponent == ReferenceZipSource.finderResourceFolder
+                || entry.lastPathComponent == MaterialsInAZip.nameInTheZip {
                 continue
             }
             folders.append(entry)

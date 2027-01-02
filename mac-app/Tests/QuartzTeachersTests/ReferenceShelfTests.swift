@@ -804,7 +804,7 @@ final class ReferenceShelfTests: XCTestCase {
         let item: ArchivedItem = ArchivedItem(
             courseCode: "ICS3U-2025", sectionNumber: nil, archivedAt: Date(), fileURL: archiveURL
         )
-        try CourseRestorer.restore(item, coursesDirectoryURL: coursesDirectoryURL, courses: [])
+        try await CourseRestorer.restore(item, coursesDirectoryURL: coursesDirectoryURL, courses: [])
         let entries: [ReferenceShelf.Entry] = [
             ReferenceShelf.Entry(folderName: "ICS3U-2025", displayCode: "ICS3U", schoolYear: 2025),
         ]

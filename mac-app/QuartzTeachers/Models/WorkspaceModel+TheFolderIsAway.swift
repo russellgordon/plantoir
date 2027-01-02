@@ -113,9 +113,15 @@ extension WorkspaceModel {
 
     /// Says that the folder is away, in this window's alert.
     func say(_ away: FolderThatIsAway, goingOnWith command: @escaping @MainActor () -> Void) {
+        say(StoppedChange.theFolderIsAway(away), goingOnWith: command)
+    }
+
+    /// Says what stopped a command, in the same alert of the window: the
+    /// working folder, or a course's materials (#1257).
+    func say(_ stopped: StoppedChange, goingOnWith command: @escaping @MainActor () -> Void) {
         commandWaitingForTheFolder = command
         goesOnWhenTheMessageHasClosed = false
-        commandStoppedByTheFolder = StoppedChange.theFolderIsAway(away)
+        commandStoppedByTheFolder = stopped
     }
 
     /// Cancel, or OK.

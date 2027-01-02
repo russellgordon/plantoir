@@ -17,6 +17,9 @@ struct CourseSettingsView: View {
     /// its own, as a test that draws it alone wants.
     var session: CourseSettingsSession? = nil
 
+    /// Which assistants are set up. A test hands in its own.
+    var presence: OutsideAssistantPresence = OutsideAssistantPresence.shared
+
     /// The session used when none was handed in.
     @State var ownSession: CourseSettingsSession = CourseSettingsSession()
 
@@ -257,6 +260,13 @@ struct CourseSettingsView: View {
                 // What a printed handout carries in its corners (#454).
                 Section {
                     PrintSettingsView(configuration: configuration, displayedCourseCode: course.displayCode)
+                    if MaterialsFolder.rowIsShown(for: course, presence: presence) {
+                        MaterialsFolderView(course: course, session: settingsSession, folderIsAway: folderIsAway)
+                            // Another working folder's course with the same
+                            // code keeps the page, and has other courses to
+                            // grey.
+                            .id(course.directoryURL)
+                    }
                 } header: {
                     FormSectionHeader(CourseSettingsWording.printingHeader)
                 }

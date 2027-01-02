@@ -40,7 +40,7 @@ final class CourseRestorerTests: XCTestCase {
         XCTAssertEqual(course.sectionNumbers, [2], "Archiving takes the section out of the settings")
 
         let item = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "IZN2O"))
-        try CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [course])
+        try await CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [course])
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: course.sectionDirectoryURL(forSection: 1).appendingPathComponent("index.md").path),
                       "The section's content should be back")
@@ -58,7 +58,7 @@ final class CourseRestorerTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: course.directoryURL.path))
 
         let item = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "IZN2O"))
-        try CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [])
+        try await CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [])
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: course.directoryURL.appendingPathComponent("course_config.json").path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: course.directoryURL.appendingPathComponent("section1/index.md").path))
@@ -72,7 +72,10 @@ final class CourseRestorerTests: XCTestCase {
         let archiveURL: URL = try await CourseArchiver.archiveAndRemoveSection(1, from: course, coursesDirectoryURL: coursesURL)
         let item = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "IZN2O"))
 
-        XCTAssertThrowsError(try CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [])) { error in
+        do {
+            try await CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [])
+            XCTFail("restored")
+        } catch {
             let message: String = (error as? LocalizedError)?.errorDescription ?? ""
             XCTAssertTrue(message.contains("Restore the course first"), "Got: \(message)")
         }
@@ -90,7 +93,12 @@ final class CourseRestorerTests: XCTestCase {
         try "# new work".write(to: course.sectionDirectoryURL(forSection: 1).appendingPathComponent("index.md"), atomically: true, encoding: .utf8)
 
         let item = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "IZN2O"))
-        XCTAssertThrowsError(try CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [course]))
+        do {
+            try await CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [course])
+            XCTFail("restored")
+        } catch {
+            // Refused, as it must be.
+        }
 
         let survived: String = try String(contentsOf: course.sectionDirectoryURL(forSection: 1).appendingPathComponent("index.md"), encoding: .utf8)
         XCTAssertEqual(survived, "# new work", "Newer work must not be overwritten")
@@ -107,7 +115,10 @@ final class CourseRestorerTests: XCTestCase {
         try FileManager.default.createDirectory(at: course.directoryURL, withIntermediateDirectories: true)
 
         let item = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "IZN2O"))
-        XCTAssertThrowsError(try CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [])) { error in
+        do {
+            try await CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [])
+            XCTFail("restored")
+        } catch {
             let message: String = (error as? LocalizedError)?.errorDescription ?? ""
             XCTAssertEqual(message, RestoreWholeCourseWording.folderInTheWay(course: "IZN2O"))
         }

@@ -196,6 +196,8 @@ enum CourseActivity {
         @ObservationIgnored var startOfYearRuns: [StartOfYearRunRecord] = []
         /// Whoever waits for every such Go run to end: the quit (#912 pm-7).
         @ObservationIgnored var startOfYearWaiters: [CheckedContinuation<Void, Never>] = []
+        /// Whoever waits for restores of whole courses to end: the quit (#1257).
+        @ObservationIgnored var restoreWaiters: [CheckedContinuation<Void, Never>] = []
     }
 
     // MARK: - Stored properties
@@ -453,6 +455,40 @@ enum CourseActivity {
         }
         store.activeRestores = remaining
         WorkLeaseRegistry.reconcile()
+        wakeWhoeverWaitsForARestore()
+    }
+
+    /// Whether a quit waits for the restore of a whole course, in any window
+    /// (#1257): it runs off the main actor, so a quit could land in the middle
+    /// of it. Not while the copy of the course as it is is being zipped: the
+    /// quit asks about that copy, as about any other, and nothing has moved.
+    static var anyRestoreHoldsAQuit: Bool {
+        for restore in store.activeRestores {
+            if !courseIsBeingCopied(folderPath: restore.folderPath, courseCode: restore.courseCode) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Waits until no restore holds a quit: the quit path, as
+    /// `waitForEveryFolderRenameSwap` is for a rename. Woken by `endRestore`,
+    /// an event, and asks again, since another restore may be under way.
+    static func waitForEveryRestore() async {
+        while anyRestoreHoldsAQuit {
+            await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in
+                store.restoreWaiters.append(waiter)
+            }
+        }
+    }
+
+    /// Wakes whoever waits in `waitForEveryRestore`: each asks again.
+    private static func wakeWhoeverWaitsForARestore() {
+        let waiters: [CheckedContinuation<Void, Never>] = store.restoreWaiters
+        store.restoreWaiters = []
+        for waiter in waiters {
+            waiter.resume()
+        }
     }
 
     /// Whether any Rename folder has begun its check and swap, in any window
@@ -1315,6 +1351,7 @@ enum CourseActivity {
         for waiter in startOfYearWaiters {
             waiter.resume()
         }
+        wakeWhoeverWaitsForARestore()
         WorkLeaseRegistry.reconcile()
     }
 }

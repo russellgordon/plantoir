@@ -53,6 +53,15 @@ extension WorkspaceModel {
         return false
     }
 
+    /// Whether Delete on a group in Archived is grey: it is for any one of
+    /// its archives.
+    func deleteArchivedGroupWaits(_ group: ArchivedGroup) -> Bool {
+        for item in group.items where deleteArchiveWaits(item) {
+            return true
+        }
+        return folderIsAway
+    }
+
     /// Restore on a group in Archived: the group and every course still in
     /// it come back, in one step. Nothing is asked; Edit ▸ Undo puts all of
     /// it back in Archived.
@@ -126,6 +135,13 @@ extension WorkspaceModel {
             refreshReferenceShelf()
             return
         }
+        var told: [(course: String, news: MaterialsNews)] = []
+        for one in landed {
+            if let news = one.materialsNews {
+                told.append((course: one.item.courseCode, news: news))
+            }
+        }
+        sayOfMaterials(told, title: RestoreWholeCourseWording.restoredTitle(course: group.title))
         // Course Settings typed in another course stay as they were typed.
         reloadCourses(keepingUnsavedEdits: true)
         refreshReferenceShelf()
@@ -234,5 +250,6 @@ extension WorkspaceModel {
         }
         situation.row = .archivedGroup
         situation.structuralHold = restoreArchivedGroupWaits(group)
+        situation.restoring = deleteArchivedGroupWaits(group)
     }
 }

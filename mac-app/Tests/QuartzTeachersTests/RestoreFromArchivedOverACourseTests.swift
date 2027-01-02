@@ -143,14 +143,9 @@ final class RestoreFromArchivedOverACourseTests: XCTestCase {
         return (workspace: workspace, item: try XCTUnwrap(workspace.archivedItems.first))
     }
 
-    /// Restore pressed, and waited for: a swap runs in a task of its own.
+    /// Restore pressed, and waited for: it runs in a task of its own.
     func pressRestore(_ item: ArchivedItem, in workspace: WorkspaceModel) async {
-        if CourseRestorer.courseToMoveToArchived(item, courses: workspace.courses) != nil
-            || CourseRestorer.sectionToMoveToArchived(item, courses: workspace.courses) != nil {
-            await workspace.restoreOverWhatIsThere(item)
-        } else {
-            workspace.restore(item)
-        }
+        await workspace.restore(item)?.value
     }
 
     func text(_ url: URL) -> String {
@@ -209,7 +204,7 @@ final class RestoreFromArchivedOverACourseTests: XCTestCase {
                 try makeAFolderThatIsNoCourse()
                 workspace.reloadCourses()
                 XCTAssertEqual(row["does"] as? String, "refusesAFolderInTheWay", name)
-                try checkAFolderInTheWay(item, in: workspace, says: try XCTUnwrap(row["says"] as? String, name))
+                try await checkAFolderInTheWay(item, in: workspace, says: try XCTUnwrap(row["says"] as? String, name))
                 continue
             }
             let moves: Bool = CourseRestorer.courseToMoveToArchived(item, courses: workspace.courses) != nil
@@ -299,12 +294,12 @@ final class RestoreFromArchivedOverACourseTests: XCTestCase {
     /// Restore refused by a folder with the course's name (ruling 217.3): one
     /// alert, its own title and message, with that folder for Show in Finder;
     /// nothing changed, and one line on the trail.
-    func checkAFolderInTheWay(_ item: ArchivedItem, in workspace: WorkspaceModel, says: String) throws {
+    func checkAFolderInTheWay(_ item: ArchivedItem, in workspace: WorkspaceModel, says: String) async throws {
         let wording: [String: Any] = try XCTUnwrap(try RestoreWholeCourseContractTests.block()["wording"] as? [String: Any])
         let title: String = try XCTUnwrap(wording[says + "Title"] as? String).replacingOccurrences(of: "{CODE}", with: "ICS3U")
         let message: String = try XCTUnwrap(wording[says] as? String).replacingOccurrences(of: "{CODE}", with: "ICS3U")
 
-        workspace.restore(item)
+        await workspace.restore(item)?.value
 
         XCTAssertNil(workspace.restoreProblem, "one alert, not two")
         XCTAssertEqual(workspace.backupProblemTitle, title)
@@ -388,7 +383,7 @@ final class RestoreFromArchivedOverACourseTests: XCTestCase {
             XCTAssertEqual(workspace.isASectionWithoutItsCourse(item), row["says"] != nil, name)
             if !canBePressed {
                 XCTAssertEqual(row["says"] as? String, "sectionNeedsItsCourse", name)
-                workspace.restore(item)
+                await workspace.restore(item)?.value
                 XCTAssertEqual(workspace.restoreProblem, RestoreWholeCourseWording.sectionNeedsItsCourse(course: "ICS3U"), name)
                 XCTAssertTrue(archivedFileNames().contains(item.fileURL.lastPathComponent), name)
                 continue

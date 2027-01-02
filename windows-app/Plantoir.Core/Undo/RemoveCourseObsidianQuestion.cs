@@ -75,7 +75,7 @@ public static class RemoveCourseObsidianQuestion
     /// <summary>The sequence for the sidebar, with the rename's own Obsidian calls (nothing is repointed: the folder is taken out).</summary>
     public static Task<Ended> AskThenRemoveAsync(string courseFolder, IReadOnlyList<string> openVaultPaths, string course, Func<Task<bool>> ask,
                                                  Func<Task> quit, Func<bool> stillRunning, Func<IReadOnlyList<string>, Task> reopen,
-                                                 Func<bool> stillHere, Action remove, Action<string> trail)
+                                                 Func<bool> stillHere, Func<Task> remove, Action<string> trail)
     {
         UndoObsidianHold.Request request = new(0, UndoObsidianHold.Question.RemoveCourse, courseFolder, null, openVaultPaths);
         var calls = new UndoObsidianHold.ObsidianCalls(quit, stillRunning, (_, _) => { }, reopen);
@@ -91,15 +91,15 @@ public static class RemoveCourseObsidianQuestion
     /// <param name="stillHere">Whether the window still shows the working folder the question was asked in: judged after the yes, before Obsidian is quit.</param>
     internal static async Task<Ended> AskThenRemoveAsync(UndoObsidianHold.Request request, string course, Func<Task<bool>> ask,
                                                          UndoObsidianHold.ObsidianCalls calls, Func<bool> stillHere,
-                                                         Action remove, Action<string> trail)
+                                                         Func<Task> remove, Action<string> trail)
     {
         if (!await ask()) return Ended.Cancelled;
         UndoObsidianHold.Held<bool> held = await UndoObsidianHold.ClosingObsidianAsync(
             request, calls, () => Task.FromResult(stillHere()),
-            () =>
+            async () =>
             {
-                remove();
-                return Task.FromResult(true);
+                await remove();
+                return true;
             },
             worked => worked);
         switch (held.Kind)

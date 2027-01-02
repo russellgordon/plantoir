@@ -20,6 +20,7 @@ keywords:
 - test files
 - where is my test
 - handouts folder
+- materials folder
 - Claude
 - Codex
 - GitHub Copilot
@@ -34,12 +35,12 @@ Plantoir needs no assistant, and nothing on this page is needed to use it. This 
 1. In the sidebar, select the course. Choose {{menu:courseReviseWithClaude}}, {{menu:courseReviseWithCodex}} or {{menu:courseReviseWithCopilot}}. A terminal window opens with the assistant started and connected to Plantoir. You type no command.
 2. Ask for a unit test, in your own words. You can also ask for more than one version of it, a practice test, or a quiz for marks with a marking guide.
 3. Check what the assistant shows you first. It asks for the day-by-day list of what was taught, or reads it from the section's class pages, and shows the list back to you. The test is built from that list.
-4. Say where to keep the files. The first time, the assistant asks where this course's handouts should go. It should be a folder of its own outside the course. One example is a folder named handouts in your Documents folder, with a folder for the course inside it. The assistant remembers your answer for the course, and says the folder back each time it uses it.
+4. Read where it keeps the files. They go in the course's materials folder, such as ICS3U Materials. It is in your working folder, beside the folder named `courses`. The assistant makes the folder when it is first needed, and says which folder it uses each time. To use another one, see [Make a handout with an assistant](page:handouts-with-assistant).
 5. Read what it reports at the end. The assistant tells you where the test's folder is, what was checked and by whom, and anything still open.
 
 ## What is in the test's folder
 
-Each test has a folder of its own, named for the test, inside the handouts folder.
+Each test has a folder of its own, named for the test, inside the materials folder.
 
 {{picture:test-authoring-1}}
 alt: A unit test's folder in Finder, with the test paper, its solutions and the marking guide marked.
@@ -67,10 +68,10 @@ Two kinds of copy are allowed.
 - **Into a unit plan.** If the unit has a unit plan, each version's PDF may be copied into the plan's own folder. Each solutions PDF may be copied into the plan's Answer Keys folder. A plan is never part of a class website. The marking guide and the kit are not copied. See [Share a unit plan with a colleague](page:share-plan).
 - **A practice test, onto the class website.** Its PDF, and only its PDF, may be copied into the course's Media folder and linked from a page. Its full solutions may go too, if you decide so. The solutions of the test itself never do, even after every student has written it.
 
-The assistant does this work, not Plantoir. Look in the handouts folder and in the course yourself to see that the files are where you expect.
+The assistant does this work, not Plantoir. Look in the materials folder and in the course yourself to see that the files are where you expect.
 
 ## If it does not work
 
 - **The assistant's item is greyed under Revise With.** That assistant is not set up on this {{machine}}. See [Set up an assistant's command-line tool](page:set-up-assistant).
-- **The assistant asks again where the handouts go.** It asks again on another computer, or when the folder has been renamed.
-- **You cannot find the test.** Ask the assistant where the test's folder is. It is in the handouts folder you chose, not in the course.
+- **The assistant asks where the materials go.** The folder it used has been renamed or moved, or is not on this {{machine}}.
+- **You cannot find the test.** Ask the assistant where the test's folder is. It is in the course's materials folder, not in the course.

@@ -39,6 +39,10 @@ A backup is a copy of a whole course, saved at one moment. You can make one when
 
 The backup is listed under {{control:sidebarBackupsGroup}} in the sidebar, and that group opens. A backup holds the whole course, with its Media folder. You can back up a course while its preview is running.
 
+{{assistant}}
+The backup also holds a copy of the materials an assistant made for the course. The backups Plantoir makes by itself do not. The materials count toward the space that backups may use.
+{{/assistant}}
+
 Making a backup changes nothing in the course, so {{menu:editUndo}} does not list it. To be rid of a backup, delete it.
 
 ## The backups Plantoir makes by itself
@@ -228,8 +232,14 @@ The alert says what your backups use and what the limit is. Press {{control:back
 ## If it does not work
 
 - **{{menu:courseBackUpNow}} is greyed.** A copy of that course is already being saved. Wait until it has finished.
+{{assistant}}
+- **{{menu:courseBackUpNow}} is greyed, and no copy is being saved.** The drive that holds the materials an assistant made for the course may not be connected. See [Make a handout with an assistant](page:handouts-with-assistant).
+{{/assistant}}
 - **{{menu:courseRestoreFromBackup}} or {{menu:courseDeleteBackup}} is greyed.** Select a backup's row in the sidebar first.
 - **{{menu:courseRestoreFromBackup}} is greyed with a backup's row selected.** Wait until the copy or rename under way in that course has finished.
+{{assistant}}
+- **{{menu:courseRestoreFromBackup}} is greyed with a backup's row selected, and nothing is at work on the course.** The drive that holds the materials an assistant made for the course may not be connected. See [Make a handout with an assistant](page:handouts-with-assistant).
+{{/assistant}}
 - **An alert says the course was left as it was.** The restore could not start or finish, and nothing in the course changed. The alert gives the reason, such as a locked file or too little free space. Put that right, then restore again.
 - **An alert says the course was restored, but some pictures are missing.** It lists them. Wait until the working folder has finished syncing, then restore the same backup again. Or copy those pictures into Media yourself.
 - **An alert says Plantoir could not finish tidying up after an earlier restore.** The course was not restored, and nothing was changed. A program that syncs your files may have some of them open. Wait a moment, then press {{control:restoreNotTidiedTryAgain}}.

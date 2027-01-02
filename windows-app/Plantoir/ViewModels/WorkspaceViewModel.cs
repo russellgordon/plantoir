@@ -579,6 +579,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
                 App.LogDiagnostic($"WorkspaceViewModel.Reload: DiscoverCourses found {Courses.Count} courses");
                 ArchivedItems = Workspace.FindArchivedItems(_state.FolderPath);
                 BackupItems = Workspace.FindBackups(_state.FolderPath);
+                MaterialsHolds.LookAtAll(Courses, ArchivedItems);   // #1257
                 // Reference courses, on every read of the folder and never on
                 // a timer (#241/#244): sweep an unfinished import's leftovers,
                 // lock again what came unlocked, turn off any deploy one still

@@ -245,6 +245,7 @@ public static class OneSectionRestore
             foreach (var entry in archive.Entries)
             {
                 string name = entry.FullName.Replace('\\', '/');
+                if (MaterialsInAZip.IsAmongThem(name)) continue;
                 string[] parts = name.Split('/', StringSplitOptions.RemoveEmptyEntries);
                 if (parts.Length == 2 && parts[1] == "course_config.json" && !name.EndsWith('/')) settings = entry;
                 // "ICS3U/section2/" (the folder's own entry) or anything inside

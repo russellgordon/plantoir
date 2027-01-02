@@ -340,7 +340,10 @@ public sealed class RemoveAndRestoreAskNothingTests : IDisposable
         const string rereading = "private static void ReadTheCoursesAgain(string? folder) =>\n"
             + "        UndoResultShown.ShowTheResult(folder, null, null, null, WorkspaceViewModel.WindowModels);";
         Assert.Equal(2, edit.Split(rereading).Length);
-        Assert.Equal(2, edit.Split("ReadTheCoursesAgain(choice.WorkingFolder)").Length);
+        // After Edit > Undo, and after the assistant's "undo that", each handed
+        // to the question about the new website; named nowhere else but where it is made.
+        Assert.Equal(3, edit.Split("new OfferToDeployHere(this),\n                                                                   () => ReadTheCoursesAgain(choice.WorkingFolder));").Length);
+        Assert.Equal(4, edit.Split("ReadTheCoursesAgain(").Length);
         string[] undoCalls = edit.Replace(rereading, "").Split(shows)[1..];
         Assert.NotEmpty(undoCalls);
         Assert.All(undoCalls, call =>
@@ -360,7 +363,7 @@ public sealed class RemoveAndRestoreAskNothingTests : IDisposable
         Assert.Equal(2, remove.Split("new ContentDialog").Length);
         Assert.True(remove.IndexOf("RemoveCourseObsidianQuestion.Asks(", StringComparison.Ordinal) < remove.IndexOf("new ContentDialog", StringComparison.Ordinal));
         Assert.Contains("ShowRemoved(removal, course, stoppedWithIt);", remove);
-        Assert.Contains("ShowRemoved(removal, course, removal.Run(course, coursesDirectory));", remove);
+        Assert.Contains("ShowRemoved(removal, course, deploysTurnedOff);", remove);
 
         string restore = Method(sidebar, "private async Task RestoreFromTheArchive(ArchivedItem item)");
         Assert.DoesNotContain("ContentDialog", restore);

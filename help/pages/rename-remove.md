@@ -126,6 +126,9 @@ The same message comes up for a club, with the club's name in it.
 - **Plantoir says the course or section could not be removed, because another change is still being made.** Nothing was changed. The message ends: {{say:shared-rules#undo.wording.refusedForAnotherChange.waitAMoment}}
 - **An alert says a scheduled deploy may still run.** Plantoir could not turn off a deploy that was scheduled under the old code. It may still try to deploy under that code. After the scheduled time, look at the section's website, and deploy the section yourself if you need to.
 - **{{menu:removeCourse}} or {{menu:removeSection}} is greyed.** A copy of the course is being saved. Wait until it has finished. A section of a reference course cannot be removed.
+{{assistant}}
+- **{{menu:removeCourse}}, or {{menu:removeSection}} on a course's only section, is greyed, and no copy is being saved.** The drive that holds the materials an assistant made for the course may not be connected. See [Make a handout with an assistant](page:handouts-with-assistant).
+{{/assistant}}
 
 {{assistant}}
 {{menu:courseRename}} is also greyed while Claude, Codex or GitHub Copilot is open on the course from Plantoir. Finish with the assistant first.

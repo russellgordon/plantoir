@@ -480,9 +480,8 @@ private struct NetlifyNote: View {
     }
 }
 
-/// The deploy folder's trail, Choose… beside it, and what is said under it —
-/// shared between the primary destination's detail block and an additional
-/// local-folder target's. Never a text field (#986).
+/// The deploy folder's row, shared between the primary destination's detail
+/// block and an additional local-folder target's. Never a text field (#986).
 private struct LocalFolderDetailFields: View {
 
     // MARK: - Stored properties
@@ -502,38 +501,16 @@ private struct LocalFolderDetailFields: View {
     // MARK: - Body
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            LabeledContent("Folder") {
-                HStack {
-                    if shown.trail != .none {
-                        FinderPathBarView(
-                            folderURL: URL(fileURLWithPath: shown.path),
-                            lastCrumbIsQuestioned: shown.trail == .questioned,
-                            identifier: trailIdentifier
-                        )
-                        // A form greys a row's value; this is the working
-                        // folder's trail, drawn as it is there.
-                        .foregroundStyle(Color.primary)
-                    }
-                    Button("Choose…") {
-                        choose()
-                    }
-                    .accessibilityIdentifier(chooseIdentifier)
-                }
-            }
-            if let line = shown.line {
-                Text(line)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier(problemIdentifier)
-            } else {
-                ExampleCaption("Each section deploys into its own subfolder here — section1, section2 — and only changed files are copied. Upload the folder to your web host however you prefer (e.g. over SFTP). Netlify isn’t involved.")
-            }
-        }
-        .onChange(of: path, initial: true) { _, newPath in
-            DeployFolderLooks.shared.look(atFolder: newPath)
-        }
-        .modifier(LooksAgainAtDeployFolders {
-            DeployFolderLooks.shared.look(atFolder: path)
-        })
+        ChosenFolderRow(
+            label: "Folder",
+            path: path,
+            trail: shown.trail,
+            line: shown.line,
+            caption: "Each section deploys into its own subfolder here — section1, section2 — and only changed files are copied. Upload the folder to your web host however you prefer (e.g. over SFTP). Netlify isn’t involved.",
+            chooseIdentifier: chooseIdentifier,
+            trailIdentifier: trailIdentifier,
+            problemIdentifier: problemIdentifier,
+            choose: choose
+        )
     }
 }

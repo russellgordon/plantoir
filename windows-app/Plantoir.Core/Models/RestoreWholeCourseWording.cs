@@ -197,6 +197,14 @@ public static class RestoreWholeCourseWording
     /// <summary><c>restoredTitle</c>: the title of the alert a restore that worked shows when it kept files (873-9a).</summary>
     public static string RestoredTitle(string course) => $"{course} is restored.";
 
+    /// <summary>The same for the courses an Undo or a Redo brought back together (the mac's <c>restoredTitle(courses:)</c>).</summary>
+    public static string RestoredTitle(IReadOnlyList<string> courses) =>
+        courses.Count == 1 ? RestoredTitle(courses[0]) : $"{ListOf(courses)} are restored.";
+
+    /// <summary>"ICS3U", "ICS3U and ADA1O".</summary>
+    public static string ListOf(IReadOnlyList<string> courses) =>
+        courses.Count < 2 ? string.Concat(courses) : string.Join(", ", courses.Take(courses.Count - 1)) + " and " + courses[^1];
+
     /// <summary>
     /// What a restore that worked tells the teacher about what it kept, or
     /// null when it kept nothing (the mac's <c>WholeCourseRestore.sentenceForWhatWasKept</c>):
@@ -212,8 +220,24 @@ public static class RestoreWholeCourseWording
             sentences.Add(KeptWhatWasInTheFolder(course, whole));
         if (restored.KeptWhatTheArchiveMayNotHoldAt is { } some)
             sentences.Add(KeptWhatTheArchiveMayNotHold(course, some));
+        if (restored.Materials is { } materials)
+            sentences.Add(materials.Sentence);
         return sentences.Count == 0 ? null : string.Join("\n\n", sentences);
     }
+
+    // course-management.json → backups.materials.wording (#1257)
+
+    /// <summary><c>putInstead</c>: the materials could not go back where they were.</summary>
+    public static string MaterialsPutInstead(string folder) =>
+        $"Its materials are now in the folder “{folder}” in your working folder, because the folder they were in could not be used.";
+
+    /// <summary><c>archivePage</c>: on the page of an archive whose materials a restore would not bring back, in place of its usual line.</summary>
+    public static string ArchiveHoldsOtherMaterials(string folder) =>
+        $"This archive holds materials that are not in the folder “{folder}”, or older versions of them. To get them, rename that folder, then restore this archive again. The course as it is now then moves to Archived.";
+
+    /// <summary><c>archiveKept</c>: the materials folder was there and was kept, and the archive holds more.</summary>
+    public static string MaterialsArchiveKept(string folder) =>
+        $"The folder “{folder}” was still there, so it was kept as it is. The archive holds other or older materials, so it is still in Archived.";
 
     /// <summary><c>picturesMissingTitle</c>: the title of the dialog a restore that could not find some pictures shows (Russell's rounds 5 and 6 of 2026-12-12).</summary>
     public const string PicturesMissingTitle = "The course was restored, but some pictures are missing.";

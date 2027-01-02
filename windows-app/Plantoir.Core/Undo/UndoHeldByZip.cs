@@ -115,9 +115,13 @@ internal static class UndoHeldByZip
         return false;
     }
 
+    /// <summary>A test's answer for a zip's identity, or null to read it; nothing in the product sets it.</summary>
+    [ThreadStatic] internal static Func<string, UndoHeldByAnswer?>? IdentityInATest;
+
     /// <summary>One zip judged by its identity alone, never opened.</summary>
     internal static UndoHeldByAnswer IdentityAnswer(string root, string zip, UndoTrashIdentity recorded)
     {
+        if (IdentityInATest?.Invoke(zip) is { } given) return given;
         UndoIdentityReading found = UndoFileIdentity.ReadingAt(UndoDoor.FullPath(root, zip));
         switch (found.Kind)
         {
@@ -379,20 +383,29 @@ internal static class UndoHeldByZip
     /// <c>heldBy</c>'s zip, and the zip at the <c>from</c> of the step's own
     /// move of it (#949 E3g, Round 37 number 11: a removal's archive, held
     /// there while its removal is undone). A zip anywhere else is the
-    /// teacher's and is never deleted here.
+    /// teacher's and is never deleted here. Nor is one that holds a course's
+    /// materials that are nowhere else: it goes back to Archived (#1257;
+    /// <c>course-management.json</c> → <c>backups.materials.afterUndo</c>).
     /// </summary>
     /// <param name="neverWhollyMade">The step failed, was rolled back or was interrupted: a zip at its move's <c>from</c> in the held place was never listed for it, so it is renamed back to <c>heldBy</c>'s zip (listed under Archived, as a refused removal's archive always was), never deleted (the mac's <c>putBack</c>).</param>
     /// <param name="namedByANewerStep">True for a held zip a NEWER step in the list's files (on the list or not) names by heldBy: it is never put back, whatever order the steps are released in (#949 E3g2's low; that step's own release deletes it, S1).</param>
-    internal static void ReleaseZipsInTheHeldPlace(UndoStep step, string root, IReadOnlySet<string>? namedOnTheList = null, bool neverWhollyMade = false, Func<string, bool>? namedByANewerStep = null)
+    /// <param name="seen">What <see cref="UndoJournal.LookAtTheMaterialsHeld"/> compared before the list was locked, by the zip's place. A zip of materials it does not name goes back to Archived.</param>
+    internal static void ReleaseZipsInTheHeldPlace(UndoStep step, string root, IReadOnlySet<string>? namedOnTheList = null, bool neverWhollyMade = false, Func<string, bool>? namedByANewerStep = null,
+                                                   IReadOnlyDictionary<string, Plantoir.Core.Models.MaterialsSeen>? seen = null)
     {
+        // First, wherever in the step its move is: one still there after that
+        // was not deleted, for a reason that holds below too.
+        var teachersArchives = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (UndoOp op in step.Ops)
         {
-            if (AnArchiveItsMoveHolds(op) is { } archive)
-            {
-                ReleaseAnArchive(archive, step, root, namedOnTheList, neverWhollyMade, namedByANewerStep);
-                continue;
-            }
-            UndoReplaceContents.ReleaseZipsInTheHeldPlace(op, root, namedOnTheList, step, neverWhollyMade, namedByANewerStep);
+            if (AnArchiveItsMoveHolds(op) is not { } archive) continue;
+            ReleaseAnArchive(archive, step, root, namedOnTheList, neverWhollyMade, namedByANewerStep);
+            teachersArchives.Add(archive.HeldAt);
+        }
+        foreach (UndoOp op in step.Ops)
+        {
+            if (AnArchiveItsMoveHolds(op) is not null) continue;
+            UndoReplaceContents.ReleaseZipsInTheHeldPlace(op, root, namedOnTheList, step, neverWhollyMade, namedByANewerStep, teachersArchives);
             // A deploy's folder leg keeps what it replaced in a folder of its
             // own in the held place (#1071 D2b, the mac's D3a), made by
             // deploy.ps1 --keep-replaced-in for that step alone: it goes with it.
@@ -407,20 +420,22 @@ internal static class UndoHeldByZip
             var held = new List<(string Zip, UndoTrashIdentity Identity)> { (heldBy.Zip, heldBy.Identity) };
             // Where the step's own move takes it from (a removal's archive, held there while its removal is undone).
             string from = ZipReadAt(step, heldBy, backward: false);
-            if (!string.Equals(from, heldBy.Zip, StringComparison.Ordinal))
+            // #949 E3g2: never an archive a step on the list names (a restore of it holds it there).
+            bool isNamedOnTheList = namedOnTheList is not null && namedOnTheList.Contains(from);
+            if (!isNamedOnTheList && !string.Equals(from, heldBy.Zip, StringComparison.Ordinal))
             {
-                // #949 E3g2: never an archive a step on the list names (a restore of it holds it there).
-                if (neverWhollyMade)
+                // #1257: nor is it deleted when the removal was undone and its
+                // materials were not put back, or were deleted or changed since.
+                if (neverWhollyMade || MayHoldTheOnlyMaterials(from, heldBy.Identity, op, root, seen))
                 {
-                    bool namedElsewhere = (namedOnTheList is not null && namedOnTheList.Contains(from)) || (namedByANewerStep is not null && namedByANewerStep(from));
-                    if (!namedElsewhere) PutBack(from, heldBy.Zip, heldBy.Identity, root);
+                    if (namedByANewerStep is null || !namedByANewerStep(from)) PutBack(from, heldBy.Zip, heldBy.Identity, root);
                 }
                 else held.Add((from, heldBy.Identity));
             }
             if (heldBy.LeftOut is { } leftOut) held.Add((leftOut.Zip, leftOut.Identity));
             foreach ((string zip, UndoTrashIdentity identity) in held)
             {
-                if (!IsInTheHeldPlace(zip)) continue;
+                if (!IsInTheHeldPlace(zip) || teachersArchives.Contains(zip)) continue;
                 // #949 S3: the same archive restored again is held by a step still on the list.
                 if (namedOnTheList is not null && namedOnTheList.Contains(zip)) continue;
                 if (IdentityAnswer(root, zip, identity) != UndoHeldByAnswer.Available) continue;
@@ -442,29 +457,80 @@ internal static class UndoHeldByZip
         && IsInTheHeldPlace(to) && !IsInTheHeldPlace(from) && from.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
             ? (from, to, sha) : null;
 
+    /// <summary>
+    /// Whether the archive of a course whose removal was undone holds materials
+    /// that are not in the course's folder for them as they are in the archive
+    /// (#1257, ruling 378). Asked within moments of the Undo, as the next change
+    /// lets the archive go. The list is locked here, so no file is read: they
+    /// were compared before it was (<paramref name="seen"/>), and here each must
+    /// be as it was then. True for materials nobody compared,
+    /// and for a zip whose identity cannot be read now: it is then not deleted,
+    /// even if it can be read a moment later.
+    /// </summary>
+    private static bool MayHoldTheOnlyMaterials(string zip, UndoTrashIdentity identity, UndoOp op, string root,
+                                                IReadOnlyDictionary<string, Plantoir.Core.Models.MaterialsSeen>? seen)
+    {
+        if (!IsHeldForACourse(zip, op)) return false;
+        UndoHeldByAnswer isThatZip = IdentityAnswer(root, zip, identity);
+        if (isThatZip == UndoHeldByAnswer.CannotTellNow) return true;
+        if (isThatZip != UndoHeldByAnswer.Available) return false;
+        if (seen is not null && seen.TryGetValue(zip, out Plantoir.Core.Models.MaterialsSeen? materials))
+            return !materials.AreStillThere(UndoDoor.FullPath(root, op.Path!));
+        return Plantoir.Core.Models.MaterialsInAZip.MayHoldAny(UndoDoor.FullPath(root, zip));
+    }
+
+    /// <summary>Whether <paramref name="zip"/>, in the held place, is still that very archive of a course; the zip is not opened.</summary>
+    internal static bool MayHoldACoursesMaterials(string zip, UndoTrashIdentity identity, UndoOp op, string root) =>
+        IsHeldForACourse(zip, op) && IdentityAnswer(root, zip, identity) == UndoHeldByAnswer.Available;
+
+    private static bool IsHeldForACourse(string zip, UndoOp op) =>
+        op.Path is { } path && Plantoir.Core.Models.MaterialsAfterUndo.IsACoursesPlace(path) && IsInTheHeldPlace(zip);
+
+    /// <summary>
+    /// Whether an archive a restore took there, weeks ago perhaps, holds
+    /// materials that are not in the course's folder for them. Every
+    /// file it held was in the folder then, and a file changed since is the
+    /// teacher's own work, so only one that is not there counts.
+    /// </summary>
+    private static bool HoldsTheOnlyMaterials((string From, string HeldAt, string Sha) archive, UndoStep step, string root)
+    {
+        string[] parts = archive.From.Split('/');
+        string path = "courses/" + (parts.Length > 1 ? parts[^2] : "");
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.Path is { } place && Plantoir.Core.Models.MaterialsAfterUndo.IsACoursesPlace(place)
+                && string.Equals(op.HeldBy?.Zip, archive.HeldAt, StringComparison.OrdinalIgnoreCase)) path = place;
+        }
+        return Plantoir.Core.Models.MaterialsInAZip.AreOnlyIn(UndoDoor.FullPath(root, archive.HeldAt), UndoDoor.FullPath(root, path));
+    }
+
     /// <summary>The archives this process has said it could not put back, so each is said once: the prune runs again at every change.</summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> ArchivesSaid = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>That archive, once its step leaves the list: back in Archived when the step was never wholly made, else deleted with it; only while it is that very file, and never while another step names it. One that cannot be moved back stays where it is, said on the trail once in this process.</summary>
+    /// <summary>That archive, once its step leaves the list: back in Archived when the step was never wholly made, or when it holds materials that are nowhere else (#1257), else deleted with it; only while it is that very file, and never while another step names it. One that cannot be moved back stays where it is, said on the trail once in this process.</summary>
     private static void ReleaseAnArchive((string From, string HeldAt, string Sha) archive, UndoStep step, string root, IReadOnlySet<string>? namedOnTheList,
                                          bool neverWhollyMade, Func<string, bool>? namedByANewerStep)
     {
         if (!IsAPlainRelativePath(archive.HeldAt) || !IsAPlainRelativePath(archive.From)) return;
         if (namedOnTheList is not null && namedOnTheList.Contains(archive.HeldAt)) return;
-        if (neverWhollyMade && namedByANewerStep is not null && namedByANewerStep(archive.HeldAt)) return;
         string held = UndoDoor.FullPath(root, archive.HeldAt), from = UndoDoor.FullPath(root, archive.From);
         if (!File.Exists(held)) return;
+        bool isNamedByANewerStep = namedByANewerStep is not null && namedByANewerStep(archive.HeldAt);
+        bool goesBack = neverWhollyMade;
+        if (goesBack && isNamedByANewerStep) return;
         try
         {
             string sha;
             using (FileStream reading = File.OpenRead(held)) sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(reading));
             if (sha != archive.Sha) return;
-            if (!neverWhollyMade) File.Delete(held);
+            goesBack = neverWhollyMade || HoldsTheOnlyMaterials(archive, step, root);
+            if (goesBack && isNamedByANewerStep) return;
+            if (!goesBack) File.Delete(held);
             else File.Move(held, from);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            if (!neverWhollyMade || !ArchivesSaid.TryAdd(held, true)) return;
+            if (!goesBack || !ArchivesSaid.TryAdd(held, true)) return;
             string words = Scripting.ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, "putting an archive back in Archived",
                 step.ActionKey, Scripting.ActivityTrail.ErrorKind(error), "The archive is left where it is.");
             if (step.Course is { } course) Scripting.ActivityTrail.Note(Scripting.ActivityTrail.Event.ActionMetAnError, words, course, (int)(step.Section ?? 0));

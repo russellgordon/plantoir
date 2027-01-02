@@ -148,6 +148,12 @@ public static class SubjectMenuRules
         public bool Busy { get; init; }
         /// <summary>A copy of the course is being zipped (#351).</summary>
         public bool Copying { get; init; }
+        /// <summary>No whole copy of the course can be made now with its materials in it, as the last look found (#1257, <see cref="MaterialsHolds"/>).</summary>
+        public bool MaterialsHeld { get; init; }
+        /// <summary>The course of the selected archive, or one of the selected group's, is being restored, so its archive cannot be deleted (#1257).</summary>
+        public bool Restoring { get; init; }
+        /// <summary>The selected section is the course's only one, so Remove Section removes the course.</summary>
+        public bool IsTheOnlySection { get; init; }
         /// <summary>A deploy of the course is running, any section of it, by this app or another program (#1152): Rename and Add Section wait for it too (ruling 209.19).</summary>
         public bool Deploying { get; init; }
         /// <summary>A deploy stands in the way of the selected section's own preview (<see cref="CourseActivity.SectionIsBeingDeployed"/>): Rebuild Preview waits.</summary>
@@ -281,7 +287,7 @@ public static class SubjectMenuRules
                 enabled.Add(Item.MoveToGroup);
             }
             if (isLive && !situation.Busy) enabled.Add(Item.KeepACopyForReference);
-            if (!situation.Copying) enabled.Add(Item.BackUpNow);
+            if (!situation.Copying && !situation.MaterialsHeld) enabled.Add(Item.BackUpNow);
         }
         // A group of the shelf, its own row selected (ruling 210): a year's
         // name is its year, and only a group the teacher made can be removed.
@@ -306,8 +312,9 @@ public static class SubjectMenuRules
         if (isCourse) enabled.Add(Item.CourseNewTerminalAtFolder);
         if (situation.Row == Row.Backup) enabled.Add(Item.DeleteBackup);
         // A group in Archived is deleted whole (#1002, ruling 269.2).
-        if (situation.Row is Row.Archived or Row.ArchivedGroup) enabled.Add(Item.DeleteArchive);
-        if (isCourse && !situation.Copying) enabled.Add(Item.RemoveCourse);
+        // Not while the course is being restored: its archive is being read (#1257).
+        if (situation.Row is Row.Archived or Row.ArchivedGroup && !situation.Restoring) enabled.Add(Item.DeleteArchive);
+        if (isCourse && !situation.Copying && !situation.MaterialsHeld) enabled.Add(Item.RemoveCourse);
 
         // Section
         if (isSection)
@@ -374,7 +381,7 @@ public static class SubjectMenuRules
             enabled.Add(Item.SectionShowInFinder);
             enabled.Add(Item.SectionNewTerminalAtFolder);
             // Not on a course kept for reference (interface.whatIsWithheld).
-            if (isLive && !situation.Copying) enabled.Add(Item.RemoveSection);
+            if (isLive && !situation.Copying && !(situation.MaterialsHeld && situation.IsTheOnlySection)) enabled.Add(Item.RemoveSection);
         }
 
         // View: the embedded preview's own navigation.

@@ -25,6 +25,9 @@ internal sealed record EditUndoChoice(UndoOutcome Outcome, UndoMenuJudged? Moved
     /// <summary>Round 43 number 67: what the move does to a removal's bands (empty: nothing), one for each course of a Remove Group (#827).</summary>
     internal IReadOnlyList<Models.RemovalBannerMove> RemovalBanners { get; init; } = [];
 
+    /// <summary>What there is to say of the materials of the courses the move brought back (#1257); null for nothing.</summary>
+    internal Models.MaterialsAfterUndo? Materials { get; init; }
+
     /// <summary>#949 E5's review (LOW 1): the teacher chose Cancel at the Obsidian question, so nothing moved.</summary>
     internal bool ChoseCancel { get; init; }
 
@@ -445,7 +448,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                                                                                          () => WebsiteHost);
             await Refresh();
             return new EditUndoChoice(outcome.Outcome, judged, folder) { ReadBeforeTheMove = before, DeployOffer = offer, NewWebsiteQuestion = newWebsite,
-                RemovalBanners = Models.RemovalBannerMove.After(before?.Step, outcome.Outcome) };
+                RemovalBanners = Models.RemovalBannerMove.After(before?.Step, outcome.Outcome), Materials = outcome.Outcome.Materials };
         }
         // Nothing moved (#949 E3): one trail line for every reason but not
         // available and nothing to undo, and the ruled words where a reason

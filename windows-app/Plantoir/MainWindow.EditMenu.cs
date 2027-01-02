@@ -396,11 +396,13 @@ public sealed partial class MainWindow
             {
                 UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section,
                                               null, WorkspaceViewModel.WindowModels, choice.RemovalBanners);
+                await SayOfTheMaterials(choice);
             }
             return;
         }
         if (choice.MovedTheStep) ShowTheResult(choice);
         ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
+        await SayOfTheMaterials(choice);
         if (choice.Said is { } said)
         {
             await SayWhyNothingMoved(said);
@@ -443,8 +445,8 @@ public sealed partial class MainWindow
             if (!IsClosed) ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
             // Sweep 37, MUST FIX: the reply comes at once, as the mac's
             // offerToDeploy only sets its alert and returns; the offer is not waited for.
-            if (!IsClosed && (choice.DeployOffer is not null || choice.NewWebsiteQuestion is not null))
-                _ = OfferWithoutWaiting(choice.NewWebsiteQuestion, choice.DeployOffer, choice.WorkingFolder);
+            if (choice.Materials is not null || (!IsClosed && (choice.DeployOffer is not null || choice.NewWebsiteQuestion is not null)))
+                _ = OfferWithoutWaiting(choice);
         }
         return AssistEditUndoReply.Answer(choice, backward);
     }
@@ -458,18 +460,43 @@ public sealed partial class MainWindow
     /// deploy, after "undo that", not waited for: their own failure is logged,
     /// never thrown.
     /// </summary>
-    private async Task OfferWithoutWaiting(UndoNewWebsiteQuestion? newWebsite, UndoDeployDecision? offer, string? folder)
+    private async Task OfferWithoutWaiting(EditMenuChoice choice)
     {
         try
         {
-            await UndoNewWebsiteAfterRollOver.AskThenOfferToDeploy(newWebsite, offer, folder,
+            await SayOfTheMaterials(choice);
+            if (IsClosed || (choice.DeployOffer is null && choice.NewWebsiteQuestion is null)) return;
+            await UndoNewWebsiteAfterRollOver.AskThenOfferToDeploy(choice.NewWebsiteQuestion, choice.DeployOffer, choice.WorkingFolder,
                                                                    new AskAboutTheNewWebsiteHere(this), new OfferToDeployHere(this),
-                                                                   () => ReadTheCoursesAgain(folder));
+                                                                   () => ReadTheCoursesAgain(choice.WorkingFolder));
         }
         catch (Exception ex)
         {
             App.LogDiagnostic($"The offer to deploy after undo that could not be made: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// Says what became of the materials of the courses the move brought back
+    /// (#1257; <c>backups.materials.afterUndo</c>), before anything else is
+    /// asked: in this window, or, when it has closed or shows another folder,
+    /// in another window on the folder.
+    /// </summary>
+    private async Task SayOfTheMaterials(EditMenuChoice choice)
+    {
+        if (choice.Materials is not { } after || choice.WorkingFolder is not { } folder) return;
+        if (WindowShowing(folder) is not { } window) return;
+        window.ComeForwardIfHidden();
+        await window.Sidebar.SayOfTheMaterialsAfterAnUndo(after, folder);
+    }
+
+    /// <summary>This window while it shows the folder, else the first other one that does; null for none.</summary>
+    private MainWindow? WindowShowing(string folder)
+    {
+        if (!IsClosed && WorkingFolder.IsTheSame(folder, TheWindowsOwnFolder())) return this;
+        foreach (MainWindow other in App.OpenWindows)
+            if (!other.IsClosed && WorkingFolder.IsTheSame(folder, other.TheWindowsOwnFolder())) return other;
+        return null;
     }
 
     /// <summary>

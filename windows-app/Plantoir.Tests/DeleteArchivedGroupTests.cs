@@ -391,15 +391,15 @@ public sealed class DeleteArchivedGroupTests : IDisposable
     private static string Source(params string[] parts) => Regex.Replace(
         File.ReadAllText(Path.Combine([ContractLoader.RepositoryRoot, "windows-app", "Plantoir", .. parts])), @"\s+", " ");
 
-    /// <summary>The page, the row's menu, the Course menu and so the Delete key: one command, one title, waiting for nothing but the folder.</summary>
+    /// <summary>The page, the row's menu, the Course menu and so the Delete key: one command, one title, waiting for the folder and for a restore that reads the archive.</summary>
     [Fact]
     public void EveryDoorRunsTheOneDelete()
     {
         string pane = Source("Views", "SidebarPane.ArchivedGroups.cs"), menus = Source("MainWindow.Menus.cs");
         Assert.Contains("MenuItem(BackupDeleteWording.DeleteArchivesCommand(group.Items.Count), Glyphs.Remove, Selecting(row, () => DeleteArchivedGroup(group)));", pane);
-        Assert.Contains("menu.Items.Add(new MenuFlyoutSeparator()); menu.Items.Add(delete); NeedOnlyTheFolder(menu, delete);", pane);
+        Assert.Contains("menu.Items.Add(new MenuFlyoutSeparator()); menu.Items.Add(delete); ReadsAgainWhileOpen(menu, () => delete.IsEnabled = !DeleteArchivedGroupWaits(group));", pane);
         Assert.Contains("BackupDeleteWording.DeleteArchivesCommand(group.Items.Count), () => Sidebar.DeleteArchivedGroup(group), "
-                        + "actionEnabled: groupEnabled, secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),", Source("MainWindow.xaml.cs"));
+                        + "actionEnabled: groupEnabled, secondEnabled: !_deleteArchiveWaitsAsDrawn,", Source("MainWindow.xaml.cs"));
         Assert.Contains("else if (ArchivedGroupNamed(row) is { } groupToDelete) DeleteArchivedGroup(groupToDelete);", Source("Views", "SidebarPane.Menus.cs"));
         Assert.Contains("((MenuFlyoutItem)_ruled[Item.DeleteArchive]).Text = Sidebar.DeleteArchiveTitleFor(RowToActOn);", menus);
         Assert.Contains("BackupDeleteWording.DeleteArchivesCommand(ArchivedGroupNamed(selection)?.Items.Count ?? 1);", pane);

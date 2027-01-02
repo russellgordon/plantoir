@@ -43,12 +43,19 @@ internal sealed class UndoRestoreBackupStep
     /// restored from is the teacher's archive, which the step moves from
     /// Archived to this place in the held place. Null for a backup, which stays.
     /// </summary>
-    private readonly string? _archiveHeldAt;
+    private string? _archiveHeldAt;
+    private readonly bool _fromArchived;
     private bool _archiveIsHeld;
     private readonly UndoForThisProcess? _undo;
     private UndoDoor? _door;
     private long? _seq;
     private string? _leftOutZip;
+
+    /// <summary>The course's materials in the backup, when their folder is gone (#1257).</summary>
+    private MaterialsComingBack? _materials;
+
+    /// <summary>The course as it lands, in a zip of its own, when that is not as the backup holds it: its materials have a new folder.</summary>
+    private string? _ownZip;
 
     /// <summary>The shelf's change as planned, then as written: what the file held and what it holds after (null: none).</summary>
     private (byte[] Before, byte[] After)? _shelf;
@@ -57,6 +64,9 @@ internal sealed class UndoRestoreBackupStep
 
     /// <summary>The step's number once begun, else null.</summary>
     internal long? Seq => _seq;
+
+    /// <summary>What the teacher is told of the course's materials, or null.</summary>
+    internal MaterialsNews? Materials { get; private set; }
 
     private string Place => "courses/" + _code;
 
@@ -72,6 +82,7 @@ internal sealed class UndoRestoreBackupStep
         _archive = safetyArchive is null ? null : Path.GetFullPath(safetyArchive);
         _isSmall = isSmall;
         _undo = undo;
+        _fromArchived = fromArchived;
         if (fromArchived)
             _archiveHeldAt = Path.Combine(_root, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar), Path.GetFileName(_backup));
     }
@@ -86,10 +97,33 @@ internal sealed class UndoRestoreBackupStep
     /// </summary>
     internal string? Begin(string payload, bool isAnArrival)
     {
-        if (!isAnArrival && _archive is null) return null;
-        // A backup outside the working folder cannot be named by a step: no step (set aside; Backups is inside it).
-        if (!IsInsideTheWorkingFolder(_backup)) return null;
+        try { return BeginWithTheMaterials(payload, isAnArrival); }
+        catch
+        {
+            _materials?.TakeAway();
+            LetGoOfTheLeftOutZip();
+            throw;
+        }
+    }
+
+    private string? BeginWithTheMaterials(string payload, bool isAnArrival)
+    {
         string courseFolder = Path.Combine(_root, "courses", _code);
+        _materials = MaterialsComingBack.Plan(payload, courseFolder);
+        Materials = _materials?.News;
+        // A backup outside the working folder cannot be named by a step: no step (set aside; Backups is inside it).
+        if ((!isAnArrival && _archive is null) || !IsInsideTheWorkingFolder(_backup))
+        {
+            _materials?.Put();
+            return null;
+        }
+        if (_fromArchived && _materials is null && MaterialsComingBack.FolderKept(payload, courseFolder) is { } kept)
+        {
+            // It holds more than the folder that is kept, so it stays in Archived, and the step holds the course by it there.
+            _archiveHeldAt = null;
+            Materials = new MaterialsNews(kept, ArchiveIsKept: true);
+        }
+        if (_materials is { IsInstead: true }) _ownZip = CourseRestorer.HoldItAsItLands(payload, _code, _root);
         JsonObject op;
         var blobs = new List<byte[]>();
         // The shelf's lock before the list's, as every change to the shelf takes them.
@@ -107,7 +141,7 @@ internal sealed class UndoRestoreBackupStep
                 // The backup where it is: no move of it, so it stays in Backups both ways.
                 ["heldBy"] = new JsonObject
                 {
-                    ["zip"] = CourseArchiver.RelativeTo(_root, _backup), ["identity"] = CourseArchiver.IdentityOf(_backup),
+                    ["zip"] = CourseArchiver.RelativeTo(_root, _ownZip ?? _backup), ["identity"] = CourseArchiver.IdentityOf(_ownZip ?? _backup),
                     ["inZip"] = Path.GetFileName(Path.TrimEndingDirectorySeparator(payload)),
                 },
             };
@@ -124,7 +158,7 @@ internal sealed class UndoRestoreBackupStep
             {
                 ["kind"] = UndoOp.ReplaceContents, ["path"] = Place,
                 ["before"] = Side(_archive!, Path.GetFileName(Path.TrimEndingDirectorySeparator(courseFolder)), listingBefore.Sha),
-                ["after"] = Side(_backup, Path.GetFileName(Path.TrimEndingDirectorySeparator(payload)), listingAfter.Sha, leftAt: _archiveHeldAt),
+                ["after"] = Side(_ownZip ?? _backup, Path.GetFileName(Path.TrimEndingDirectorySeparator(payload)), listingAfter.Sha, leftAt: _ownZip is null ? _archiveHeldAt : null),
                 ["blobs"] = new JsonArray(listingBefore.Sha, listingAfter.Sha),
             };
             CourseArchiver.HeldBeside held = CourseArchiver.HoldWhatTheArchiveLeavesOut(courseFolder, _archive!, _root);
@@ -148,13 +182,18 @@ internal sealed class UndoRestoreBackupStep
                 ["sha"] = UndoCheck.Sha(File.ReadAllBytes(_backup)),
             });
         }
+        if (_materials?.Op(_root, CourseArchiver.RelativeTo(_root, isAnArrival ? _backup : _archiveHeldAt ?? _backup), CourseArchiver.IdentityOf(_backup)) is { } planned)
+        {
+            ops.Add(planned.Op);
+            blobs.Add(planned.Listing);
+        }
         if (shelfLock is not null)
         {
             foreach (UndoMemberChange change in PlanTheShelf(shelfLock)) ops.Add(change.Op("courses/.internal/" + ReferenceShelfStore.FileName));
         }
         var draft = new UndoOpsDraft
         {
-            ActionKey = _archiveHeldAt is null ? UndoRestoreBackupStep.ActionKey : FromArchivedActionKey,
+            ActionKey = _fromArchived ? FromArchivedActionKey : UndoRestoreBackupStep.ActionKey,
             MadeBy = "menu",
             WorkingFolder = _root,
             Course = _code,
@@ -179,6 +218,7 @@ internal sealed class UndoRestoreBackupStep
             _seq = begun.Seq;
             WriteTheShelf();
             HoldTheArchive();
+            PutTheMaterials();
             return $"{_door.Journal.ComputerId()}-{_seq}";
         }
         LetGoOfTheLeftOutZip();
@@ -205,7 +245,11 @@ internal sealed class UndoRestoreBackupStep
     /// <summary>The close after the restore: <c>applied</c>, or how it stopped.</summary>
     internal void Close(Exception? error)
     {
-        if (_seq is not long seq || _door is null) return;
+        if (_seq is not long seq || _door is null)
+        {
+            if (error is not null and not RestoreSwap.Failure.StoppedPartWay) _materials?.TakeAway();
+            return;
+        }
         if (error is null)
         {
             _door.CloseBegun(seq, "applied");
@@ -221,6 +265,7 @@ internal sealed class UndoRestoreBackupStep
         }
         PutTheShelfBack();
         PutTheArchiveBack();
+        _materials?.TakeAway();
         _door.CloseBegun(seq, "failed", "begin", "actionStopped");
         LetGoOfTheLeftOutZip();
     }
@@ -290,6 +335,20 @@ internal sealed class UndoRestoreBackupStep
         }
     }
 
+    /// <summary>The materials in their place once the step is begun and before the first move of the course. When they cannot be put there the restore is refused with nothing changed.</summary>
+    private void PutTheMaterials()
+    {
+        try { _materials?.Put(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            PutTheShelfBack();
+            PutTheArchiveBack();
+            _door!.CloseBegun(_seq!.Value, "failed", "begin", "actionStopped");
+            _seq = null;
+            throw;
+        }
+    }
+
     /// <summary>The restore did not go ahead, or stopped part way: the archive back in Archived. One that will not move now goes back when the step leaves the list.</summary>
     private void PutTheArchiveBack()
     {
@@ -343,11 +402,16 @@ internal sealed class UndoRestoreBackupStep
         return pictures;
     }
 
+    /// <summary>The zips the step made, deleted while no step names them.</summary>
     private void LetGoOfTheLeftOutZip()
     {
-        if (_leftOutZip is null) return;
-        try { File.Delete(_leftOutZip); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        foreach (string? zip in new[] { _leftOutZip, _ownZip })
+        {
+            if (zip is null) continue;
+            try { File.Delete(zip); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
         _leftOutZip = null;
+        _ownZip = null;
     }
 
     private static UndoStepRefusedException Refused(UndoRefusal refusal) => new(refusal, "the list of changes could not take the step");

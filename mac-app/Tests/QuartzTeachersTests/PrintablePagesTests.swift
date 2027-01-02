@@ -1113,7 +1113,7 @@ final class PrintablePagesTests: XCTestCase {
 
     /// Every run of white space, a line break included, as one space
     /// (`mustSay.rule`), so re-wrapping a paragraph never breaks a pin.
-    private static func foldingWhiteSpace(in text: String) -> String {
+    static func foldingWhiteSpace(in text: String) -> String {
         return text.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
     }
 

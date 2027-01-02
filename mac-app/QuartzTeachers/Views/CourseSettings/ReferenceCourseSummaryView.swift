@@ -15,8 +15,10 @@ import SwiftUI
 /// nothing that changes a page, a setting or the shape of the course" — was
 /// false as shipped. This makes it true.
 ///
-/// The one thing that still changes is the school year, and it changes through
-/// its own action, which is what the contract says.
+/// Two things still change, and neither is a page: the school year, through its
+/// own action, and the folder for materials, in the same row as any course's
+/// (#1257, ruling 383), because a folder on a drive that is gone keeps the
+/// course from being removed until another is chosen.
 struct ReferenceCourseSummaryView: View {
 
     // MARK: - Stored properties
@@ -37,6 +39,12 @@ struct ReferenceCourseSummaryView: View {
     /// The folder's drive is not connected (#1068, ruling 225.5): the school
     /// year cannot be changed meanwhile.
     let folderIsAway: Bool
+
+    let presence: OutsideAssistantPresence
+
+    /// What the materials row could not write is said from here, as on the
+    /// settings form.
+    @State private var session: CourseSettingsSession
 
     // MARK: - Computed properties
 
@@ -78,8 +86,8 @@ struct ReferenceCourseSummaryView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                // Facts, not fields. Nothing here is editable, and nothing
-                // here is a control that can never become available.
+                // Facts, not fields, and nothing here is a control that can
+                // never become available.
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
                     GridRow {
                         Text("School year").foregroundStyle(.secondary)
@@ -114,6 +122,17 @@ struct ReferenceCourseSummaryView: View {
                     }
                 }
 
+                if MaterialsFolder.rowIsShown(for: course, presence: presence) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        MaterialsFolderView(course: course, session: session, folderIsAway: folderIsAway)
+                            .id(course.directoryURL)
+                        if let saveProblem = session.saveProblem {
+                            StatusColour.blocking.sentence(saveProblem)
+                                .font(.callout)
+                        }
+                    }
+                }
+
                 VStack(alignment: .leading, spacing: 6) {
                     Text(ReferenceWording.neverDeployed(course: course.displayCode))
                     // Said only when it is TRUE. A volume that cannot carry
@@ -136,6 +155,7 @@ struct ReferenceCourseSummaryView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .navigationTitle(course.displayCode)
+        .modifier(SettingsNotWrittenAlerts(course: course, session: session))
     }
 
     // MARK: - Initializer
@@ -145,12 +165,16 @@ struct ReferenceCourseSummaryView: View {
         today: CalendarDay = CalendarDay.today(),
         groupName: String? = nil,
         folderIsAway: Bool = false,
+        presence: OutsideAssistantPresence = OutsideAssistantPresence.shared,
+        session: CourseSettingsSession = CourseSettingsSession(),
         setSchoolYear: @escaping () -> Void
     ) {
         self.course = course
         self.today = today
         self.groupName = groupName
         self.folderIsAway = folderIsAway
+        self.presence = presence
+        _session = State(initialValue: session)
         self.setSchoolYear = setSchoolYear
     }
 }

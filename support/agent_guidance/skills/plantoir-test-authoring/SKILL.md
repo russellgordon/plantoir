@@ -131,8 +131,8 @@ Everything I draft here (each question, each answer and each mark) is a suggesti
 ## 4. Where the files go
 
 In the course's handouts folder, which `plantoir-handouts` section 2 finds
-from `courses/<CODE>/.internal/handouts/handouts.json` (ask, and write that
-file, if it is missing), one folder per test:
+from `courses/<CODE>/.internal/handouts/handouts.json` (with no file there,
+the default it names), one folder per test:
 
 ```text wrap
 <handouts folder>/<Test name>/

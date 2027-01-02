@@ -304,7 +304,7 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
         XCTAssertEqual(courseCodes(in: workspace), [])
         XCTAssertEqual(sentences(in: workspace), [sentence("ICS3U")], "Redo shows the banner again")
 
-        workspace.restore(try XCTUnwrap(workspace.archivedItems.first))
+        await workspace.restore(try XCTUnwrap(workspace.archivedItems.first))?.value
         XCTAssertNil(workspace.restoreProblem)
         XCTAssertEqual(workspace.selection, .course("ICS3U"))
         // The restored course is a new object; removing its section works on it.
@@ -419,13 +419,13 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
         try makeCourse()
         let workspace: WorkspaceModel = openWindow()
         try await remove(.section("ICS3U", 2), in: workspace)
-        workspace.restore(try XCTUnwrap(workspace.archivedItems.first))
+        await workspace.restore(try XCTUnwrap(workspace.archivedItems.first))?.value
         XCTAssertNil(workspace.restoreProblem)
         XCTAssertEqual(workspace.selection, .section("ICS3U", 2))
         XCTAssertEqual(workspace.courses.first?.sectionNumbers, [1, 2])
 
         try await remove(.course("ICS3U"), in: workspace)
-        workspace.restore(try XCTUnwrap(workspace.archivedItems.first))
+        await workspace.restore(try XCTUnwrap(workspace.archivedItems.first))?.value
         XCTAssertNil(workspace.restoreProblem)
         XCTAssertEqual(workspace.selection, .course("ICS3U"))
     }
@@ -437,7 +437,7 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
         let workspace: WorkspaceModel = openWindow()
         try await remove(.section("ICS3U", 2), in: workspace)
         workspace.expandedCourseCodes = []
-        workspace.restore(try XCTUnwrap(workspace.archivedItems.first))
+        await workspace.restore(try XCTUnwrap(workspace.archivedItems.first))?.value
         XCTAssertNil(workspace.restoreProblem)
         XCTAssertEqual(workspace.selection, .section("ICS3U", 2))
         XCTAssertEqual(workspace.expandedCourseCodes, ["ICS3U"])
@@ -451,7 +451,7 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
         try await remove(.course("ICS3U-2025"), in: workspace)
         workspace.isShowingReferenceCourses = false
         workspace.expandedReferenceYears = []
-        workspace.restore(try XCTUnwrap(workspace.archivedItems.first))
+        await workspace.restore(try XCTUnwrap(workspace.archivedItems.first))?.value
         XCTAssertNil(workspace.restoreProblem)
         XCTAssertEqual(workspace.selection, .course("ICS3U-2025"))
         XCTAssertTrue(workspace.isShowingReferenceCourses)
@@ -472,7 +472,7 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
         XCTAssertEqual(workspace.courses.first?.displayCode, "ICS3U 2")
         try await remove(.course("ICS3U-2025"), in: workspace)
         XCTAssertTrue(workspace.courses.isEmpty)
-        workspace.restore(try XCTUnwrap(workspace.archivedItems.first))
+        await workspace.restore(try XCTUnwrap(workspace.archivedItems.first))?.value
         XCTAssertNil(workspace.restoreProblem)
         XCTAssertEqual(workspace.courses.first?.displayCode, "ICS3U 2")
     }
@@ -514,6 +514,10 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
             throw XCTSkip("Another app is in front, so the menu bar could not be read for this window (#846).")
         }
         XCTAssertTrue(pressed, "File > Restore from Archive stayed grey with an archived row selected")
+        let restoredBy: Date = Date(timeIntervalSinceNow: 15)
+        while workspace.isBeingRestored(code) && Date() < restoredBy {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         XCTAssertNil(workspace.restoreProblem)
         XCTAssertTrue(courseCodes(in: workspace).contains(code))
         XCTAssertEqual(workspace.selection, .course(code))

@@ -222,6 +222,28 @@ public sealed class UndoReplaceContentsTests : IDisposable
         Assert.False(UndoReplaceContents.IsAvailable(op, _root, backward: true));
     }
 
+    /// <summary>A course restored to just what it was lists as both sides: Undo and Redo each start from it (#1257: its materials may have come back in the step).</summary>
+    [Fact]
+    public void ACourseRestoredToJustWhatItWasGoesBothWays()
+    {
+        string course = Path.Combine(_root, "courses", Code);
+        Directory.CreateDirectory(course);
+        File.WriteAllText(Path.Combine(course, "page.md"), "the same\n");
+        string listing = UndoReplaceContents.ListingSha(course)!;
+        string before = UndoDoor.FullPath(_root, BeforeZip);
+        string after = UndoDoor.FullPath(_root, AfterZip);
+        Directory.CreateDirectory(Path.GetDirectoryName(before)!);
+        File.WriteAllText(before, "zip before");
+        File.WriteAllText(after, "zip after");
+        UndoOp op = OpFor(before, after, listing, listing);
+
+        Assert.True(UndoReplaceContents.IsAvailable(op, _root, backward: true));
+        Assert.True(UndoReplaceContents.IsAvailable(op, _root, backward: false));
+        File.WriteAllText(Path.Combine(course, "page.md"), "edited since\n");
+        Assert.False(UndoReplaceContents.IsAvailable(op, _root, backward: true));
+        Assert.False(UndoReplaceContents.IsAvailable(op, _root, backward: false));
+    }
+
     private static UndoOp OpFor(string before, string after, string beforeListing, string afterListing)
     {
         JsonObject op = AnOp();

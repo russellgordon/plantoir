@@ -109,11 +109,13 @@ extension WorkspaceModel {
 
     /// Removes it at once. A whole course open in Obsidian is asked about
     /// instead (`removalRequest`), and nothing is done until the answer.
-    /// Returns nil when nothing was tried.
+    /// Returns nil when nothing was tried. `showAgain` is given what a Try
+    /// Again under the alert about the materials did.
     func remove(
         _ removal: CourseRemoval,
         openVaultPaths: [String] = FolderActions.openVaultPathsNow,
-        runner: LaunchControlRunning = LaunchControl()
+        runner: LaunchControlRunning = LaunchControl(),
+        showAgain: @escaping @MainActor (ScheduledDeployCleanup.RemovalResult?) -> Void = { (_: ScheduledDeployCleanup.RemovalResult?) in }
     ) async -> ScheduledDeployCleanup.RemovalResult? {
         guard let coursesDirectoryURL, let course = courseToRemove(withCode: removal.courseCode) else {
             return nil
@@ -140,6 +142,9 @@ extension WorkspaceModel {
             course, coursesDirectoryURL: coursesDirectoryURL, runner: runner
         )
         finish(removal, of: course, result: result, coursesDirectoryURL: coursesDirectoryURL)
+        sayTheMaterialsStopped(
+            result, removing: removal, of: course, from: coursesDirectoryURL, runner: runner, showAgain: showAgain
+        )
         return result
     }
 
@@ -147,7 +152,8 @@ extension WorkspaceModel {
     func removeClosingObsidian(
         _ request: RemovalRequest,
         calls: ObsidianCalls = ObsidianCalls.real,
-        runner: LaunchControlRunning = LaunchControl()
+        runner: LaunchControlRunning = LaunchControl(),
+        showAgain: @escaping @MainActor (ScheduledDeployCleanup.RemovalResult?) -> Void = { (_: ScheduledDeployCleanup.RemovalResult?) in }
     ) async -> ScheduledDeployCleanup.RemovalResult? {
         guard let coursesDirectoryURL, let course = courseToRemove(withCode: request.courseCode) else {
             return nil
@@ -159,11 +165,30 @@ extension WorkspaceModel {
             calls: calls,
             runner: runner
         )
-        finish(
-            CourseRemoval(courseCode: course.code, sectionNumber: nil),
-            of: course, result: result, coursesDirectoryURL: coursesDirectoryURL
+        let removal: CourseRemoval = CourseRemoval(courseCode: course.code, sectionNumber: nil)
+        finish(removal, of: course, result: result, coursesDirectoryURL: coursesDirectoryURL)
+        sayTheMaterialsStopped(
+            result, removing: removal, of: course, from: coursesDirectoryURL, runner: runner, showAgain: showAgain
         )
         return result
+    }
+
+    /// The alert for a removal the course's materials stopped; Try Again
+    /// removes the course again.
+    private func sayTheMaterialsStopped(
+        _ result: ScheduledDeployCleanup.RemovalResult, removing removal: CourseRemoval, of course: Course,
+        from removedFrom: URL, runner: LaunchControlRunning,
+        showAgain: @escaping @MainActor (ScheduledDeployCleanup.RemovalResult?) -> Void
+    ) {
+        // The window may show another working folder by now.
+        guard let stopped = result.materialsNotCopied, coursesDirectoryURL == removedFrom else {
+            return
+        }
+        say(stopped, title: MaterialsNotCopied.Wording.notRemovedTitle(course: course.displayCode), goingOnWith: {
+            Task { @MainActor in
+                showAgain(await self.remove(removal, runner: runner, showAgain: showAgain))
+            }
+        })
     }
 
     /// Takes one banner away: its Dismiss button.

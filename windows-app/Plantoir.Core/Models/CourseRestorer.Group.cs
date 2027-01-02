@@ -33,9 +33,10 @@ public static partial class CourseRestorer
     /// unpacked and checked before anything moves: all or none. Nothing is
     /// asked; Undo puts all of it back in Archived. Run it OFF the UI thread.
     /// </summary>
-    public static void RestoreGroup(ArchivedShelf.Group group, string coursesDirectory) => RestoreGroup(group, coursesDirectory, undo: null);
+    /// <returns>What the teacher is told of the courses' materials (#1257), in the group's order.</returns>
+    public static IReadOnlyList<MaterialsNews> RestoreGroup(ArchivedShelf.Group group, string coursesDirectory) => RestoreGroup(group, coursesDirectory, undo: null);
 
-    internal static void RestoreGroup(ArchivedShelf.Group group, string coursesDirectory, UndoForThisProcess? undo, UndoDoor? door = null)
+    internal static IReadOnlyList<MaterialsNews> RestoreGroup(ArchivedShelf.Group group, string coursesDirectory, UndoForThisProcess? undo, UndoDoor? door = null)
     {
         string courses = Path.GetFullPath(coursesDirectory);
         string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(courses))!;
@@ -56,11 +57,12 @@ public static partial class CourseRestorer
             throw AnotherChangeIsUnderWay(group, listIsBusy: false);
 
         var comingBack = new List<ComingBack>();
+        List<MaterialsNews> told;
         try
         {
             ClaimAFolderForEach(group, workingFolder, courses, comingBack);
             foreach (ComingBack one in comingBack) UnpackAndCheck(one);
-            BringThemBack(group, comingBack, workingFolder, courses, undo, door);
+            told = BringThemBack(group, comingBack, workingFolder, courses, undo, door);
         }
         finally
         {
@@ -79,6 +81,7 @@ public static partial class CourseRestorer
             ActivityTrail.Note(ActivityTrail.Event.CourseRestoredFromABackup, RestoredFromArchivedTrailLine(one.Item, courses, landedAs: one.FolderName));
         }
         ReferenceShelfStore.SayItChanged(coursesDirectory);
+        return told;
     }
 
     /// <summary>
@@ -124,9 +127,12 @@ public static partial class CourseRestorer
     }
 
     /// <summary>The one step: each archive's move to the held place and its course's folder, then the shelf's file as one change.</summary>
-    private static void BringThemBack(ArchivedShelf.Group group, List<ComingBack> comingBack, string workingFolder, string courses,
+    private static List<MaterialsNews> BringThemBack(ArchivedShelf.Group group, List<ComingBack> comingBack, string workingFolder, string courses,
                                       UndoForThisProcess? undo, UndoDoor? door)
     {
+        var told = new List<MaterialsNews>();
+        var materialsBack = new List<MaterialsComingBack>();
+        var ownZips = new List<string>();
         try
         {
             UndoActionStep step = UndoActionStep.WithNoCourse(new UndoStepMaker("menu", "restoreFromArchive"), workingFolder, undo, door);
@@ -134,8 +140,34 @@ public static partial class CourseRestorer
             foreach (ComingBack one in comingBack)
             {
                 (string heldZip, var heldBy) = HeldByItsArchive(one.Item, workingFolder, one.Payload);
-                step.MoveAFile(one.Item.FilePath, heldZip);
-                step.TakeInTree(one.Payload, Path.Combine(courses, one.FolderName), heldBy);
+                string place = Path.Combine(courses, one.FolderName);
+                string? folderKept = null;
+                if (MaterialsComingBack.Plan(one.Payload, place, materialsBack.Select(other => other.Place).ToList()) is { } materials)
+                {
+                    materialsBack.Add(materials);
+                    if (materials.News is { } news)
+                    {
+                        told.Add(news);
+                        string ownZip = HoldItAsItLands(one.Payload, one.FolderName, workingFolder);
+                        ownZips.Add(ownZip);
+                        heldBy["zip"] = CourseArchiver.RelativeTo(workingFolder, ownZip);
+                        heldBy["identity"] = CourseArchiver.IdentityOf(ownZip);
+                    }
+                    if (materials.IsInsideTheWorkingFolder)
+                    {
+                        step.TakeInTree(materials.StagedFolder, materials.Place,
+                            MaterialsComingBack.HeldBy(CourseArchiver.RelativeTo(workingFolder, heldZip), CourseArchiver.IdentityOf(one.Item.FilePath)));
+                    }
+                }
+                else if (MaterialsComingBack.FolderKept(one.Payload, place, materialsBack) is { } kept)
+                {
+                    // One that holds more materials than the folder kept stays in Archived, by itself.
+                    folderKept = kept;
+                    told.Add(new MaterialsNews(kept, ArchiveIsKept: true));
+                    heldBy["zip"] = CourseArchiver.RelativeTo(workingFolder, one.Item.FilePath);
+                }
+                if (folderKept is null) step.MoveAFile(one.Item.FilePath, heldZip);
+                step.TakeInTree(one.Payload, place, heldBy);
                 archiveNamesByFolder[one.FolderName] = Path.GetFileName(one.Item.FilePath);
                 // No built site is left of a course an Undo takes out, nor deployed over the one coming back.
                 CourseArchiver.DiscardBuilds(courses, one.FolderName);
@@ -147,15 +179,29 @@ public static partial class CourseRestorer
                 : ReferenceGroupWording.CouldNotSaveGroups;
             if (refusal is not null) throw new RestoreException(refusal);
             step.Make();
+            return told;
         }
         catch (UndoStepAnotherChangeException another)
         {
+            LetGoOfTheMaterials(another);
             throw AnotherChangeIsUnderWay(group, another.ListIsBusy);
         }
         catch (Exception error)
         {
+            LetGoOfTheMaterials(error);
             foreach (ComingBack one in comingBack) NoteArchivedCourseLeftAsItWas(error, one.Item.CourseCode, Path.GetFileName(one.Item.FilePath));
             throw new GroupNotRestoredException(group.Title, error.Message, error);
+        }
+
+        void LetGoOfTheMaterials(Exception error)
+        {
+            // One left part way may yet be finished, and then needs them.
+            if (error is UndoStepLeftPartWayException or UndoStepCouldNotFinishException or UndoStepStoppedByATestException) return;
+            foreach (MaterialsComingBack materials in materialsBack) materials.TakeAway();
+            foreach (string ownZip in ownZips)
+            {
+                try { File.Delete(ownZip); } catch (Exception other) when (other is IOException or UnauthorizedAccessException) { }
+            }
         }
     }
 

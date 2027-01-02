@@ -53,7 +53,7 @@ public class SharedStateScanTests
         ["Plantoir.Core/Models/AppDataRoot.cs"] = (1, "volatile, set once as the process starts"),
         ["Plantoir.Core/Models/AppSettings.cs"] = (1, "a test's own file; null in the app"),
         ["Plantoir.Core/Models/BackupSpaceKeeper.cs"] = (2, "a test run's own mark, and a volatile one set once as plantoir-mcp starts"),
-        ["Plantoir.Core/Models/CourseActivity.cs"] = (1, "under _gate, which its caller holds (its name ends Locked)"),
+        ["Plantoir.Core/Models/CourseActivity.cs"] = (2, "under _gate, which its caller holds (each name ends Locked)"),
         ["Plantoir.Core/Models/CourseArchiver.cs"] = (1, "under BackupHolds.Gate, which its caller holds"),
         ["Plantoir.Core/Models/CoursePageCopy.cs"] = (1, "a test's hook, null in the app"),
         ["Plantoir.Core/Models/CourseRenamer.cs"] = (2, "a test's hook, null in the app"),

@@ -130,7 +130,7 @@ public static partial class CourseArchiver
             }
             else
             {
-                backupPath = Archive(course.DirectoryPath, course.Code + "_backup", coursesDirectory, course.Code, occasion.Maker.NameSuffix);
+                backupPath = Archive(course.DirectoryPath, course.Code + "_backup", coursesDirectory, course.Code, occasion.Maker.NameSuffix, withMaterials: true);
             }
             // Held while the course still counts as being copied, so the backup
             // just made is never free between the two (#1145).
@@ -214,11 +214,7 @@ public static partial class CourseArchiver
     /// </summary>
     public static BackUpNowAlert AlertForAFailedBackUpNow(string courseCode, Exception error)
     {
-        if (error is not SharedMediaProblem)
-        {
-            ActivityTrail.Note(ActivityTrail.Event.BackupCouldNotBeSaved,
-                ActivityTrail.BackupCouldNotBeSavedLine("a backup", RestoreSwap.WordsForTheTrail(error.Message)), courseCode, 0);
-        }
+        NoteAFailedBackUpNow(courseCode, error);
         if (error is FileHeldOpenException held)
         {
             // Another program holds a file of the course open (#912 F, Russell's ruling of 2026-12-12, "Name the
@@ -229,6 +225,14 @@ public static partial class CourseArchiver
         if (IsAPlainBackUpFailure(error))
             return new BackUpNowAlert(SharedMediaWording.BackupCouldNotBeSavedTitle, SharedMediaWording.BackupCouldNotBeSaved, OffersTryAgain: false);
         return new BackUpNowAlert(BackupProblemTitle.BackingUp(courseCode), error.Message, OffersTryAgain: false);
+    }
+
+    /// <summary>The activity record's line for a Back Up Now that failed; the store writes its own.</summary>
+    public static void NoteAFailedBackUpNow(string courseCode, Exception error)
+    {
+        if (error is SharedMediaProblem) return;
+        ActivityTrail.Note(ActivityTrail.Event.BackupCouldNotBeSaved,
+            ActivityTrail.BackupCouldNotBeSavedLine("a backup", RestoreSwap.WordsForTheTrail(error.Message)), courseCode, 0);
     }
 
     /// <summary>
@@ -440,10 +444,11 @@ public static partial class CourseArchiver
     /// <summary>
     /// Writes an archive of an entire course folder WITHOUT removing it —
     /// for restores, which replace the course's contents in place so
-    /// Obsidian's file watcher (anchored to the folder) keeps up.
+    /// Obsidian's file watcher (anchored to the folder) keeps up. The course's
+    /// materials are in it, wherever their folder is (ruling 376).
     /// </summary>
     public static string ArchiveCourseWithoutRemoving(Course course, string coursesDirectory) =>
-        Archive(course.DirectoryPath, course.Code, coursesDirectory, course.Code);
+        Archive(course.DirectoryPath, course.Code, coursesDirectory, course.Code, withMaterials: true);
 
     /// <summary>
     /// The copy Restore in Archived makes of a section that is there before
@@ -749,6 +754,9 @@ public static partial class CourseArchiver
     /// <summary>Called while the left-out zip is being written (a test looks at what is under way); nothing in the product sets it.</summary>
     [ThreadStatic] internal static Action? WhileTheLeftOutZipIsWritten;
 
+    /// <summary>Called with a zip once it is written and before its materials are read back (a test damages it, #1257); nothing in the product sets it.</summary>
+    [ThreadStatic] internal static Action<string>? BeforeTheMaterialsAreReadBack;
+
     /// <summary>
     /// What the archive leaves out inside <paramref name="folderPath"/>
     /// (<see cref="ExcludedFromArchives"/> past <c>.DS_Store</c>, and
@@ -966,9 +974,11 @@ public static partial class CourseArchiver
         if (!Directory.Exists(courseFolder)) throw new DirectoryNotFoundException($"“{Path.GetFileName(courseFolder)}” is not there.");
     }
 
-    private static string Archive(string folderPath, string prefix, string coursesDirectory, string courseCode, string suffix = "")
+    private static string Archive(string folderPath, string prefix, string coursesDirectory, string courseCode, string suffix = "", bool withMaterials = false)
     {
         SeeThatItIsThere(folderPath);
+        // Asked first: with the materials out of reach no zip is made (#1257).
+        string? materials = withMaterials ? MaterialsInAZip.FolderFor(folderPath) : null;
         string backupsDir = BackupsDirectory(coursesDirectory, courseCode);
         Directory.CreateDirectory(backupsDir);
 
@@ -997,7 +1007,7 @@ public static partial class CourseArchiver
             archivePath = Path.Combine(backupsDir, TimestampedName(prefix, DateTime.Now, suffix));
         }
 
-        ZipFolder(folderPath, archivePath);
+        ZipFolder(folderPath, archivePath, leavingOutMedia: false, smallBackupList: null, materials);
         return archivePath;
     }
 
@@ -1026,9 +1036,10 @@ public static partial class CourseArchiver
     /// a folder listed as exactly <c>Media</c> (the mac's <c>leavingOutMedia: walked != nil</c>),
     /// so a course with only <c>media</c> keeps it here. <paramref name="smallBackupList"/>,
     /// when given, is added as the entry <c>.plantoir-backup.json</c> at the zip's root,
-    /// after the pages.
+    /// after the pages. <paramref name="materials"/>, when given, is the course's folder
+    /// for materials, copied beside the course's and read back (#1257).
     /// </summary>
-    internal static void ZipFolder(string folderPath, string archivePath, bool leavingOutMedia, byte[]? smallBackupList)
+    internal static void ZipFolder(string folderPath, string archivePath, bool leavingOutMedia, byte[]? smallBackupList, string? materials = null)
     {
         string rootName = Path.GetFileName(folderPath.TrimEnd(Path.DirectorySeparatorChar));
         var leftOut = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1038,14 +1049,20 @@ public static partial class CourseArchiver
             leftOut.Add(Path.Combine(folderPath, SharedMedia.SharedMediaList.MediaFolderName));
         try
         {
-            using var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create);
-            AddFolder(archive, folderPath, rootName, leftOut);
-            if (smallBackupList is not null)
+            IReadOnlyDictionary<string, string>? copied = null;
+            using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
             {
-                ZipArchiveEntry listEntry = archive.CreateEntry(SharedMedia.SharedMediaNames.Marker, CompressionLevel.Optimal);
-                using Stream stream = listEntry.Open();
-                stream.Write(smallBackupList, 0, smallBackupList.Length);
+                AddFolder(archive, folderPath, rootName, leftOut);
+                if (smallBackupList is not null)
+                {
+                    ZipArchiveEntry listEntry = archive.CreateEntry(SharedMedia.SharedMediaNames.Marker, CompressionLevel.Optimal);
+                    using Stream stream = listEntry.Open();
+                    stream.Write(smallBackupList, 0, smallBackupList.Length);
+                }
+                if (materials is not null) copied = MaterialsInAZip.Add(archive, materials);
             }
+            BeforeTheMaterialsAreReadBack?.Invoke(archivePath);
+            if (materials is not null && copied is not null) MaterialsInAZip.ReadBack(archivePath, materials, copied);
         }
         catch
         {

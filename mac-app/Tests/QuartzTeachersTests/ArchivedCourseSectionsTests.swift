@@ -150,7 +150,7 @@ final class ArchivedCourseSectionsTests: XCTestCase {
         XCTAssertNil(SubjectMenuRules.minusButtonItem(for: .archivedSection))
 
         workspace.selection = .archived(item.id)
-        workspace.restore(item)
+        await workspace.restore(item)?.value
         XCTAssertNil(workspace.restoreProblem)
         XCTAssertEqual(workspace.selectedCourse?.sectionNumbers, [1, 2])
         XCTAssertTrue(workspace.archivedItems.isEmpty)

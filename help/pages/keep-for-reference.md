@@ -50,6 +50,9 @@ If the course has Obsidian add-ons, the copy is made without them, and the {{she
 - To read the copy, select it and preview it, or open it in Obsidian.
 - To reuse one of its pages, see [Copy a page from another course](page:copy-a-page).
 - To change the year it is filed under, see [Set the school year of a reference course](page:school-year).
+{{assistant}}
+- To choose another folder for its materials, see [Make a handout with an assistant](page:handouts-with-assistant).
+{{/assistant}}
 - To arrange your reference courses, see [Organise Reference Courses](page:reference-groups).
 
 ## If it does not work
