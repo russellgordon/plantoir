@@ -1157,7 +1157,7 @@ final class PrintablePagesTests: XCTestCase {
     }
 
     func testNotNowIsRememberedUntilTheWordsChangeOrTheFileGoes() throws {
-        let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: "plantoir-tests-\(UUID().uuidString)"))
+        let defaults: UserDefaults = TestDefaults.make()
         let pending: AgentGuidance.PendingAppend = AgentGuidance.PendingAppend(
             fileName: "CLAUDE.md", fileURL: folder.appendingPathComponent("CLAUDE.md"), body: "NEW")
         AgentGuidance.rememberDeclined(pending, in: defaults)

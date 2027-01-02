@@ -1010,6 +1010,72 @@ final class ScheduledDeployCleanupTests: XCTestCase {
         XCTAssertTrue(agentExists(sectionNumber: 3), "A deploy three weeks AHEAD is not overdue")
     }
 
+    /// The teacher is told, as by a run that stood down: once in the section's
+    /// window, once by notification, and one line on the trail.
+    func testTheTeacherIsToldOfADeployTheSweepCleared() async throws {
+        try prepare()
+        try makeCourse(sections: [1, 2])
+        let now: Date = Date()
+        try writeAgent(sectionNumber: 1, when: now.addingTimeInterval(-8 * 24 * 3600))
+        try writeAgent(sectionNumber: 2, when: now.addingTimeInterval(-2 * 24 * 3600))
+        let notifications: RecordingNotifications = RecordingNotifications(permission: .allowed)
+        let posterBefore: any NotificationPosting = ScheduledPublishNotice.poster
+        ScheduledPublishNotice.poster = notifications
+        defer {
+            ScheduledPublishNotice.poster = posterBefore
+        }
+
+        await ScheduledDeployCleanup.clearDeploysThatAreTooLate(
+            inWorkingFolder: workingFolderURL, now: now, runner: launchControl
+        )
+
+        let record: ScheduledPublishOutcome.Stopped = try XCTUnwrap(ScheduledPublishOutcome.stopped(
+            inHomeFolder: RealHome.forFiles, course: "ICS3U", section: 1, workingFolder: workingFolderURL
+        ))
+        XCTAssertEqual(record.kind, .tooLateToRun)
+        XCTAssertNil(ScheduledPublishOutcome.stopped(
+            inHomeFolder: RealHome.forFiles, course: "ICS3U", section: 2, workingFolder: workingFolderURL
+        ))
+        XCTAssertEqual(notifications.shown, [
+            ScheduledPublishNotice.identifier(course: "ICS3U", section: 1, folderID: folderID):
+                ScheduledPublishOutcome.sentence(for: record, course: "ICS3U", section: 1),
+        ])
+        let lines: Int = trailText().components(separatedBy: "turned off a scheduled deploy").count - 1
+        XCTAssertEqual(lines, 1, trailText())
+        ScheduledPublishOutcome.clear(
+            inHomeFolder: RealHome.forFiles, course: "ICS3U", section: 1, folderID: folderID
+        )
+    }
+
+    /// Opening the folder is what tells them, not only the function above.
+    func testOpeningTheFolderTellsTheTeacherOfADeployThatIsTooLate() async throws {
+        try prepare()
+        try makeCourse(sections: [1])
+        try writeAgent(sectionNumber: 1, when: Date().addingTimeInterval(-8 * 24 * 3600))
+        let notifications: RecordingNotifications = RecordingNotifications(permission: .allowed)
+        let posterBefore: any NotificationPosting = ScheduledPublishNotice.poster
+        ScheduledPublishNotice.poster = notifications
+        defer {
+            ScheduledPublishNotice.poster = posterBefore
+        }
+
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.chooseWorkspace(at: workingFolderURL)
+
+        let told: XCTNSPredicateExpectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in return !notifications.shown.isEmpty }, object: nil
+        )
+        await fulfillment(of: [told], timeout: 20)
+        XCTAssertEqual(
+            Array(notifications.shown.keys),
+            [ScheduledPublishNotice.identifier(course: "ICS3U", section: 1, folderID: folderID)]
+        )
+        XCTAssertFalse(agentExists(sectionNumber: 1))
+        ScheduledPublishOutcome.clear(
+            inHomeFolder: RealHome.forFiles, course: "ICS3U", section: 1, folderID: folderID
+        )
+    }
+
     /// The sweep uses the course's own window, not a fixed one.
     func testTheSweepHonoursTheCoursesOwnWindow() throws {
         try prepare()

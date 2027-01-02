@@ -79,6 +79,16 @@ struct QuartzTeachersApp: App {
             )
         }
 
+        // Plantoir's one job with macOS (#1062): a date came, so start the
+        // deploys that are due; or the job has ended, so give macOS its dates
+        // again. Neither returns.
+        if CommandLine.arguments.contains(ScheduledDeployJob.lookAfterFlag) {
+            ScheduledDeployJob.lookAfterThenLeave()
+        }
+        if CommandLine.arguments.contains(ScheduledDeployJob.settleFlag) {
+            ScheduledDeployJob.settleThenLeave()
+        }
+
         // Writing the contracts in `contracts/` is the other thing this binary
         // does without becoming an app. Same reasoning as the MCP server: the
         // files describe what the app SAYS, which tools it has, and what it

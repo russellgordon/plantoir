@@ -21,7 +21,7 @@ final class UndoNoFolderStepTests: XCTestCase {
 
     var suiteName: String = ""
 
-    var store: UserDefaults = UserDefaults.standard
+    var store: UserDefaults!
 
     var previousHook: (@Sendable (_ action: String, _ course: String, _ section: Int?, _ change: UndoUnrecordedChange, _ why: String) -> Void)?
 
@@ -36,8 +36,8 @@ final class UndoNoFolderStepTests: XCTestCase {
         let unique: String = UUID().uuidString
         listFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("undo-no-folder-list-\(unique)", isDirectory: true)
-        suiteName = "UndoNoFolderStepTests-\(unique)"
-        store = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        suiteName = TestDefaults.makeStoreName()
+        store = TestDefaults.open(.suite(name: suiteName))
         store.set("before", forKey: UndoNoFolderStepTests.key)
         UndoJournalLocation.folderOverride = listFolder
     }
@@ -46,7 +46,7 @@ final class UndoNoFolderStepTests: XCTestCase {
         UndoJournalLocation.folderOverride = nil
         UndoKillPoints.hook = nil
         UndoTrailHook.couldNotRecordLine = previousHook
-        store.removePersistentDomain(forName: suiteName)
+        TestDefaults.removeStore(named: suiteName)
         try? FileManager.default.removeItem(at: listFolder)
     }
 

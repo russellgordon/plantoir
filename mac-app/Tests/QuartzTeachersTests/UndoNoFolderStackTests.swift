@@ -23,7 +23,7 @@ final class UndoNoFolderStackTests: XCTestCase {
 
     var suiteName: String = ""
 
-    var store: UserDefaults = UserDefaults.standard
+    var store: UserDefaults!
 
     var registeredModels: [WorkspaceModel] = []
 
@@ -32,8 +32,8 @@ final class UndoNoFolderStackTests: XCTestCase {
     override func setUp() async throws {
         UndoJournalLocation.folderOverride = nil
         removeTheNoFolderList()
-        suiteName = "UndoNoFolderStackTests-\(UUID().uuidString)"
-        store = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        suiteName = TestDefaults.makeStoreName()
+        store = TestDefaults.open(.suite(name: suiteName))
     }
 
     override func tearDown() async throws {
@@ -53,7 +53,7 @@ final class UndoNoFolderStackTests: XCTestCase {
         }
         folders = []
         removeTheNoFolderList()
-        store.removePersistentDomain(forName: suiteName)
+        TestDefaults.removeStore(named: suiteName)
     }
 
     // MARK: - Helpers

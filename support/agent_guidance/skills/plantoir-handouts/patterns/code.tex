@@ -1,0 +1,471 @@
+% Plantoir house style: code on a printed page. Compile this file for the
+% questions, or "code - Answers.tex" (two lines: \def\showanswers{} and
+% \input{code.tex}) for the solutions. A page with code is typeset with the
+% typeset_pdf tool, or with tectonic -Z shell-escape "Name.tex".
+%
+% A page of a test, with Swift and Python: code boxes, code in a sentence and
+% in a table, plain options, a blank inside code, and code as an answer. Copy
+% the block between "Coloured code" and "End of the coloured code" into
+% the preamble of Handout.tex or Quiz.tex, and the questions you need.
+% ---------- The starter's preamble, line for line (a test keeps it so) ----------
+\documentclass[11pt]{article}
+% A wider left margin holds the marks column. A test may use legalpaper.
+\usepackage[letterpaper, left=1.35in, right=0.75in, top=1.05in, bottom=0.9in,
+            headheight=14pt, headsep=0.3in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath, amssymb}
+\usepackage{xcolor}
+\usepackage{tasks}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{needspace}
+\usepackage{array}
+\usepackage[normalem]{ulem}   % the underlined Marks heading
+\usepackage{tikz}         % the slash totals, and the ring round a right answer
+\usepackage{collcell}     % the C column's minus-sign warning (below)
+\usepackage{nicematrix}   % tables: every rule drawn after the heading's shade (the handouts skill's section 9)
+\definecolor{tablehead}{RGB}{225,232,245}   % a table's heading row
+\newcommand{\headstrut}{\rule[-1.1em]{0pt}{2.6em}}   % one heading-row height for tables side by side
+% Tables (the handouts skill's section 9). Every value sits in a row \valuepitch tall,
+% centred in it, so the first value is half a row below the heading rule and
+% the last half a row above the bottom rule. The value columns of a table are
+% one width (\setvaluecol{the widest value in either column} sets \valuecol
+% to it plus 0.5cm). C is a centred value column; N{$18$} is for a column
+% holding a negative or whole numbers beside decimals: each value right-
+% aligned in a box as wide as the column's widest value WITHOUT its sign,
+% the box centred - \makebox[\widthof{$18$}][r]{$-6$} in every cell - so the
+% digits share one trailing edge and a minus sign juts out to the left.
+% \renewcommand{\valuepitch}{3em} for a table with room to write.
+\renewcommand{\arraystretch}{1.1}
+\newcommand{\valuepitch}{1.5em}
+\newcommand{\rowstrut}[1]{\rule[\dimexpr0.32em-0.5\dimexpr#1\relax\relax]{0pt}{#1}}
+\newlength{\valuecol}
+\newcommand{\setvaluecol}[1]{\settowidth{\valuecol}{#1}\addtolength{\valuecol}{0.5cm}}
+% A C cell holding a minus sign prints a small red "use N" beside it, so a
+% centred column of negatives shows on the rendered page.
+\makeatletter
+\newcommand{\centredvalue}[1]{%
+  \begingroup\edef\x{\endgroup\noexpand\in@{\detokenize{$-}}{\detokenize{#1}}}\x
+  \ifin@\else\begingroup\edef\x{\endgroup\noexpand\in@{\detokenize{$ -}}{\detokenize{#1}}}\x\fi
+  \ifin@\llap{\tiny\sffamily\color{red}use N\ }\fi#1}
+\makeatother
+\newcolumntype{C}{>{\rowstrut{\valuepitch}\collectcell\centredvalue}w{c}{\valuecol}<{\endcollectcell}}
+\newcolumntype{N}[1]{>{\rowstrut{\valuepitch}\settowidth{\dimen0}{#1}\hbox to\dimen0\bgroup\hss}w{c}{\valuecol}<{\egroup}}
+
+% ---------- Fill in ----------
+% The school's name comes ONLY from print_school_name in the course's
+% settings, or from the teacher in this conversation. Never a placeholder:
+% with no name, leave the braces empty and the corner prints nothing.
+\newcommand{\schoolname}{}
+\newcommand{\coursecode}{COURSE}        % the course code, in capitals
+\newcommand{\quiztitle}{Quiz Title}
+
+% ---------- Questions or solutions ----------
+\newif\ifanswers
+\ifdefined\showanswers \answerstrue \fi
+\newcommand{\qa}[2]{\ifanswers #2\else #1\fi}
+\newcommand{\onlyq}[1]{\ifanswers\else #1\fi}
+\newcommand{\onlya}[1]{\ifanswers #1\fi}
+
+% A blank students write on, in a question (the skill's section 4): an
+% invisible strut makes its line about two lines tall, so a wrapped prompt
+% still leaves a full line of writing room above the blank. \fillin{answer}
+% or \fillin[5cm]{answer}: the student copy shows the blank, the answer key
+% writes the answer on the same line, at the same height.
+\newcommand{\fillin}[2][3.2cm]{\ \qa{\rule[-0.2em]{#1}{0.4pt}}{\makebox[#1]{#2}\llap{\rule[-0.2em]{#1}{0.4pt}}}\rule[-0.2em]{0pt}{2.1em}}
+% Room to write on the question copy, and the answer in a slot of the SAME
+% height in the key, so the two copies keep the same page breaks (the skill's
+% section 3): \answerroom{4cm}{answer}. If the answer does not fit, raise the
+% height: it is one source, so both copies change.
+\newcommand{\answerroom}[2]{\par\noindent\begin{minipage}[t][#1][t]{\linewidth}\onlya{#2}\end{minipage}\par}
+
+\ifanswers
+  \newcommand{\doctitle}{\quiztitle\ --- Solutions}
+\else
+  \newcommand{\doctitle}{\quiztitle}
+\fi
+
+% ---------- Header and footer (matches pages printed from the class website) ----------
+\pagestyle{fancy}
+\fancyhf{}
+% The corners line up with a handout's (0.75in from the edge), not with the
+% wider text block.
+\fancyhfoffset[L]{0.6in}
+\renewcommand{\headrulewidth}{0pt}
+\newcommand{\fillblank}[2]{#1 \rule[-0.15em]{#2}{0.4pt}}
+\fancyhead[L]{\small\sffamily\color{gray}\schoolname}
+% Lay the corners out as the course's print settings do (the skill's sections 2
+% and 5): keep only the blanks print_blanks lists, and move or drop the school's
+% name and the course code as print_school_name_at and print_course_code_at say.
+% With no print_blanks list, Name and Date, as here; add
+% \quad\fillblank{Class \#}{1.4cm} when the list has class_number, with
+% Meeting \# in place of Class \# when class_noun is meeting (a club).
+\fancyhead[R]{\small\sffamily\color{gray}\fillblank{Name}{3.2cm}\quad\fillblank{Date}{2.2cm}}
+\fancyfoot[L]{\small\sffamily\color{gray}\doctitle\ $\cdot$ \coursecode}
+\fancyfoot[R]{\small\sffamily\color{gray}Page \thepage\ of \pageref{LastPage}}
+\setlength{\parindent}{0pt}
+
+% ---------- Marks ----------
+% The marks column is the left margin: it starts where the corners do and is
+% \markscol wide. \pagemarks prints its heading, once at the top of each page;
+% \score{K 4} prints a question's marks in it, level with the question's first
+% line; \slashtotal{K 10} is a category's total beside the title, with room
+% above the slash for the mark earned.
+\newlength{\markscol}
+\setlength{\markscol}{0.6in}
+\makeatletter
+\newcommand{\inmarkscolumn}[1]{\llap{\makebox[\dimexpr\markscol+\@totalleftmargin\relax][l]{\bfseries\sffamily #1}}}
+% Right after a question's number, the marks join the number, so that a graph,
+% a table or a box of code can start the question on the same line.
+\newcommand{\score}[1]{\if@inlabel\global\setbox\@labels\hbox{\inmarkscolumn{#1}\unhbox\@labels}%
+  \else\leavevmode\inmarkscolumn{#1}\fi\ignorespaces}
+\makeatother
+\newcommand{\pagemarks}{\leavevmode\inmarkscolumn{\uline{Marks}}\par\smallskip}
+\newcommand{\slashtotal}[1]{%
+  \begin{tikzpicture}[baseline=0pt]
+    \draw[line width=0.9pt] (0,-0.02) -- (0.5,0.55);
+    \node[anchor=base west, inner sep=0pt, font=\large\bfseries\sffamily] at (0.3,-0.18) {#1};
+  \end{tikzpicture}\hspace{0.9em}}
+% The heading of a part: its name, then a grey line with its category and what
+% to do.
+\newcommand{\parthead}[2]{\roomfor{6\baselineskip}{\large\bfseries\sffamily #1}\par\smallskip
+  {\color{why}\sffamily #2}\par\smallskip}
+
+% ---------- Solutions: working dark blue, balancing steps light red ----------
+\definecolor{why}{gray}{0.4}
+\definecolor{working}{RGB}{20,50,140}
+\definecolor{balance}{RGB}{225,110,110}
+% These print in the key alone, wherever they are written: a question's copy
+% never shows working, a side note or a mark.
+\newcommand{\work}[1]{\onlya{{\color{working}#1}}}
+\newcommand{\bal}[1]{\onlya{{\color{balance}#1}}}
+% A side note beside a line of working in the full solutions, always red (the
+% skill's section 6): \stepnote{divide by 2}, after && in an alignedat.
+\definecolor{stepred}{RGB}{200,30,30}
+\newcommand{\stepnote}[1]{\onlya{\text{\small\sffamily\color{stepred}#1}}}
+% The marking key, in grey on the Solutions copy only (the skill's section 6).
+% \markflag{K} stands beside each line of working that earns a mark, inside or
+% outside mathematics; \markernote{...} goes under the answer: what earns each
+% mark, what earns half, what follows through from an earlier slip.
+\newcommand{\markflag}[1]{\onlya{\text{\quad\normalfont\scriptsize\sffamily\color{gray}#1\,\checkmark}}}
+\newcommand{\markernote}[1]{\onlya{\par\smallskip{\small\itshape\color{gray}#1\par}}}
+% Three tints that each mean one thing on every sheet of a unit, and nothing
+% else (the handouts skill's section 16). Each is lighter than the one before, so
+% they still differ on a black and white copy.
+\definecolor{squaredtint}{RGB}{190,215,245}    % the squared term and its part of a drawing
+\definecolor{firsttint}{RGB}{255,221,178}      % the first degree term and the parts that make it
+\definecolor{constanttint}{RGB}{222,245,214}   % the constant term and its part of a drawing
+% Working under a question's own expression: \eqout starts each line, and its
+% equals sign hangs to the left of the expression (the handouts skill's section 15).
+% \tint{firsttint}{-\:11x} tints one term, its minus sign inside the tint.
+\newcommand{\eqout}{\makebox[0pt][r]{$=\;$}}
+\newcommand{\tint}[2]{{\setlength{\fboxsep}{1.5pt}\colorbox{#1}{$\mathstrut #2$}}}
+
+% Numbered questions
+\newenvironment{questions}
+  {\begin{list}{}{\setlength{\leftmargin}{1.9em}\setlength{\labelwidth}{1.9em}
+                  \setlength{\labelsep}{0pt}\setlength{\itemsep}{0.9em}}}
+  {\end{list}}
+% \roomfor is needspace's test with a neutral break (the handout starter
+% says why: the package's \penalty-100 ends pages early on a ragged bottom).
+\makeatletter
+\newcommand{\roomfor}[1]{\par\penalty\z@\begingroup\setlength{\dimen@}{#1}%
+  \dimen@ii\pagegoal\advance\dimen@ii-\pagetotal
+  \ifdim\dimen@>\dimen@ii\ifdim\dimen@ii>\z@\vfil\fi\penalty-\@M\fi\endgroup}
+\makeatother
+\newcommand{\q}[2][5]{\roomfor{#1\baselineskip}\item[{\makebox[\labelwidth][l]{\bfseries\sffamily #2.}}]}
+
+% ---------- Multiple choice ----------
+% \ch{a}{...} is an option and \rch{b}{...} the right one, ringed in the
+% solutions. \optsrow sets four in a row, \optsgrid two by two, \optsstack one
+% under another. Inside them, code stays plain: \cdplain, never \cd.
+\newcommand{\chletter}[1]{\makebox[1.7em][l]{\sffamily\bfseries (#1)}}
+\newcommand{\ch}[2]{\hangindent=1.7em\hangafter=1\chletter{#1}#2}
+\newcommand{\rch}[2]{\ifanswers\hangindent=1.7em\hangafter=1\makebox[1.7em][l]{\smash{\tikz[baseline=(c.base)]\node[circle,
+  draw=working, line width=1.1pt, inner sep=0.5pt, minimum size=1.35em, text=working, font=\sffamily\bfseries](c){#1};}}%
+  {\color{working}#2}\else\ch{#1}{#2}\fi}
+\newcommand{\optcell}[2]{\parbox[t]{#1\linewidth}{\raggedright #2\strut}}
+\newcommand{\optsrow}[4]{\par\smallskip\optcell{0.24}{#1}\hfill\optcell{0.24}{#2}\hfill\optcell{0.24}{#3}\hfill\optcell{0.24}{#4}\par}
+\newcommand{\optsgrid}[4]{\par\smallskip\optcell{0.48}{#1}\hfill\optcell{0.48}{#2}\par\smallskip\optcell{0.48}{#3}\hfill\optcell{0.48}{#4}\par}
+\newcommand{\optsstack}[4]{\par\smallskip\optcell{1}{#1}\par\optcell{1}{#2}\par\optcell{1}{#3}\par\optcell{1}{#4}\par}
+
+\settasks{label=\alph*), label-width=1.4em, item-indent=1.8em, after-item-skip=0.35em}
+
+% ---------- Lettered parts that hang (the skill's section 6) ----------
+% A part that runs to more than one line hangs: every line after the first
+% starts under the part's first word, and the letter stands alone to the
+% left, as a numbered question's does. \qpart{b}{words} is a part in the flow
+% of the page; \partbox{4cm}{c}{words}{answer} is a part with a slot of fixed
+% height to write in, the SAME height in the solutions, where the answer sits
+% at the part's edge, so the two copies line up. If an answer does not fit
+% its slot, raise the height: it is one source, so both copies change.
+% \partindent matches the tasks columns' item-indent, so every part letter
+% lines up. Never type a part as "b) ..." at the start of a paragraph.
+% These are a starting point: adjust them to the teacher's own house style.
+\newlength{\partindent}
+\setlength{\partindent}{1.8em}
+\newcommand{\qlabel}[1]{\makebox[\partindent][l]{#1)}}
+\newcommand{\qpart}[2]{\par\begingroup\setlength{\leftskip}{\partindent}\noindent\llap{\qlabel{#1}}\ignorespaces#2\par\endgroup}
+\newcommand{\partbox}[4]{\par\noindent\begin{minipage}[t][#1][t]{\linewidth}
+  \setlength{\leftskip}{\partindent}\noindent\llap{\qlabel{#2}}\ignorespaces#3\par
+  \onlya{\smallskip\work{#4}\par}\end{minipage}\par}
+
+% ---------- End of the starter's preamble ----------
+% ---------- Coloured code: copy from here to the line that ends it ----------
+% Code on a pale yellow box, in the colours Xcode uses, in any language
+% Pygments knows: swift, python, java, javascript, html, sql, c, and more.
+% Copy this whole block into the preamble of Handout.tex or Quiz.tex, after
+% their own lines. The page is then typeset with the typeset_pdf tool, or with
+% tectonic -Z shell-escape "Name.tex" (the skill's section 18).
+%   \begin{codebox}{python} ... \end{codebox}   a block of code
+%   \cd{let score = 4}                          code in a sentence or a table
+%   \cdplain{let score = 4}                     code in an option or an answer: black, or the answer's colour
+%   \begin{savecode}{loop}{python} ... \end{savecode}, then \showcode{loop}
+%                                               a block for a place codebox cannot stand:
+%                                               inside \qa, \onlya, \answerroom or a card
+%   \begin{saveanswer}{larger} ... \end{saveanswer}
+%                                               code that is an answer, exactly as typed, above its question:
+%   \answercode{larger}                         shows it in the key, inside \onlya or \answerroom
+%   \codeblank{larger}{3cm}                     a blank inside a block, between two ~ signs, with that answer
+\usepackage{fancyvrb}
+\usepackage{catchfile}
+\usepackage{etoolbox}
+\usepackage[most]{tcolorbox}
+\newcommand{\codelanguage}{swift}   % the language \cd colours; \cd[python]{...} for one in another
+\definecolor{codeback}{rgb}{1.0,0.985,0.86}
+\newcommand{\codesize}{\fontsize{10pt}{13.6pt}\selectfont}
+\makeatletter
+\newcommand{\codefont}{\font\codeface="[lmmono10-regular.otf]" at \f@size pt\hyphenchar\codeface=-1 \codeface}
+\makeatother
+\providecolor{working}{RGB}{20,50,140}
+% A mistake in the code stops the page with one line that says what to do.
+\newcommand{\codestop}[2]{\PackageError{code-#1}{#2}{}}
+% The one step that colours code: Pygments reads #2.txt and writes #2.pyg.
+% Where it cannot, the command ends quietly and the page stops here, in words.
+% Every piece has a number of its own in its file's name, because Tectonic
+% hands back the first file when a name is used twice.
+\newcounter{codepiece}
+\ExplSyntaxOn
+\cs_new_protected:Npn \colourcode #1#2#3
+  {
+    \sys_shell_now:x { pygmentize ~ -l ~ #1 ~ -f ~ latex ~ -O ~ "encoding=utf-8,#3" ~ -F ~ tokenmerge ~ -o ~ #2.pyg ~ #2.txt ~ || ~ echo ~ stopped }
+    \file_if_exist:nT { #2.txt } { }   % read back, or Tectonic leaves it beside the page
+    \file_if_exist:nF { #2.pyg } { \codestop { colour } { Pygments ~ did ~ not ~ colour ~ the ~ code:~ typeset ~ this ~ page ~ with ~ typeset_pdf ~ or ~ with ~ tectonic ~ -Z ~ shell-escape,~ and ~ check ~ the ~ language ~ ("#1") } }
+  }
+% The colours themselves, once for the page: Xcode's.
+\sys_shell_now:n { pygmentize ~ -S ~ xcode ~ -f ~ latex ~ > ~ code-colours.tex ~ || ~ echo ~ stopped }
+\AtBeginDocument { \file_if_exist:nT { code-colours.tex } { \makeatletter \input { code-colours.tex } \makeatother } }
+% Code in a sentence, coloured (\cd) or plain (\cdplain). Write \{ \} \& \% \#
+% for those five signs, and \\ for a backslash. Every other sign is itself.
+\str_new:N \l_code_words_str
+\iow_new:N \g_code_file_iow
+\tl_new:N \l_code_coloured_tl
+\cs_generate_variant:Nn \str_replace_all:Nnn { NnV , Nxx }
+\cs_new_protected:Npn \code_read_words:n #1
+  {
+    \str_set:Nn \l_code_words_str {#1}
+    \str_replace_all:Nxx \l_code_words_str { \c_hash_str \c_hash_str } { \c_hash_str }
+    \str_replace_all:NnV \l_code_words_str { \{ } \c_left_brace_str
+    \str_replace_all:NnV \l_code_words_str { \} } \c_right_brace_str
+    \str_replace_all:NnV \l_code_words_str { \& } \c_ampersand_str
+    \str_replace_all:NnV \l_code_words_str { \% } \c_percent_str
+    \str_replace_all:NnV \l_code_words_str { \# } \c_hash_str
+    \str_replace_all:NnV \l_code_words_str { \\ } \c_backslash_str
+  }
+\NewDocumentCommand \cd { O{\codelanguage} m }
+  {
+    \group_begin:
+      \code_read_words:n {#2}
+      \stepcounter { codepiece }
+      \iow_open:Nn \g_code_file_iow { code- \thecodepiece .txt }
+      \iow_now:Nx \g_code_file_iow { \l_code_words_str }
+      \iow_close:N \g_code_file_iow
+      \exp_args:Nx \colourcode {#1} { code- \thecodepiece } { nowrap=True }
+      \CatchFileDef \l_code_coloured_tl { code- \thecodepiece .pyg } { \endlinechar=-1 }
+      \codesize \codefont \frenchspacing
+      \l_code_coloured_tl
+    \group_end:
+  }
+\NewDocumentCommand \cdplain { m }
+  { \group_begin: \code_read_words:n {#1} \codesize \codefont \frenchspacing \str_use:N \l_code_words_str \group_end: }
+% A block. Pygments makes a blank only where it reads code, so a blank inside
+% quotation marks would print as typed: the blanks written and
+% the blanks made are counted, and a page with one missing stops.
+\int_new:N \l_code_written_int
+\int_new:N \l_code_made_int
+\cs_generate_variant:Nn \regex_count:nnN { nV }
+\cs_new_protected:Npn \code_count_blanks:nN #1#2
+  {
+    \file_get:nnN {#1} { \cctab_select:N \c_other_cctab } \l_tmpa_tl
+    \regex_count:nVN { \\codeblank } \l_tmpa_tl #2
+  }
+\cs_new_protected:Npn \colourpiece #1#2
+  {
+    \code_count_blanks:nN { #2.txt } \l_code_written_int
+    \int_compare:nNnTF \l_code_written_int = 0
+      { \colourcode {#1} {#2} { envname=CodeLines } }
+      {
+        \colourcode {#1} {#2} { escapeinside=\c_tilde_str\c_tilde_str,envname=CodeLines }
+        \code_count_blanks:nN { #2.pyg } \l_code_made_int
+        \int_compare:nNnF \l_code_written_int = \l_code_made_int
+          { \codestop { blank } { A ~ blank ~ in ~ the ~ code ~ at ~ line ~ \use:c { code@line@#2 } ~ was ~ not ~ made:~ write ~ \iow_char:N \~ \iow_char:N \\ codeblank{name}{3cm} \iow_char:N \~ \c_space_tl with ~ the ~ name ~ of ~ a ~ saveanswer,~ outside ~ quotation ~ marks } }
+      }
+  }
+\ExplSyntaxOff
+% Its box hangs from a question's number when it starts a question or
+% a [t] minipage: its top edge is level with the top of the number.
+\newlength{\qnumtop}\settoheight{\qnumtop}{\normalsize\bfseries\sffamily 0123456789}
+\newlength{\codeboxtop}
+\makeatletter
+\newcommand{\codeboxbefore}{%
+  {\codesize\global\codeboxtop=\dimexpr4.4pt+0.7\baselineskip\relax}%
+  \ifvmode
+    \if@minipage\global\codeboxtop=\qnumtop
+    \else\if@inlabel\global\codeboxtop=\qnumtop\else\par\vspace{4pt}\fi\fi
+  \else\par\vspace{4pt}\fi
+  \noindent}
+\newcommand{\codeboxbaseline}{\tcb@height-\codeboxtop}
+% The size check: TeX says nothing when a line of code runs past the edge of
+% its box, or a block past the foot of the page, so each line is measured and
+% counted, and too much stops the page.
+\newsavebox{\codelinebox}
+\newcount\codelines
+\newcommand{\codeplace}{}
+\newcommand{\codeline}[1]{%
+  \sbox{\codelinebox}{\strut#1}%
+  \ifdim\wd\codelinebox>\linewidth
+    \codestop{width}{A line of code is \the\dimexpr\wd\codelinebox-\linewidth\relax\space wider than \codeplace: break the line, or give the code more room}%
+  \fi
+  \global\advance\codelines by 1
+  \ifdim\dimexpr\codelines\baselineskip+8pt\relax>\textheight
+    \codestop{height}{A block of code is longer than a page (\codeplace): split it into two blocks}%
+  \fi
+  \usebox{\codelinebox}}
+\DefineVerbatimEnvironment{CodeLines}{Verbatim}{formatcom=\codesize\codefont\let\FancyVerbFormatLine\codeline}
+\newtcolorbox{yellowbox}{colback=codeback, colframe=black!25, boxrule=0.4pt, arc=1pt,
+  boxsep=0pt, left=5pt, right=5pt, top=4pt, bottom=4pt,
+  before={}, after={\par\vspace{6pt}}, baseline=\codeboxbaseline,
+  before upper={\topsep=0pt\partopsep=0pt\parskip=0pt}}
+\newcommand{\codestem}{}
+\newcommand{\codewords}{}
+\newcommand{\showpiece}[1]{\codeboxbefore\global\codelines=0
+  \xdef\codeplace{its yellow box, page \noexpand\thepage, the code at line \csname code@line@#1\endcsname}%
+  \begin{yellowbox}\input{#1.pyg}\end{yellowbox}}
+\newcommand{\showcode}[1]{%
+  \ifcsname code@file@\detokenize{#1}\endcsname
+    \edef\codestem{\csname code@file@\detokenize{#1}\endcsname}\expandafter\showpiece\expandafter{\codestem}%
+  \else\codestop{name}{No savecode above this line is named "\detokenize{#1}"}\fi}
+\newenvironment{savecode}[2]
+  {\VerbatimEnvironment\stepcounter{codepiece}\xdef\codestem{code-\thecodepiece}%
+   \expandafter\xdef\csname code@file@\detokenize{#1}\endcsname{\codestem}%
+   \expandafter\xdef\csname code@line@\codestem\endcsname{\the\inputlineno}\gdef\codewords{#2}%
+   \begin{VerbatimOut}{\codestem.txt}}
+  {\end{VerbatimOut}\expandafter\colourpiece\expandafter{\expandafter\codewords\expandafter}\expandafter{\codestem}}
+\newenvironment{codebox}[1]
+  {\VerbatimEnvironment\begin{savecode}{}{#1}}
+  {\end{savecode}\expandafter\showpiece\expandafter{\codestem}}
+% Code that is an answer, never coloured, exactly as typed between its two
+% lines. It is kept by name, so no answer stands inside the code of a question.
+\newenvironment{saveanswer}[1]
+  {\VerbatimEnvironment\edef\answername{\detokenize{#1}}\begin{SaveVerbatim}{\answername}}
+  {\end{SaveVerbatim}}
+\newcommand{\answersaved}[2]{%
+  \ifcsname FV@SV@\detokenize{#1}\endcsname #2\else
+    \codestop{name}{No saveanswer above this line is named "\detokenize{#1}"}\fi}
+% It prints in the key, and on the back of a task card, and nowhere else.
+\newcommand{\answercode}[1]{\answersaved{#1}{\ifcsname cardbackhere\endcsname\showanswer{#1}\else\onlya{\showanswer{#1}}\fi}}
+\newcommand{\showanswer}[1]{\par{\topsep=0pt\partopsep=0pt\parskip=0pt\global\codelines=0
+  \gdef\codeplace{the room for the answer \detokenize{#1}}%
+  \UseVerbatim[formatcom=\color{working}\codesize\codefont\let\FancyVerbFormatLine\codeline]{\detokenize{#1}}}\par}
+% The blank is measured in both copies, so an answer too long for it is found
+% before the question is printed. Only the key writes the answer on it.
+\newsavebox{\blankbox}
+\newcommand{\codeblank}[2]{\answersaved{#1}{%
+  \sbox{\blankbox}{\hspace{0.3em}\BUseVerbatim[formatcom=\color{working}\codefont]{\detokenize{#1}}}%
+  \ifdim\wd\blankbox>\dimexpr#2\relax
+    \codestop{blank}{The answer \detokenize{#1} is \the\dimexpr\wd\blankbox-#2\relax\space wider than its blank: make the blank wider}%
+  \fi
+  \onlya{\makebox[0pt][l]{\usebox{\blankbox}}}\rule[-0.25em]{#2}{0.4pt}}}
+\makeatother
+% ---------- End of the coloured code ----------
+\newlength{\halfwidth}\setlength{\halfwidth}{2.85in}   % two questions side by side, the second's marks between them
+
+\begin{document}
+
+{\Large\bfseries\sffamily \quiztitle}\hfill\slashtotal{K 2}\slashtotal{T 6}\slashtotal{A 2}\par
+\smallskip
+\qa{{\color{why}\sffamily 10 marks \,$\cdot$\, 20 minutes}}{{\sffamily\bfseries\color{working}Solutions} {\color{why}\sffamily \,$\cdot$\, Marking key.}}\par
+\medskip
+\pagemarks
+\parthead{Part A: Multiple choice, in Swift}{Knowledge and Understanding \,$\cdot$\, Circle the letter of the one best answer.}
+
+% ---------- A. Two questions side by side; code in an option stays plain ----------
+\noindent\begin{minipage}[t]{\halfwidth}\raggedright
+\begin{questions}
+\q{1}\score{K 1} What does this code print?
+\begin{codebox}{swift}
+let prices: [Double] = [2.5, 4.0]
+print(prices.count)
+\end{codebox}
+\optsgrid{\ch{a}{\cdplain{4.0}}}{\rch{b}{\cdplain{2}}}{\ch{c}{\cdplain{6.5}}}{\ch{d}{\cdplain{1}}}
+\end{questions}
+\end{minipage}\hfill
+\begin{minipage}[t]{\halfwidth}\raggedright
+\begin{questions}
+\q{2}\score{K 1} What does \cd{let spare: Int = 17 \% 5} store in \cd{spare}?
+\optsstack{\rch{a}{\cdplain{2}, the remainder}}{\ch{b}{\cdplain{3}, the whole number of fives}}{\ch{c}{\cdplain{3.4}, the quotient}}{\ch{d}{\cdplain{12}, the difference}}
+\end{questions}
+\end{minipage}\par
+\bigskip
+\parthead{Part B: Read and write, in Python}{Thinking, and Application \,$\cdot$\, Work through the code by hand.}
+\renewcommand{\codelanguage}{python}
+
+% ---------- B. Code beside its question, and code in a table ----------
+\begin{questions}
+\q{3}\score{T 3}\begin{minipage}[t]{2.5in}
+\begin{codebox}{python}
+# Points for one throw
+def points(distance):
+    if distance > 10:
+        return 20
+    return 2 + distance
+\end{codebox}
+\end{minipage}\hfill
+\begin{minipage}[t]{3.3in}
+Complete one row of the table for each call.\par\medskip
+\begin{NiceTabular}{|l|c|c|}[hvlines]
+\CodeBefore \rowcolor{tablehead}{1} \Body
+\rowstrut{\valuepitch}Call & \cd{distance > 10} & Returns \\
+\rowstrut{1.9em}\cd{points(3)} & \onlya{\work{\cdplain{False}}} & \onlya{\work{5}} \\
+\rowstrut{1.9em}\cd{points(10)} & \onlya{\work{\cdplain{False}}} & \onlya{\work{12}} \\
+\rowstrut{1.9em}\cd{points(25)} & \onlya{\work{\cdplain{True}}} & \onlya{\work{20}} \\
+\end{NiceTabular}
+\end{minipage}
+\answerroom{1.6\baselineskip}{\markernote{One mark for each row. One cell right in a row earns half.}}
+
+% ---------- C. A blank inside code, between two ~ signs, its answer saved above ----------
+\q{4}\score{A 2} A fan turns on when the temperature is 26 degrees or more. Complete the condition.
+\begin{saveanswer}{fan}
+temperature >= 26
+\end{saveanswer}
+\begin{codebox}{python}
+temperature = 28
+if ~\codeblank{fan}{5cm}~:
+    print("Fan on")
+\end{codebox}
+\answerroom{1.3\baselineskip}{\markernote{One mark for the comparison, one for 26. \cdplain{>} in place of \cdplain{>=} earns one.}}
+
+% ---------- D. Code as an answer: plain, in the answer's colour ----------
+\q{5}\score{T 3} Write a function \cd{larger(first, second)} that returns the larger of two numbers.
+\begin{saveanswer}{larger}
+def larger(first, second):
+    if first > second:
+        return first
+    return second
+\end{saveanswer}
+\answerroom{3.6cm}{\smallskip\answercode{larger}
+\markernote{One mark each for the \cdplain{def} line, the comparison, and the two \cdplain{return} lines. \cdplain{print} in place of \cdplain{return} loses one mark.}}
+\end{questions}
+
+\end{document}

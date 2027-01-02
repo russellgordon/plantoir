@@ -16,7 +16,8 @@ is lost). Copy from it instead.
 The paper itself is made in the house style of the `plantoir-handouts`
 skill (`.claude/skills/plantoir-handouts/SKILL.md`, the same file is at
 `.agents/skills/plantoir-handouts/SKILL.md`): read its sections 2 to 8,
-14 and 15 before writing a question, and section 6 for its solutions. A single quiz with no versions and no kit is
+14 and 15, and 18 for a test with code in it, before writing a question, and
+section 6 for its solutions. A single quiz with no versions and no kit is
 a handout, and that skill alone is enough for it.
 
 ## 1. The teacher decides
@@ -156,7 +157,9 @@ the default it names), one folder per test:
   `print_school_name` from the course's settings as that skill's section 2
   says, and ask when it is empty. The starter's marks column carries each
   question's category and marks (`\score{T 4}`, in this teacher's own
-  categories), and its front carries the slash totals. A teacher who counts
+  categories), and its front carries the slash totals (`\slashtotal{T 10}`,
+  one for each category, beside the title). Give every question its own
+  `\score`, in multiple choice too. A teacher who counts
   no categories has one, such as `M` for Marks.
 - **The working in every solution is set out as** `plantoir-handouts`
   section 15 says: vertical, one step per line, the substitution shown. That

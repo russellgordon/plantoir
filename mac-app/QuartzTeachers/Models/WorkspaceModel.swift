@@ -1588,7 +1588,11 @@ class WorkspaceModel {
     /// throwaway fixture folder, so there is never anything to cancel.
     private func sweepScheduledDeploysThatAreTooLate(inWorkingFolder url: URL) {
         Task { @MainActor in
-            ScheduledDeployCleanup.sweepDeploysThatAreTooLate(inWorkingFolder: url)
+            await ScheduledDeployCleanup.clearDeploysThatAreTooLate(inWorkingFolder: url)
+            // After the sweep, so that none too late to run is given back.
+            if LaunchControl.mayReachLaunchdNow {
+                ScheduledDeployJob().askAgainIfRefused()
+            }
         }
     }
 

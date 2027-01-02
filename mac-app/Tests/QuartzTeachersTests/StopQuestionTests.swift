@@ -19,11 +19,11 @@ final class StopQuestionTests: XCTestCase {
 
     override func setUp() async throws {
         useThrowawayTrail(prefix: "stop-question-trail")
-        suiteName = "StopQuestionTests-" + UUID().uuidString
+        suiteName = TestDefaults.makeStoreName()
     }
 
     override func tearDown() async throws {
-        UserDefaults.standard.removePersistentDomain(forName: suiteName)
+        TestDefaults.removeStore(named: suiteName)
     }
 
     /// Settings of this test's own, never the teacher's.
@@ -119,7 +119,7 @@ final class StopQuestionTests: XCTestCase {
             let written: String = String(trailText().dropFirst(trailBefore.count))
             XCTAssertTrue(written.contains(StopQuestion.trailLine(for: question, asked: false, from: .dontAskAgain)), written)
             XCTAssertFalse(written.contains(StopQuestion.trailLine(for: other, asked: false, from: .dontAskAgain)), written)
-            UserDefaults.standard.removePersistentDomain(forName: suiteName)
+            TestDefaults.removeStore(named: suiteName)
         }
     }
 

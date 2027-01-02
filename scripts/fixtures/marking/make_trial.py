@@ -57,13 +57,13 @@ MISLABELLED = ("Yarnix Glimfam", {"A1": "c", "B1": "36 outcomes; 1/6"})
 def paper_tex(name, answers, body_name, faint=False, after_a_gap=False):
     text = STARTER.read_text(encoding="utf-8")
     start = text.index("\\begin{questions}")
-    end = text.index("\\end{questions}")
+    end = text.rindex("\\end{questions}")
     questions = (
         "\\begin{questions}\n"
         "\\q{1}\\score{K 1} One die is rolled. Which is the chance of rolling a 6?\n"
         "\\begin{tasks}(4)\\task $\\frac{1}{2}$ \\task $\\frac{1}{3}$ \\task $\\frac{1}{6}$ \\task $\\frac{6}{6}$\\end{tasks}\n"
         + ("\\par{\\itshape\\large Answer: " + answers["A1"] + "}\n" if answers else "")
-        + "\\clearpage\n"
+        + "\\clearpage\\pagemarks\n"
         "\\q{2}\\score{T 2} Two dice are rolled. How many outcomes are there, and what is the chance that both show the same number?\n"
         + ("\\par\\vspace{1em}{\\itshape\\large " + answers["B1"] + "}\n" if answers else "\\vspace{8\\baselineskip}\n")
         + ("\\par\\vspace{2em}{\\itshape\\large I worked on this with " + body_name + ".}\n" if body_name else "")
@@ -71,8 +71,8 @@ def paper_tex(name, answers, body_name, faint=False, after_a_gap=False):
     text = text[:start] + questions + text[end:]
     text = text.replace("\\newcommand{\\quiztitle}{Quiz Title}", "\\newcommand{\\quiztitle}{Unit 1 Test: Dice Games, Version A}")
     text = text.replace("\\newcommand{\\coursecode}{COURSE}", "\\newcommand{\\coursecode}{MDM4U}")
-    text = text.replace("\\totals{K \\rule[-0.15em]{0.8cm}{0.4pt}\\,/\\,4 \\quad A \\rule[-0.15em]{0.8cm}{0.4pt}\\,/\\,3 \\quad T \\rule[-0.15em]{0.8cm}{0.4pt}\\,/\\,5}",
-                        "\\totals{K \\rule[-0.15em]{0.8cm}{0.4pt}\\,/\\,1 \\quad T \\rule[-0.15em]{0.8cm}{0.4pt}\\,/\\,2}")
+    text = text.replace("\\slashtotal{K 6}\\slashtotal{A 3}\\slashtotal{T 5}", "\\slashtotal{K 1}\\slashtotal{T 2}")
+    text = text.replace("14 marks", "3 marks")
     if name and after_a_gap:
         first, last = name.split(" ")
         written = ("\\rlap{\\hspace{0.4em}\\raisebox{0.15em}{\\color{black}\\itshape\\normalsize " + first + "}}"

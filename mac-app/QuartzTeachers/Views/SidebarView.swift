@@ -70,8 +70,8 @@ struct SidebarView: View {
     @State var linksChecklistFromTheMenu: LinksChecklistSheetModel?
 
     /// Bumped whenever a deploy is scheduled or cancelled. The rows read
-    /// launchd rather than a stored list, and nothing about a file in
-    /// `~/Library/LaunchAgents` is observable, so this is what tells the
+    /// the waiting deploys' files rather than a stored list, and nothing about
+    /// a file is observable, so this is what tells the
     /// sidebar its answer has gone stale.
     @State var scheduleGeneration: Int = 0
 
