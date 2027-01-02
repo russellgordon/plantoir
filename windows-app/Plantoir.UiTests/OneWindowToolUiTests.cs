@@ -672,6 +672,30 @@ public sealed class OneWindowToolUiTests : IDisposable
         Assert.Equal("put away|put back", Lines(behind.End()));
     }
 
+    /// <summary>
+    /// One with no ordinary window in front of it has nothing to be put right
+    /// behind. Windows puts it in front of the ordinary ones by keeping it in
+    /// front of all for a moment: it must not stay so.
+    /// </summary>
+    [UiFact]
+    public void AWindowThatWasFirstOfTheOrdinaryIsSoAgainAndNotKeptInFront()
+    {
+        Build();
+        var behind = Open(Behind);
+        var app = Open(App);
+        Assert.True(IsAlwaysInFront(app), "the app is not kept in front, so the window behind it is not the first of the ordinary ones");
+        behind.Tell("first");
+        behind.Next("first");
+        IsFirstOfTheOrdinary("before the take, so that there is nothing to try,", behind);
+        LieInThisOrder("before the take, so that there is nothing to try,", app, behind);
+        var (code, said) = Tool($"still still.png {app.Handle}");
+        Assert.False(IsAlwaysInFront(behind), $"the window that was behind is now kept in front of all others, and the tool said \"{said}\"");
+        Assert.True(code == 0, said);
+        IsFirstOfTheOrdinary("after the take", behind);
+        LieInThisOrder("after the take", app, behind);
+        Assert.Equal("put away|put back", Lines(behind.End()));
+    }
+
     private static string Lines(string said) => said.Replace("\r", "").Replace('\n', '|');
 
     /// <summary>Minimised, this one shows another in its place at once: one is behind whatever the tool does.</summary>
