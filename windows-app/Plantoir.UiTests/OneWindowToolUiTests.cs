@@ -642,6 +642,31 @@ public sealed class OneWindowToolUiTests : IDisposable
         Assert.Empty(WrittenDown());
     }
 
+    /// <summary>By then a window that is minimised may have been minimised by the person at the computer. The material nobody else takes off.</summary>
+    [UiFact]
+    public void TheWindowsOfATakeCutOffLongAgoAreLeftAsTheyAre()
+    {
+        Build();
+        var behind = Open(Behind);
+        var glass = OpenGlass();
+        Process recorder = Record("take.mp4", 60, glass.Handle);
+        recorder.Kill();
+        recorder.WaitForExit();
+        Assert.True(IsIconic(new IntPtr(behind.Handle)), "nothing was minimised when the take was cut off, so there is nothing to try");
+
+        // The time in the file is made eleven minutes earlier: nothing is waited for.
+        string file = Assert.Single(WrittenDown());
+        string[] lines = File.ReadAllText(file).Split('\n');
+        Assert.StartsWith("at ", lines[0]);
+        lines[0] = $"at {long.Parse(lines[0][3..]) - TimeSpan.FromMinutes(11).Ticks}";
+        File.WriteAllText(file, string.Join('\n', lines));
+
+        Answers((1, "There is no window with the handle 0."), Tool("click 0 5 5"));
+        Assert.True(IsIconic(new IntPtr(behind.Handle)), "a window was brought back eleven minutes after the take");
+        Assert.Equal(Acrylic, MaterialOf(glass));
+        Assert.Empty(WrittenDown());
+    }
+
     /// <summary>
     /// The ordinary case: an app that nothing keeps in front, with a window that
     /// fills the screen behind it. Windows has one way to bring such a window back

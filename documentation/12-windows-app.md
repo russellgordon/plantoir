@@ -4340,7 +4340,8 @@ managed section in `AGENTS.md` and `CLAUDE.md`. Where it runs and why:
   not. What a take will change is
   first written beside the program (`window-take-*.txt`, numbers only), and held
   open while the take goes on; the next command puts it back if the take was cut
-  off. A video is at most 90 seconds, because an assistant's command is ended
+  off. After more than ten minutes it puts back only the material: a window that
+  is minimised then may have been minimised by the teacher. A video is at most 90 seconds, because an assistant's command is ended
   after two minutes.
   The refusals are `.windowsToolRefusals` there. Two more skills are kept in
   the repository and HELD from v2.0.0, so no working folder on either

@@ -21,7 +21,9 @@
 // anything back. So before it changes anything it writes what it will change
 // into a small file beside window.exe, and the next command of that window.exe,
 // whichever it is, puts that back first. After a take that was cut off, run
-// "window windows processID" once.
+// "window windows processID" once, within ten minutes: later than that the
+// windows are left as they are, because the person at the computer may have
+// minimised them since.
 //
 // Usage: window windows processID              lists that app's windows
 //        window still out.png handle           a picture of one of them
@@ -371,6 +373,9 @@ public sealed class BeforeTheTake
     private readonly IntPtr inUse = GetForegroundWindow();
     private const string FileBeginning = "window-take-", FileEnding = ".txt", LastLine = "all";
 
+    /// <summary>Past this the windows of a take that was cut off are left: a take is at most a minute and a half, and one that is minimised so much later may have been minimised by the person at the computer.</summary>
+    private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(10);
+
     private WindowBefore acrylic;   // the named window, if it is that
     private FileStream file;        // null when there is nothing to put back
 
@@ -387,10 +392,10 @@ public sealed class BeforeTheTake
         if (acrylic != null || toPutAside.Count > 0) WriteItDown();
     }
 
-    /// <summary>A line for each window: numbers only, never a title, which can hold a person's name.</summary>
+    /// <summary>The time, then a line for each window: numbers only, never a title, which can hold a person's name.</summary>
     private void WriteItDown()
     {
-        var text = new StringBuilder();
+        var text = new StringBuilder("at ").Append(DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture)).Append('\n');
         foreach (WindowBefore one in order) text.Append("window ").Append(LineFor(one)).Append('\n');
         if (acrylic != null) text.Append("acrylic ").Append(LineFor(acrylic)).Append('\n');
         byte[] bytes = Encoding.ASCII.GetBytes(text.Append(LastLine).ToString());
@@ -413,9 +418,11 @@ public sealed class BeforeTheTake
         string[] lines = new StreamReader(left, Encoding.ASCII).ReadToEnd().Split('\n');
         // Without its last line it was cut off while this was written, and no window had been changed.
         if (lines[lines.Length - 1] != LastLine) return;
+        long written = 0;
         foreach (string line in lines)
         {
             string[] parts = line.Split(' ');
+            if (parts.Length == 2 && parts[0] == "at") written = long.Parse(parts[1], CultureInfo.InvariantCulture);
             if (parts.Length != 7) continue;
             var one = new WindowBefore
             {
@@ -424,6 +431,8 @@ public sealed class BeforeTheTake
             };
             if (parts[0] == "acrylic") acrylic = one; else order.Add(one);
         }
+        // The material is put back however late: nobody but the tool takes it off.
+        if (DateTime.UtcNow.Ticks - written > LongestWait.Ticks) order.Clear();
     }
 
     /// <summary>Puts back what a take that was cut off had changed. Nothing is done for one that is still going: its file cannot be opened.</summary>
@@ -435,7 +444,7 @@ public sealed class BeforeTheTake
             try { left = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None); }
             catch (IOException) { continue; }
             catch (UnauthorizedAccessException) { continue; }
-            // Said, but the command that was asked for is then done, and ends as it ends.
+            // Said first, and the command that was asked for is then done, and ends as it ends: a click that was made must not look like one that was not.
             foreach (Refused wrong in new BeforeTheTake(left).PutBack()) Console.WriteLine(wrong.Message);
         }
     }
