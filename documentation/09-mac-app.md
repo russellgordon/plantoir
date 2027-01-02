@@ -1187,8 +1187,13 @@ always chosen (`rowToChoose`): the first when the tab opens, the same one after
 a click below the rows, the first again when the chosen problem has left the
 list. Edit ▸ Copy copies `ProblemExplanation.copied` from the moment the tab
 opens, whatever in the window has the keyboard, unless that has something of
-its own to copy (`CopiesWhileShown`, which stands just after the window in its
-responder chain). **Rejected:** `.onCopyCommand`, which answers only while the
+its own to copy. The command is the system's own, and the app's delegate, the
+last macOS asks for one, answers it from the front window's
+`WorkspaceModel.chosenProblem`, which the tab sets while it shows
+(`CopyTheChosenProblem`). **Rejected:** a view that drew nothing and put a
+responder in the window's chain (ruling 385); a Copy item of Plantoir's own in
+place of the system's, which would not know that text had been selected until
+the menu was drawn again, so ⌘C in a box could be refused; `.onCopyCommand`, which answers only while the
 keyboard is inside the tab, so Copy was dimmed until a row was clicked; and
 giving the list the keyboard as the tab opens, which takes it from the sidebar.
 The Tab key goes from the list to the explanation, where the arrow, Page, Home

@@ -81,6 +81,9 @@ struct ProblemsTableView: View {
     /// The row explained under the list.
     @State var chosenID: String?
 
+    /// This tab's own name, for what Edit ▸ Copy copies.
+    @State var tabID: UUID = UUID()
+
     @Environment(WorkspaceModel.self) var workspace
 
     /// Why a Fix button's door did not open, for its alert.
@@ -177,7 +180,6 @@ struct ProblemsTableView: View {
                 }
             }
             .background(KeepsTheKeyLoopWhole())
-            .background(CopiesWhileShown(text: explanation?.copied))
             if showsFixButtons {
                 fixButtons
             }
@@ -190,6 +192,17 @@ struct ProblemsTableView: View {
         .onChange(of: chosenID) { before, wanted in
             // A click below the last row chooses nothing: the row stays.
             chosenID = ProblemsTableView.rowToChoose(wanted: wanted, before: before, listed: listedIDs)
+        }
+        .onChange(of: explanation?.copied, initial: true) { _, copied in
+            workspace.chosenProblem = nil
+            if let copied {
+                workspace.chosenProblem = ChosenProblem(tab: tabID, text: copied)
+            }
+        }
+        .onDisappear {
+            if workspace.chosenProblem?.tab == tabID {
+                workspace.chosenProblem = nil
+            }
         }
         .alert(
             doorThatFailed.didNotOpenTitle,

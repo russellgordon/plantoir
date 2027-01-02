@@ -13,6 +13,9 @@ final class ProblemExplanationPaneTests: XCTestCase {
 
     var host: TableHost? = nil
 
+    /// The model of the window the tab is shown in.
+    var workspace: WorkspaceModel? = nil
+
     // MARK: - Set up
 
     override func setUp() async throws {
@@ -22,6 +25,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
     override func tearDown() async throws {
         host?.close()
         host = nil
+        workspace = nil
         SectionProblems.shared.reset()
         SectionProblems.shared.acknowledgementFolder = ProblemsAcknowledgements.folder()
     }
@@ -58,16 +62,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
         try assertTheExplanationReads(["Wrong b."])
     }
 
-    /// Edit ▸ Copy goes up from what has the keyboard until something takes
-    /// it: with the list focused, something does. Nothing is copied here.
-    func testCopyIsAnsweredWhileTheListHasTheKeyboard() throws {
-        let table: NSTableView = try showTheTab()
-        host?.select(row: 0, in: table)
-        XCTAssertTrue(copyIsAnswered(from: table))
-    }
-
-    /// The Tab key goes from the list on to the explanation, and Edit ▸ Copy
-    /// is answered there too.
+    /// The Tab key goes from the list on to the explanation.
     func testTheTabKeyGoesOnToTheExplanation() throws {
         let table: NSTableView = try showTheTab()
         host?.select(row: 0, in: table)
@@ -83,7 +78,6 @@ final class ProblemExplanationPaneTests: XCTestCase {
                 continue
             }
             if first.convert(first.bounds, to: nil) == pane {
-                XCTAssertTrue(copyIsAnswered(from: first))
                 return
             }
         }
@@ -91,29 +85,68 @@ final class ProblemExplanationPaneTests: XCTestCase {
     }
 
     /// A row is chosen and explained as the tab opens, so Edit ▸ Copy copies
-    /// it at once (ruling 306.4), before the list is clicked, and while the
-    /// sidebar has the keyboard. Text that has it keeps the command.
-    func testCopyIsAnsweredAsTheTabOpens() throws {
-        _ = try showTheTab()
+    /// it at once (ruling 306.4), before the list is clicked; then the row
+    /// chosen next; and nothing once the tab has gone.
+    func testCopyHasTheChosenProblemWhileTheTabShows() throws {
+        let table: NSTableView = try showTheTab()
         let window: NSWindow = try XCTUnwrap(host?.window)
-        XCTAssertTrue(copyIsAnswered(from: try XCTUnwrap(window.firstResponder)))
-        XCTAssertTrue(copyIsAnswered(from: window), "nothing in the window has the keyboard")
+        let model: WorkspaceModel = try XCTUnwrap(workspace)
+        let first: String = try XCTUnwrap(CopyTheChosenProblem.text(in: window, among: [model]))
+        XCTAssertTrue(first.hasPrefix("Unit 1/Day 1, line 1"), first)
+        XCTAssertTrue(first.contains("Wrong a."), first)
 
-        // The tab has gone: nothing stays in the window's chain.
+        host?.select(row: 1, in: table)
+        let second: String = try XCTUnwrap(CopyTheChosenProblem.text(in: window, among: [model]))
+        XCTAssertTrue(second.contains("Wrong b."), second)
+
+        XCTAssertNil(CopyTheChosenProblem.text(in: nil, among: [model]), "no window has the keyboard")
+        XCTAssertNil(CopyTheChosenProblem.text(in: NSWindow(), among: [model]), "another window has it")
+
         window.contentView = nil
         host?.pump()
-        XCTAssertFalse(copyIsAnswered(from: window))
+        XCTAssertNil(CopyTheChosenProblem.text(in: window, among: [model]), "the tab has gone")
+    }
+
+    /// Behind a sheet Edit ▸ Copy is dimmed.
+    func testCopyIsDimmedBehindASheet() throws {
+        _ = try showTheTab()
+        let window: NSWindow = try XCTUnwrap(host?.window)
+        let model: WorkspaceModel = try XCTUnwrap(workspace)
+        let sheet: NSWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: false
+        )
+        sheet.isReleasedWhenClosed = false
+        window.beginSheet(sheet)
+        XCTAssertNil(CopyTheChosenProblem.text(in: window, among: [model]))
+        window.endSheet(sheet)
+        host?.pump()
+        XCTAssertNotNil(CopyTheChosenProblem.text(in: window, among: [model]))
+    }
+
+    /// The visible Edit ▸ Copy ends at the app's delegate, the last that
+    /// macOS asks, and the delegate dims it with nothing to copy. Nothing in
+    /// the tab itself answers it.
+    func testTheAppAnswersCopyLastAndNothingInTheTabDoes() throws {
+        let table: NSTableView = try showTheTab()
+        host?.select(row: 0, in: table)
+        var responder: NSResponder? = table
+        while let asked = responder {
+            XCTAssertFalse(asked.responds(to: #selector(NSText.copy(_:))), "\(type(of: asked))")
+            responder = asked.nextResponder
+        }
+        let delegate: NSObjectProtocol = try XCTUnwrap(NSApp.delegate)
+        let target: NSObjectProtocol = try XCTUnwrap(NSApp.target(forAction: #selector(NSText.copy(_:))) as? NSObjectProtocol)
+        XCTAssertTrue(target.isEqual(delegate), "\(target)")
+        XCTAssertTrue(delegate.responds(to: #selector(NSMenuItemValidation.validateMenuItem(_:))))
+        let item: NSMenuItem = NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
+        XCTAssertFalse(AppDelegate().validateMenuItem(item), "no Plantoir window has the keyboard in the test host")
     }
 
     /// What is copied, on a pasteboard of this test's own.
-    func testTheAnswerCopiesItsTextAndIsDimmedWithNone() {
+    func testTheTextTakesThePlaceOfWhatThePasteboardHeld() {
         let pasteboard: NSPasteboard = NSPasteboard.withUniqueName()
-        let answer: CopyAnswer = CopyAnswer(pasteboard: pasteboard)
-        let item: NSMenuItem = NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
-        XCTAssertFalse(answer.validateMenuItem(item))
-        answer.text = "Unit 1/Day 1, line 1"
-        XCTAssertTrue(answer.validateMenuItem(item))
-        answer.copy(nil)
+        pasteboard.setString("before", forType: .string)
+        CopyTheChosenProblem.put("Unit 1/Day 1, line 1", on: pasteboard)
         XCTAssertEqual(pasteboard.string(forType: .string), "Unit 1/Day 1, line 1")
         pasteboard.releaseGlobally()
     }
@@ -301,6 +334,8 @@ final class ProblemExplanationPaneTests: XCTestCase {
         let record: SectionProblemsRecord = try XCTUnwrap(
             SectionProblemsRecord.parse(JSONSerialization.data(withJSONObject: written))
         )
+        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace = model
         let view: some View = VStack(spacing: 0) {
             if underATabBar {
                 DetailTabs(
@@ -314,9 +349,10 @@ final class ProblemExplanationPaneTests: XCTestCase {
                     repair: { (_: SiteHealthFinding) in }
                 )
             }
-        }.environment(WorkspaceModel(defaults: TestDefaults.make()))
+        }.environment(model)
         let shown: TableHost = TableHost(view, size: size)
         shown.window.title = "ProblemExplanationPaneTests-\(UUID().uuidString)"
+        model.window = shown.window
         shown.pump()
         host = shown
         return try XCTUnwrap(shown.tables().first)
@@ -339,24 +375,6 @@ final class ProblemExplanationPaneTests: XCTestCase {
             }
             rest = rest[found.upperBound...]
         }
-    }
-
-    func copyIsAnswered(from first: NSResponder) -> Bool {
-        var responder: NSResponder? = first
-        while let asked = responder {
-            if asked.responds(to: #selector(NSText.copy(_:))) {
-                let item: NSMenuItem = NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
-                if let validator = asked as? any NSMenuItemValidation {
-                    return validator.validateMenuItem(item)
-                }
-                if let validator = asked as? any NSUserInterfaceValidations {
-                    return validator.validateUserInterfaceItem(item)
-                }
-                return true
-            }
-            responder = asked.nextResponder
-        }
-        return false
     }
 
     func scrollView(in view: NSView) -> NSScrollView? {
