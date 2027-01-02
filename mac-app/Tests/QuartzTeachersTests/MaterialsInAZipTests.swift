@@ -714,7 +714,7 @@ final class MaterialsInAZipTests: XCTestCase {
         var told: String? = nil
         try CourseRestorer.restore(
             try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [],
-            tellingOfMaterials: { (news: MaterialsNews) in told = news.folder.lastPathComponent }
+            tellingOfMaterials: { (news: MaterialsNews) in told = news.folder?.lastPathComponent }
         )
         XCTAssertEqual(told, "ICS3U Materials 2")
         try expectTheNewFolder()
@@ -742,7 +742,7 @@ final class MaterialsInAZipTests: XCTestCase {
                 try FileManager.default.removeItem(at: courseURL)
                 restored = try CourseRestorer.restoreBackup(try item(backup), coursesDirectoryURL: coursesURL)
             }
-            XCTAssertEqual(restored.materialsNews?.folder.lastPathComponent, "ICS3U Materials 2")
+            XCTAssertEqual(restored.materialsNews?.folder?.lastPathComponent, "ICS3U Materials 2")
             XCTAssertEqual(
                 WholeCourseRestore.sentenceForWhatWasKept(restored, courseCode: "ICS3U"),
                 try words("putInstead", folder: "ICS3U Materials 2")
@@ -790,7 +790,7 @@ final class MaterialsInAZipTests: XCTestCase {
         let apart: MaterialsComingBack? = try MaterialsComingBack.plan(
             besideTheCourseUnpackedAt: payload, goingTo: courseURL, taken: [shared.appendingPathComponent("Unit 1"), materialsURL]
         )
-        XCTAssertEqual(apart?.news?.folder.lastPathComponent, "ICS3U Materials 2")
+        XCTAssertEqual(apart?.news?.folder?.lastPathComponent, "ICS3U Materials 2")
         // One whose archive holds another version of a shared file is told.
         try write("{\"folder\": \"Shared\"}", to: MaterialsFolder.fileURL(courseDirectory: payload))
         let other: URL = root.appendingPathComponent("unpacked 2/ICS4U")

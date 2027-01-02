@@ -3229,8 +3229,8 @@ class WorkspaceModel {
         if let keptAt = restored.keptWhatTheArchiveMayNotHoldAt {
             folders.append(workspaceURL.appendingPathComponent(keptAt))
         }
-        if let news = restored.materialsNews {
-            folders.append(news.folder)
+        if let folder = restored.materialsNews?.folder {
+            folders.append(folder)
         }
         return folders
     }
