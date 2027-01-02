@@ -66,17 +66,17 @@ public static class Pointer
             throw new Refused("That place is off the screen. Move the window so that all of it shows. Nothing was pressed.");
         if (!IsWindowEnabled(window))
             throw new Refused("The window " + window.ToInt64() + " is waiting for another window of its app. Nothing was pressed.");
-        IntPtr there = OneWindow.RootOf(WindowFromPoint(place));
-        if (there != window) throw new Refused(InTheWay(there));
-        // WindowFromPoint looks straight through a window that is waiting for its own dialog.
+        // First the windows in front that wait for a dialog of their own: WindowFromPoint does not name one.
         foreach (IntPtr above in OneWindow.FrontToBack())
         {
-            if (above == window) return;
+            if (above == window) break;
             if (IsWindowEnabled(above) || !OneWindow.IsShowing(above)) continue;
             OneWindow.Edges edges = OneWindow.FrameOf(above);
             if (place.X >= edges.Left && place.X < edges.Right && place.Y >= edges.Top && place.Y < edges.Bottom)
-                throw new Refused(InTheWay(above));
+                throw new Refused("Another window, " + above.ToInt64() + " of " + OneWindow.AppOf(above) + ", is at that place, waiting for its own dialog. Nothing was pressed.");
         }
+        IntPtr there = OneWindow.RootOf(WindowFromPoint(place));
+        if (there != window) throw new Refused(InTheWay(there));
     }
 
     private static string InTheWay(IntPtr other)
