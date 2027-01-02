@@ -130,7 +130,7 @@ public static class WebsiteCheckWording
             "“{page}”: the {host} video did not load.",
             "A {host} video on “{page}” in {course} Section {section} did not load.",
             "The video’s owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again.",
-            Name: "Did not load on the website", Place: "{page}",
+            Name: "Did not load on the website", Place: "{page}, video {number}",
             WhatWentWrong: "A {host} video did not load.",
             LikelyCause: "The video’s owner may have removed it.",
             WhatToDo: "Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."),

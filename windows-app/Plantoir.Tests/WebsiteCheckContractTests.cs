@@ -331,7 +331,11 @@ public class WebsiteCheckContractTests
         Assert.Equal("The picture may have been moved or renamed.", picture.LikelyCause);
 
         Assert.Equal("Python did not start on the website", Written(new WebsiteCheckItem("code", 1, "broken", Language: "python"), "a").Name);
-        Assert.Equal("A YouTube video did not load.", Written(new WebsiteCheckItem("video", 1, "broken", Host: "youtube"), "a").WhatWentWrong);
+
+        // Two videos on one page are told apart by their number (#1271).
+        var video = Written(new WebsiteCheckItem("video", 2, "broken", Host: "youtube"), "Unit 1/Welcome");
+        Assert.Equal("A YouTube video did not load.", video.WhatWentWrong);
+        Assert.Equal("Unit 1/Welcome, video 2", video.Place);
     }
 
     // ---- What the rows are handed on with -------------------------------------------------------
