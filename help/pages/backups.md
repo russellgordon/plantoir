@@ -237,6 +237,9 @@ The alert says what your backups use and what the limit is. Press {{control:back
 {{/assistant}}
 - **{{menu:courseRestoreFromBackup}} or {{menu:courseDeleteBackup}} is greyed.** Select a backup's row in the sidebar first.
 - **{{menu:courseRestoreFromBackup}} is greyed with a backup's row selected.** Wait until the copy or rename under way in that course has finished.
+{{assistant}}
+- **{{menu:courseRestoreFromBackup}} is greyed with a backup's row selected, and nothing is at work on the course.** The drive that holds the materials an assistant made for the course may not be connected. See [Make a handout with an assistant](page:handouts-with-assistant).
+{{/assistant}}
 - **An alert says the course was left as it was.** The restore could not start or finish, and nothing in the course changed. The alert gives the reason, such as a locked file or too little free space. Put that right, then restore again.
 - **An alert says the course was restored, but some pictures are missing.** It lists them. Wait until the working folder has finished syncing, then restore the same backup again. Or copy those pictures into Media yourself.
 - **An alert says Plantoir could not finish tidying up after an earlier restore.** The course was not restored, and nothing was changed. A program that syncs your files may have some of them open. Wait a moment, then press {{control:restoreNotTidiedTryAgain}}.

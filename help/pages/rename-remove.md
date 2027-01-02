@@ -127,7 +127,7 @@ The same message comes up for a club, with the club's name in it.
 - **An alert says a scheduled deploy may still run.** Plantoir could not turn off a deploy that was scheduled under the old code. It may still try to deploy under that code. After the scheduled time, look at the section's website, and deploy the section yourself if you need to.
 - **{{menu:removeCourse}} or {{menu:removeSection}} is greyed.** A copy of the course is being saved. Wait until it has finished. A section of a reference course cannot be removed.
 {{assistant}}
-- **{{menu:removeCourse}} is greyed, and no copy is being saved.** The drive that holds the materials an assistant made for the course may not be connected. See [Make a handout with an assistant](page:handouts-with-assistant).
+- **{{menu:removeCourse}}, or {{menu:removeSection}} on a course's only section, is greyed, and no copy is being saved.** The drive that holds the materials an assistant made for the course may not be connected. See [Make a handout with an assistant](page:handouts-with-assistant).
 {{/assistant}}
 
 {{assistant}}

@@ -214,14 +214,18 @@ extension WorkspaceModel {
     /// changed, while the group is already going, and while any of its
     /// courses is busy or open in Obsidian, or has materials that cannot be
     /// copied (#1257).
-    func mayRemoveReferenceGroup(_ group: ReferenceShelfGroup) -> Bool {
+    ///
+    /// `askingTheMaterials` is false for Try Again under the alert that said
+    /// they could not be copied: the copy asks the disk itself, and says so
+    /// again when nothing has changed.
+    func mayRemoveReferenceGroup(_ group: ReferenceShelfGroup, askingTheMaterials: Bool = true) -> Bool {
         if !referenceGroupsMayChange || referenceGroupsBeingRemoved.contains(group.id) {
             return false
         }
         guard let workspaceURL else {
             return false
         }
-        if materialsHold(ofGroup: group) != nil {
+        if askingTheMaterials && materialsHold(ofGroup: group) != nil {
             return false
         }
         let inTheGroup: [Course] = referenceCourses(in: group)
@@ -252,15 +256,17 @@ extension WorkspaceModel {
 
     /// Remove Group (#1002): the group and every course in it go to
     /// Archived at once, in one step; Edit ▸ Undo brings them back.
+    /// `isTryAgain` is true from the alert that said the materials could not
+    /// be copied.
     func removeReferenceGroup(
-        _ group: ReferenceShelfGroup, runner: LaunchControlRunning = LaunchControl()
+        _ group: ReferenceShelfGroup, runner: LaunchControlRunning = LaunchControl(), isTryAgain: Bool = false
     ) async {
         guard let coursesDirectoryURL, case .made(let id) = group.place else {
             return
         }
         // Something may have changed since the menu was drawn.
         readWhatIsOpenInObsidian()
-        if !mayRemoveReferenceGroup(group) {
+        if !mayRemoveReferenceGroup(group, askingTheMaterials: !isTryAgain) {
             return
         }
         referenceGroupsBeingRemoved.insert(group.id)
@@ -286,7 +292,7 @@ extension WorkspaceModel {
                 refreshReferenceShelf()
                 say(stopped, title: MaterialsNotCopied.Wording.groupNotRemovedTitle(group: group.title), goingOnWith: {
                     Task { @MainActor in
-                        await self.removeReferenceGroup(group, runner: runner)
+                        await self.removeReferenceGroup(group, runner: runner, isTryAgain: true)
                     }
                 })
             }

@@ -100,6 +100,9 @@ To go back to that version straight away, choose {{menu:editUndo}}. Later, for a
 ## If it does not work
 
 - **{{menu:restoreFromArchive}} is greyed.** First select the row of a course, section or group you removed. If it is still greyed, wait until a rename, a preview, a deploy, a copy or a restore of that course has finished. It waits for a running Undo or Redo too.
+{{assistant}}
+- **{{menu:restoreFromArchive}} is greyed for a course, and nothing is at work on it.** The drive that holds the materials an assistant made for the course may not be connected. See [Make a handout with an assistant](page:handouts-with-assistant).
+{{/assistant}}
 - **Restore is greyed for a group.** Plantoir is still working on one of its courses. Wait until that has finished.
 - **A section inside an archived course cannot be restored.** It comes back only with its course. Select the course's row and restore the course.
 - **A course you teach has the same code as the archived one.** Restore still works for a course you teach. The archived copy comes back, and the course that was in {{control:sidebarCoursesAndClubsGroup}} moves to {{control:sidebarArchived}}. Nothing is written over.

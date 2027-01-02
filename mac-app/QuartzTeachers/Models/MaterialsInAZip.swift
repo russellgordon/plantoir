@@ -307,8 +307,8 @@ nonisolated enum MaterialsNotCopied: LocalizedError, Equatable {
         }
     }
 
-    /// What stopped it, for the activity record and for an assistant, which
-    /// has no Try Again. A teacher reads `paragraphs`.
+    /// What stopped it, for the activity record. A teacher reads `paragraphs`.
+    /// An assistant never meets it: its own copy takes in no materials.
     var errorDescription: String? {
         return paragraphs[0]
     }
@@ -469,37 +469,6 @@ nonisolated final class MaterialsComingBack {
             }
         }
         return MaterialsInAZip.holdsMore(staged, than: willHold, orDiffers: true) ? recorded : nil
-    }
-
-    /// The folder an archive's page names: the one `folderKept` would keep if
-    /// the archive were restored now, over the course at `courseURL`, and in
-    /// which something of the archive's is missing or differs. Nil when the
-    /// archive holds no materials, or none that is not in that folder, or is of
-    /// a course kept for reference, which comes back beside it. Off the
-    /// main actor: the archive's materials are unpacked to be compared.
-    @concurrent
-    static func folderKept(byRestoring item: ArchivedItem, over courseURL: URL) async -> URL? {
-        let zipURL: URL = item.fileURL
-        if !MaterialsInAZip.areIn(zipURL) || CourseRestorer.isKeptForReference(item) {
-            return nil
-        }
-        guard let staging = try? FileManager.default.url(
-            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: zipURL, create: true
-        ) else {
-            return nil
-        }
-        defer {
-            MaterialsInAZip.remove(staging)
-        }
-        // None recorded in there: the folder is the course's default.
-        _ = MaterialsInAZip.take(item.courseCode + "/.internal/handouts", outOf: zipURL, into: staging)
-        let payload: URL = staging.appendingPathComponent(item.courseCode)
-        let recorded: String = MaterialsFolder.location(courseDirectory: courseURL, recordedIn: payload).path
-        if !MaterialsInAZip.isAFolder(recorded)
-            || !MaterialsInAZip.take(MaterialsInAZip.nameInTheZip, outOf: zipURL, into: staging) {
-            return nil
-        }
-        return folderKept(besideTheCourseUnpackedAt: payload, goingTo: courseURL)
     }
 
     /// Whether a folder can be made at `path`: nothing is there, and the
