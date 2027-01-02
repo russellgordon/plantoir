@@ -182,11 +182,15 @@ public static class WebsiteCheckRules
     /// <summary>
     /// <c>websiteCheck.videos.player</c>: the state the player's own words
     /// give: ok, broken, notSaid (it answered, and that settles nothing), or
-    /// wait (it has said nothing yet).
+    /// wait (it has said nothing yet). Vimeo's player answers 403 for an
+    /// unlisted video written with only its number. A player may refuse for a
+    /// passing reason too, so that is broken only when the public address
+    /// (<paramref name="publicAnswered"/>) did not have it either.
     /// </summary>
-    public static string VideoState(string host, int playerAnswered, string? status, bool hasVideo)
+    public static string VideoState(string host, int? publicAnswered, int playerAnswered, string? status, bool hasVideo)
     {
         if (host == "vimeo" && playerAnswered == 404) return "broken";
+        if (host == "vimeo" && playerAnswered == 403 && publicAnswered == 404) return "broken";
         return status switch
         {
             null => "wait",

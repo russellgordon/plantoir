@@ -171,6 +171,7 @@ final class WebsiteCheckRulesTests: XCTestCase {
             XCTAssertEqual(
                 WebsiteCheckRules.videoState(
                     host: try XCTUnwrap(testCase["host"] as? String),
+                    publicAnswered: testCase["publicAnswered"] as? Int,
                     playerAnswered: try XCTUnwrap(testCase["answered"] as? Int),
                     status: testCase["status"] as? String, hasVideo: try XCTUnwrap(testCase["video"] as? Bool)
                 ),
