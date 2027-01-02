@@ -338,14 +338,64 @@ final class AppUpdatesDelegateTests: XCTestCase {
         XCTAssertFalse(try AppUpdatesDelegateTests.trailText().contains("is the newest"))
     }
 
+    // MARK: - The store handed in (#1270)
+
+    /// "Nothing new" ends the offer waiting for an answer, in the store handed
+    /// in. This removed the installed Plantoir's own waiting offer on every
+    /// run of the suite.
+    func testNothingNewEndsTheOfferInTheStoreHandedIn() {
+        let defaults: UserDefaults = TestDefaults.make()
+        defaults.set("9.9.9 (9999)", forKey: UpdateReminders.pendingOfferKey)
+        let updates: AppUpdates = AppUpdatesDelegateTests.updatesReadingOnlyThisApp(defaults: defaults)
+        XCTAssertEqual(updates.reminders.pendingVersion, "9.9.9 (9999)", "the offer was read from another store")
+        let nothingNew: NSError = NSError(domain: "SUSparkleErrorDomain", code: 1001)
+        updates.updater(
+            AppUpdatesDelegateTests.unstartedUpdater(), didFinishUpdateCycleFor: .updatesInBackground, error: nothingNew
+        )
+        XCTAssertNil(defaults.string(forKey: UpdateReminders.pendingOfferKey), "the offer was ended in another store")
+    }
+
+    /// A set-aside from the resumed window puts the skipped versions back in
+    /// the store handed in, once the updater says its session is over.
+    func testASetAsidePutsTheSkippedVersionsBackInTheStoreHandedIn() {
+        let defaults: UserDefaults = TestDefaults.make()
+        defaults.set("3100", forKey: "SUSkippedVersion")
+        let updates: AppUpdates = AppUpdatesDelegateTests.updatesReadingOnlyThisApp(defaults: defaults)
+        let windows: StandInWindows = StandInWindows()
+        let driver: HoldingUserDriver = HoldingUserDriver(standard: windows, owner: updates)
+        updates.adopt(driver)
+        CourseActivity.beginPublish(folderPath: "/pretend", courseCode: "ADA1O", sectionNumber: 2)
+        driver.showUpdateFound(
+            with: SUAppcastItem.empty(),
+            state: AppUpdatesDelegateTests.state(.installing)
+        ) { _ in }
+        windows.answerTheUpdateWindow(.install)
+        var hasQuit: Bool = false
+        updates.setAsideForQuit {
+            hasQuit = true
+        }
+        // What the updater writes when it is told to skip.
+        defaults.set("3200", forKey: "SUSkippedVersion")
+        defaults.set("4", forKey: "SUSkippedMajorVersion")
+
+        updates.updater(AppUpdatesDelegateTests.unstartedUpdater(), didFinishUpdateCycleFor: .updatesInBackground, error: nil)
+
+        XCTAssertTrue(hasQuit, "the quit still waits")
+        XCTAssertEqual(defaults.string(forKey: "SUSkippedVersion"), "3100")
+        XCTAssertNil(defaults.object(forKey: "SUSkippedMajorVersion"))
+    }
+
     // MARK: - Helpers
 
     /// An `AppUpdates` whose gate sees this app's own record and nothing of
     /// the machine: no process table, no lease folders (the slice-1 review's
     /// L4). The test host shares an executable with the Debug app a teacher
     /// opens, so the live scan could find that app's scheduled publish.
-    static func updatesReadingOnlyThisApp() -> AppUpdates {
-        let updates: AppUpdates = AppUpdates()
+    ///
+    /// Its settings are a store of the test's own: the app's are those of the
+    /// Plantoir installed on this computer (#1270).
+    static func updatesReadingOnlyThisApp(defaults: UserDefaults = TestDefaults.make()) -> AppUpdates {
+        let updates: AppUpdates = AppUpdates(defaults: defaults)
         updates.factsProvider = {
             return UpdateGate.Facts(
                 publishes: CourseActivity.activePublishes,

@@ -472,6 +472,49 @@ public class SectionProblemsContractTests
     }
 
     /// <summary>
+    /// #1271: no two rows of one list have one name, for the row or for its box
+    /// and button. Two sketches with one short name; a sketch of another KIND
+    /// with the same label on the same page; two files too large, which have no
+    /// page; two videos that did not load; and a row alone on its page, whose
+    /// names stay short.
+    /// </summary>
+    [Fact]
+    public void NoTwoRowsOfAListShareAName()
+    {
+        static SectionProblemRow Problem(string kind, string page, string name, string place, string wentWrong) => RowSaying(kind, page, new JsonObject
+            { ["name"] = name, ["place"] = place, ["whatWentWrong"] = wentWrong, ["whatToDo"] = "d" });
+        var rows = new[]
+        {
+            Problem("sketchNotOpenOnTheWebsite", "Unit 1/Circles", "Did not open on the website", "Unit 1/Circles, sketch 1", "w"),
+            Problem("sketchNotOpenOnTheWebsite", "Unit 1/Circles", "Did not open on the website", "Unit 1/Circles, sketch 2", "w"),
+            Problem("geogebraSketchesNotReady", "Unit 1/Circles", "Sketch not found, line 9", "Unit 1/Circles, sketch 3, line 9", "w"),
+            Problem("geogebraSketchesNotReady", "Unit 1/Angles", "File not found", "Unit 1/Angles, sketch 1", "w"),
+            Problem("sketchNotOpenOnTheWebsite", "Unit 1/Angles", "Did not open on the website", "Unit 1/Angles, sketch 2", "w"),
+            Problem("filesTooLargeForCloudflare", "", "Too large for Cloudflare Pages", SectionProblemsWording.WholeSection, "“one.mp4” is too large."),
+            Problem("filesTooLargeForCloudflare", "", "Too large for Cloudflare Pages", SectionProblemsWording.WholeSection, "“two.mp4” is too large."),
+            Problem("videoNotLoadedOnTheWebsite", "Unit 1/Lesson", "Did not load on the website", "Unit 1/Lesson, video 1", "A YouTube video did not load."),
+            Problem("videoNotLoadedOnTheWebsite", "Unit 1/Lesson", "Did not load on the website", "Unit 1/Lesson, video 2", "A YouTube video did not load."),
+            Problem("quizzesNotReady", "Unit 1/Quiz", "No right answer marked", "Unit 1/Quiz, question 2", "w"),
+        };
+        var states = rows.Select(_ => SectionProblemsRules.RowState.Current).ToList();
+        var names = SectionProblemsWording.NamesOfTheRows(rows, states, 1);
+
+        Assert.Equal(rows.Length, names.Count);
+        Assert.Equal(names.Count, names.Select(name => name.Row).Distinct().Count());
+        Assert.Equal(names.Count, names.Select(name => name.Controls).Distinct().Count());
+        Assert.Equal("GeoGebra sketch, Circles, Did not open on the website, Unit 1/Circles, sketch 2", names[1].Row);
+        Assert.Equal("GeoGebra sketch, Unit 1/Circles, sketch 2, Did not open on the website", names[1].Controls);
+        Assert.Equal("GeoGebra sketch, Unit 1/Angles, sketch 1, File not found", names[3].Controls);
+        Assert.Equal("GeoGebra sketch, Circles, Sketch not found, line 9, Unit 1/Circles, sketch 3, line 9", names[2].Row);
+        Assert.Equal("File too large, Whole section, Too large for Cloudflare Pages, “two.mp4” is too large.", names[6].Row);
+        Assert.Equal("File too large, Whole section, Too large for Cloudflare Pages, “two.mp4” is too large.", names[6].Controls);
+        Assert.Equal("Video, Lesson, Did not load on the website, Unit 1/Lesson, video 2", names[8].Row);
+        Assert.Equal("Video, Unit 1/Lesson, video 2, Did not load on the website", names[8].Controls);
+        Assert.Equal("Self-check question, Quiz, No right answer marked, Unit 1/Quiz", names[9].Row);
+        Assert.Equal("Self-check question, Unit 1/Quiz", names[9].Controls);
+    }
+
+    /// <summary>
     /// The page and course names a teacher can type are shown as written: a
     /// cmd metacharacter, a quote or a newline in a page's place reaches the
     /// table's columns unchanged (review change 8; handing such text to a
@@ -543,8 +586,10 @@ public class SectionProblemsContractTests
     {
         string view = System.IO.File.ReadAllText(System.IO.Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionProblemsView.cs"));
         Assert.Contains("string page = SectionProblemsWording.PageColumn(problem, record.Section);", view);
-        Assert.Contains("SectionProblemsWording.SpokenName(problem, state, _sectionNumber)", view);
-        Assert.Contains("SectionProblemsWording.NameOfTheRow(problem, state, record.Section, duplicates.Contains((problem.Kind, page)))", view);
+        Assert.Contains("var names = SectionProblemsWording.NamesOfTheRows(record.Rows, states, record.Section);", view);
+        Assert.Contains("AutomationProperties.SetName(item, names.Row);", view);
+        Assert.Contains("AutomationProperties.SetName(box, $\"{SectionProblemsWording.ColumnIncluded}: {names.Controls}\");", view);
+        Assert.Contains("AutomationProperties.SetName(repair, $\"{title}: {names.Controls}\");", view);
     }
 
     /// <summary>#777: a row fixed in the source says so before its path, and a row with no page says what it is about.</summary>

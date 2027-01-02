@@ -394,6 +394,7 @@ final class QuestionKeysTests: XCTestCase {
         // MARK: - Stored properties
 
         let planRunner: PlanShareRunner
+        let settings: AppSettings = AppSettings(store: TestDefaults.makeStore())
 
         // MARK: - Body
 
@@ -405,7 +406,7 @@ final class QuestionKeysTests: XCTestCase {
                         planRunner.isShowingSheet = showing
                     }
                 )) {
-                    PlanShareSheet(planRunner: planRunner)
+                    PlanShareSheet(planRunner: planRunner, settings: settings)
                 }
         }
     }

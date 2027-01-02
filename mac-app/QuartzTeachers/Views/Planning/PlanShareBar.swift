@@ -30,6 +30,9 @@ struct PlanShareBar: View {
         command()
     }
 
+    /// The app's settings, or a test's own.
+    var settings: AppSettings = AppSettings.shared
+
     @State var planRunner: PlanShareRunner = PlanShareRunner()
 
     /// Every school year this course shares, newest first.
@@ -165,7 +168,7 @@ struct PlanShareBar: View {
                 }
             }
         )) {
-            PlanShareSheet(planRunner: planRunner)
+            PlanShareSheet(planRunner: planRunner, settings: settings)
         }
         .factsQuestionSheet(item: $markerAwaitingStop) { (marker: PlanSharing.Marker) in
             FactsQuestionSheet(

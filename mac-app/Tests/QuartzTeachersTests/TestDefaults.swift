@@ -63,11 +63,18 @@ enum TestDefaults {
         case .theApps:
             preconditionFailure("a test never opens the app's own store")
         case .suite(let name):
+            precondition(isOneOfThisRuns(name), "a test store comes from makeStore() or makeStoreName(): \(name)")
             guard let defaults = UserDefaults(suiteName: name) else {
                 preconditionFailure("a test store could not be opened: \(name)")
             }
             return defaults
         }
+    }
+
+    /// Whether a name came from `makeStoreName()`: any other is never removed,
+    /// and an ordinary one is a file in `~/Library/Preferences`.
+    static func isOneOfThisRuns(_ name: String) -> Bool {
+        return name.hasPrefix(storesFolderForThisRun.path + "/")
     }
 
     /// The file a store is kept in.

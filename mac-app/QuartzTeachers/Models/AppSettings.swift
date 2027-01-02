@@ -189,7 +189,9 @@ class AppSettings {
     /// to their limit. Plantoir's own note, so never a step on the Undo list.
     var hasBeenToldAboutBackupSpace: Bool {
         didSet {
-            defaults.set(hasBeenToldAboutBackupSpace, forKey: AppSettings.toldAboutBackupSpaceKey)
+            if canRemember {
+                defaults.set(hasBeenToldAboutBackupSpace, forKey: AppSettings.toldAboutBackupSpaceKey)
+            }
         }
     }
 

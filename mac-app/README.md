@@ -187,7 +187,8 @@ standard defaults (#1270).** Use `TestDefaults` (`make()`, `makeStore()` or
 `makeStoreName()`), from `setUp` or later. The unit host runs under the app's
 own identifier, so the standard defaults are the settings of the Plantoir
 installed on your Mac. `PreferencesSeamTripwireTests` fails, naming the file
-and line, on a test that names them or makes a store anywhere else.
+and line, on a test that names them (by type, as `.standard`, or through a
+type that takes them when it is given no store) or makes a store anywhere else.
 
 There is also a conventional **XCUITest** suite (`QuartzTeachersUITests`)
 that drives the app with synthesized clicks. Running it requires a one-time

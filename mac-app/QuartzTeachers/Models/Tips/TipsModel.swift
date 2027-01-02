@@ -134,6 +134,9 @@ final class TipsModel {
     /// use from the pages begins now (`usedInPages.countingBegan`), once.
     /// Called at launch, BEFORE the launch writes the version it runs as.
     static func recordTheFirstRelease(running: String, defaults: UserDefaults) {
+        if !PlantoirDefaults.mayChange(defaults) {
+            return
+        }
         if defaults.object(forKey: countingBeganKey) == nil {
             defaults.set(Date(), forKey: countingBeganKey)
         }

@@ -386,6 +386,7 @@ struct StringListEditorView: View {
                 requestRemoval(of: selectedItem)
             }
         }
+        .background(KeepsTheKeyLoopWhole(rows: rows))
         .accessibilityLabel(Text(title))
         .accessibilityIdentifier("table-\(title)")
     }

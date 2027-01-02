@@ -182,7 +182,7 @@ final class AppUpdatesStartTests: XCTestCase {
             contentsOf: product.appendingPathComponent("App/QuartzTeachersApp.swift"), encoding: .utf8
         )
         XCTAssertFalse(app.contains("import Sparkle"))
-        XCTAssertFalse(app.contains("AppUpdates()"))
+        XCTAssertFalse(app.contains("AppUpdates("))
         XCTAssertFalse(app.contains("SPU"))
     }
 

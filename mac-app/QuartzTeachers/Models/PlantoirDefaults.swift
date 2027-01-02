@@ -160,6 +160,31 @@ nonisolated enum PlantoirDefaults {
         return folder + "/preferences"
     }
 
+    /// Whether this process may change what a store holds. Not the app's own
+    /// store while the unit suite runs: its host is the app under its own
+    /// identifier, so that store is the settings of the Plantoir installed
+    /// on the computer running the suite (#1270).
+    static func mayChange(_ store: UserDefaults) -> Bool {
+        return mayChange(store, isInsideTestBundle: RealHome.isInsideTestBundle)
+    }
+
+    /// The same, as a function of who is running, so a test pins that a
+    /// teacher's own settings are always theirs to change.
+    static func mayChange(_ store: UserDefaults, isInsideTestBundle: Bool) -> Bool {
+        if isInsideTestBundle && store === UserDefaults.standard {
+            return false
+        }
+        return true
+    }
+
+    /// Whether a test's store of this name stays out of
+    /// `~/Library/Preferences`: a path the preferences daemon keeps as a
+    /// file of its own. Any other name is a file there that nothing removes
+    /// (#1270).
+    static func isKeptApart(suiteName: String) -> Bool {
+        return suiteName.hasPrefix(honouredParent + "/")
+    }
+
     /// The store a name stands for, on the main actor: `shared` for the
     /// app's own, so every `=== PlantoirDefaults.shared` guard keeps its
     /// meaning; a new instance of the suite for a test's.
@@ -197,6 +222,7 @@ nonisolated enum PlantoirDefaults {
             suiteName = preferencesPath(inStateDirectory: stateDirectory)
             makeReadyToOpen(path: suiteName)
         case .suite(let name):
+            precondition(isKeptApart(suiteName: name), "A test's store comes from TestDefaults, not a name of its own: \(name)")
             suiteName = name
         }
         guard let resolved = UserDefaults(suiteName: suiteName) else {

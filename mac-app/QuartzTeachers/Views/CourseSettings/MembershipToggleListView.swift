@@ -44,6 +44,7 @@ struct MembershipToggleListView: View {
 
     @State var activeExplanation: ActiveExplanation? = nil
     @State var selectedRowID: String? = nil
+    @State var keyboard: ListKeyboard = ListKeyboard()
 
     /// Read so the keyboard obeys a disabled section. MEASURED: a SwiftUI
     /// `Table` under `.disabled(true)` still takes arrow keys, and its
@@ -81,16 +82,17 @@ struct MembershipToggleListView: View {
                 .tableStyle(.bordered(alternatesRowBackgrounds: true))
                 .tableColumnHeaders(.hidden)
                 .frame(height: ListTableMetrics.height(forRowCount: rows.count, showsHeader: false))
-                .onKeyPress(.space) {
+                .spaceTicksTheChosenRow(keyboard) {
                     guard isEnabled else {
-                        return .ignored
+                        return false
                     }
                     guard let item = ListTableMetrics.name(ofRowWithID: selectedRowID, in: rows) else {
-                        return .ignored
+                        return false
                     }
                     toggleMembership(of: item)
-                    return .handled
+                    return true
                 }
+                .background(KeepsTheKeyLoopWhole(rows: rows, keyboard: keyboard))
                 .accessibilityLabel(Text(title))
                 .accessibilityIdentifier("table-\(title)")
             }

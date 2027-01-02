@@ -15,6 +15,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
 
     /// The model of the window the tab is shown in.
     var workspace: WorkspaceModel? = nil
+    var shownRecord: ShownRecord? = nil
 
     // MARK: - Set up
 
@@ -62,7 +63,8 @@ final class ProblemExplanationPaneTests: XCTestCase {
         try assertTheExplanationReads(["Wrong b."])
     }
 
-    /// The Tab key goes from the list on to the explanation.
+    /// The Tab key goes from the list on to the explanation, where nothing
+    /// takes Edit ▸ Copy from the app either.
     func testTheTabKeyGoesOnToTheExplanation() throws {
         let table: NSTableView = try showTheTab()
         host?.select(row: 0, in: table)
@@ -78,6 +80,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
                 continue
             }
             if first.convert(first.bounds, to: nil) == pane {
+                assertNothingAnswersCopy(from: first)
                 return
             }
         }
@@ -129,17 +132,39 @@ final class ProblemExplanationPaneTests: XCTestCase {
     func testTheAppAnswersCopyLastAndNothingInTheTabDoes() throws {
         let table: NSTableView = try showTheTab()
         host?.select(row: 0, in: table)
-        var responder: NSResponder? = table
-        while let asked = responder {
-            XCTAssertFalse(asked.responds(to: #selector(NSText.copy(_:))), "\(type(of: asked))")
-            responder = asked.nextResponder
-        }
+        assertNothingAnswersCopy(from: table)
         let delegate: NSObjectProtocol = try XCTUnwrap(NSApp.delegate)
         let target: NSObjectProtocol = try XCTUnwrap(NSApp.target(forAction: #selector(NSText.copy(_:))) as? NSObjectProtocol)
         XCTAssertTrue(target.isEqual(delegate), "\(target)")
         XCTAssertTrue(delegate.responds(to: #selector(NSMenuItemValidation.validateMenuItem(_:))))
         let item: NSMenuItem = NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
         XCTAssertFalse(AppDelegate().validateMenuItem(item), "no Plantoir window has the keyboard in the test host")
+    }
+
+    /// With the section's window in front, the app's delegate says yes to
+    /// Edit ▸ Copy and copies the chosen problem. The test host never has a
+    /// window in front, so this one is named, and a pasteboard of its own.
+    func testTheAppCopiesTheChosenProblemOfTheWindowInFront() throws {
+        _ = try showTheTab()
+        let window: NSWindow = try XCTUnwrap(host?.window)
+        let model: WorkspaceModel = try XCTUnwrap(workspace)
+        let pasteboard: NSPasteboard = NSPasteboard.withUniqueName()
+        WorkspaceModel.registerWindowModel(model)
+        CopyTheChosenProblem.windowInFront = { () -> NSWindow? in
+            return window
+        }
+        CopyTheChosenProblem.pasteboard = pasteboard
+        defer {
+            CopyTheChosenProblem.windowInFront = CopyTheChosenProblem.theKeyWindow
+            CopyTheChosenProblem.pasteboard = .general
+            WorkspaceModel.unregisterWindowModel(model)
+            pasteboard.releaseGlobally()
+        }
+        let item: NSMenuItem = NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
+        XCTAssertTrue(AppDelegate().validateMenuItem(item))
+        AppDelegate().copy(item)
+        let copied: String = try XCTUnwrap(pasteboard.string(forType: .string))
+        XCTAssertTrue(copied.contains("Wrong a."), copied)
     }
 
     /// What is copied, on a pasteboard of this test's own.
@@ -168,7 +193,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
             for row in 0..<table.numberOfRows {
                 host?.select(row: row, in: table)
                 let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: window.title)
-                let button: AccessibilityTree.Element = try XCTUnwrap(tree.element(identifiedAs: "problemRepair-c"))
+                let button: AccessibilityTree.Element = try XCTUnwrap(tree.element(identifiedAs: "problemRepair-m"))
                 XCTAssertGreaterThanOrEqual(button.frame.width, words.width + 12, "at \(width), row \(row) chosen")
                 XCTAssertGreaterThanOrEqual(button.frame.height, words.height + 4, "at \(width), row \(row) chosen")
             }
@@ -264,6 +289,120 @@ final class ProblemExplanationPaneTests: XCTestCase {
         }
     }
 
+    /// Nothing is cut in any column, from the smallest window with the widest
+    /// sidebar up: every kind, page, problem and date, and the repair button's
+    /// title. Words with no room beside them go on to another line, and the
+    /// row is high enough for them. Measured on macOS 26, the words have the
+    /// whole width of the column, and the button's title the whole of the
+    /// button: neither keeps anything clear at its sides.
+    func testNothingIsCutInAnyColumn() throws {
+        let sidebar: CGFloat = WindowChrome.sidebarIdealWidth + WindowChrome.splitViewGutter
+        let usual: CGFloat = WindowChrome.minimumWindowWidth - sidebar
+        for width in [WindowChrome.narrowestDetailColumn, usual, 972] {
+            let table: NSTableView = try showTheTab(
+                size: NSSize(width: width, height: 560), withARepair: true, longNames: true
+            )
+            var widths: [CGFloat] = []
+            for column in table.tableColumns {
+                widths.append(column.width)
+            }
+            print("COLUMNS at \(width): table \(table.frame.width), \(widths)")
+            XCTAssertLessThanOrEqual(table.frame.width, width, "the list is wider than the tab at \(width)")
+            // As the list opens: sorted by kind.
+            var rows: [SectionProblemRow] = try XCTUnwrap(shownRecord).record.rows
+            rows.sort { (first: SectionProblemRow, second: SectionProblemRow) in
+                return SectionProblemsWording.label(ofKind: first.kind) < SectionProblemsWording.label(ofKind: second.kind)
+            }
+            XCTAssertEqual(table.numberOfRows, rows.count)
+            for (place, row) in rows.enumerated() {
+                let height: CGFloat = table.rect(ofRow: place).height
+                let kind: String = SectionProblemsWording.label(ofKind: row.kind)
+                for word in kind.split(separator: " ") {
+                    XCTAssertLessThanOrEqual(size(of: String(word)).width, widths[1] - 8, "\(word) is broken at \(width)")
+                }
+                let button: NSRect? = row.fixable ? try repairButtonFrame(ofRow: row.id, in: table) : nil
+                let problem: String = row.name
+                var heights: [CGFloat] = [
+                    size(of: kind, in: widths[1]).height,
+                    size(of: SectionProblemsWording.pageColumn(for: row, section: 1), in: widths[2]).height,
+                    size(of: ProblemsTableView.dateText(try XCTUnwrap(row.firstSeen)), in: widths[4]).height,
+                ]
+                var problemHeight: CGFloat = size(of: problem, in: widths[3]).height
+                if let button {
+                    let frame: NSRect = button
+                    let cell: NSRect = table.frameOfCell(atColumn: 3, row: place)
+                    XCTAssertTrue(cell.insetBy(dx: -1, dy: -1).contains(frame), "the button \(frame) is outside \(cell) at \(width)")
+                    let title: NSSize = size(of: "Put the Media folder back", in: frame.width, points: NSFont.smallSystemFontSize)
+                    XCTAssertGreaterThanOrEqual(frame.height, title.height, "the button's title is cut at \(width): \(frame)")
+                    print("BUTTON at \(width): \(frame) in \(cell), title \(title)")
+                    let isUnderTheWords: Bool = frame.minX - cell.minX < 20
+                    if isUnderTheWords {
+                        problemHeight += frame.height
+                    } else {
+                        problemHeight = size(of: problem, in: frame.minX - cell.minX - 8).height
+                    }
+                }
+                heights.insert(problemHeight, at: 2)
+                for (column, needed) in heights.enumerated() {
+                    XCTAssertGreaterThanOrEqual(height, needed, "\(row.page), \(problem) at \(width): \(heights)")
+                    // What the cell itself asks for: a taller neighbour must
+                    // not hide words that are cut.
+                    let cell: NSView = try XCTUnwrap(table.view(atColumn: column + 1, row: place, makeIfNecessary: true))
+                    XCTAssertGreaterThanOrEqual(
+                        cell.fittingSize.height, needed, "column \(column + 1) of \(row.page), \(problem) at \(width)"
+                    )
+                }
+            }
+            host?.close()
+        }
+    }
+
+    /// How much room `words` take in a column `width` wide.
+    func size(of words: String, in width: CGFloat = 10_000, points: CGFloat = NSFont.systemFontSize) -> NSSize {
+        return (words as NSString).boundingRect(
+            with: NSSize(width: width, height: 10_000), options: [.usesLineFragmentOrigin],
+            attributes: [.font: NSFont.systemFont(ofSize: points)]
+        ).size
+    }
+
+    /// Where a row's repair button is, in the table's own measure. Found by
+    /// its identifier: a button with a shape is no `NSButton` here.
+    func repairButtonFrame(ofRow id: String, in table: NSTableView) throws -> NSRect {
+        let window: NSWindow = try XCTUnwrap(host?.window)
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(window)
+        let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: window.title)
+        let found: NSRect = try XCTUnwrap(tree.element(identifiedAs: "problemRepair-\(id)")).frame
+        // Accessibility measures down from the top of the first display.
+        let top: CGFloat = try XCTUnwrap(NSScreen.screens.first).frame.maxY
+        let onScreen: NSRect = NSRect(x: found.minX, y: top - found.maxY, width: found.width, height: found.height)
+        return table.convert(window.convertFromScreen(onScreen), from: nil)
+    }
+
+    /// All the way round and back: Shift+Tab stops where Tab did, in the
+    /// opposite order, and passes nothing by.
+    func testShiftTabGoesRoundAsTabDoes() throws {
+        try XCTSkipUnless(NSApp.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        for row in [0, 1] {
+            let table: NSTableView = try showTheTab(underATabBar: true)
+            host?.select(row: row, in: table)
+            let onward: [ObjectIdentifier] = try placesRound(from: table, shift: false)
+            var back: [ObjectIdentifier] = try placesRound(from: table, shift: true)
+            XCTAssertGreaterThanOrEqual(onward.count, 4, "the box, the explanation, the tabs, the list")
+            back.removeLast()
+            let opposite: [ObjectIdentifier] = back.reversed() + [ObjectIdentifier(table)]
+            XCTAssertEqual(opposite, onward, "from row \(row)")
+            // And from the box, as after a click on a row and one Tab.
+            host?.press(keyCode: 48, characters: "\t")
+            XCTAssertTrue(hasTheKeyboardInARow(of: table))
+            pressShiftTab()
+            XCTAssertTrue(host?.window.firstResponder === table, "from the box to the list")
+            pressShiftTab()
+            let before: NSView = try XCTUnwrap(host?.window.firstResponder as? NSView)
+            XCTAssertEqual(ObjectIdentifier(before), onward[onward.count - 2], "from the list to what stands before it")
+            host?.close()
+        }
+    }
+
     /// In an ordinary window a problem's repair button is beside its name,
     /// and every kind is whole.
     func testARepairButtonIsBesideTheNameInAnOrdinaryWindow() throws {
@@ -321,6 +460,113 @@ final class ProblemExplanationPaneTests: XCTestCase {
         }
     }
 
+    /// Shift+Tab goes back out of the chosen row too, past the list (the
+    /// review of #1235's window mends, LOW 1).
+    func testShiftTabLeavesTheChosenRow() throws {
+        let table: NSTableView = try showTheTab()
+        let window: NSWindow = try XCTUnwrap(host?.window)
+        try XCTSkipUnless(NSApp.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        for row in [0, 1] {
+            if row != table.selectedRow {
+                table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+                host?.pump()
+            }
+            var isInTheRow: Bool = false
+            for _ in 1...12 where !isInTheRow {
+                host?.press(keyCode: 48, characters: "\t")
+                let first: NSView = try XCTUnwrap(window.firstResponder as? NSView)
+                isInTheRow = first !== table && first.isDescendant(of: table)
+            }
+            XCTAssertTrue(isInTheRow, "the box in row \(row) is reached")
+            // The way BACK: the list, then the window's last control, since
+            // nothing stands before the list. Never the explanation, which is
+            // the way on.
+            pressShiftTab()
+            XCTAssertTrue(window.firstResponder === table, "Shift+Tab from row \(row) goes to the list")
+            pressShiftTab()
+            let before: NSView = try XCTUnwrap(window.firstResponder as? NSView)
+            let pane: NSView = try XCTUnwrap(splitView(holding: table)).arrangedSubviews[1]
+            XCTAssertFalse(before.isDescendant(of: table), "Shift+Tab goes back past row \(row)")
+            XCTAssertFalse(before.isDescendant(of: pane), "Shift+Tab from row \(row) went on, not back")
+        }
+    }
+
+    /// Coming back from the explanation, Shift+Tab goes into the chosen row
+    /// first and then to the list.
+    func testShiftTabComesBackIntoTheRowFromTheExplanation() throws {
+        let table: NSTableView = try showTheTab()
+        try XCTSkipUnless(NSApp.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        for row in [0, 1] {
+            host?.select(row: row, in: table)
+            try pressTabUntilTheExplanation(from: table)
+            pressShiftTab()
+            XCTAssertTrue(hasTheKeyboardInARow(of: table), "Shift+Tab from the explanation goes to row \(row)")
+            pressShiftTab()
+            XCTAssertTrue(host?.window.firstResponder === table, "and then to the list")
+        }
+    }
+
+    /// A row with its repair button has two stops, both ways.
+    func testTheKeyboardWalksARowWithARepairButton() throws {
+        let table: NSTableView = try showTheTab(withARepair: true)
+        try XCTSkipUnless(NSApp.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        var repairRow: Int = -1
+        for row in 0..<table.numberOfRows {
+            host?.select(row: row, in: table)
+            host?.press(keyCode: 48, characters: "\t")
+            let box: NSResponder? = host?.window.firstResponder
+            host?.press(keyCode: 48, characters: "\t")
+            if hasTheKeyboardInARow(of: table) && host?.window.firstResponder !== box {
+                repairRow = row
+                break
+            }
+        }
+        XCTAssertGreaterThanOrEqual(repairRow, 0, "no row has a second stop")
+        // The keyboard is on the repair button, where Space is the button's.
+        host?.pressSpace()
+        XCTAssertEqual(shownRecord?.repairs, 1, "Space on the button did not press it once")
+        // On, and then all the way back.
+        host?.press(keyCode: 48, characters: "\t")
+        XCTAssertFalse(hasTheKeyboardInARow(of: table), "Tab goes on from the button")
+        pressShiftTab()
+        let button: NSResponder? = host?.window.firstResponder
+        XCTAssertTrue(hasTheKeyboardInARow(of: table))
+        pressShiftTab()
+        XCTAssertTrue(hasTheKeyboardInARow(of: table), "Shift+Tab from the button goes to the box")
+        XCTAssertFalse(host?.window.firstResponder === button)
+        pressShiftTab()
+        XCTAssertTrue(host?.window.firstResponder === table, "and then to the list")
+    }
+
+    /// The rows change while the chosen row's box has the keyboard, as when
+    /// a preview finishes, and the box is ticked from the keyboard: Tab still
+    /// goes on, and Shift+Tab still goes back.
+    func testTheRowsChangeWhileTheBoxHasTheKeyboard() throws {
+        try XCTSkipUnless(NSApp.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        for goesOn in [true, false] {
+            let table: NSTableView = try showTheTab()
+            host?.select(row: 0, in: table)
+            host?.press(keyCode: 48, characters: "\t")
+            XCTAssertTrue(hasTheKeyboardInARow(of: table))
+            host?.pressSpace()
+            let more: SectionProblemsRecord = try XCTUnwrap(
+                SectionProblemsRecord.parse(JSONSerialization.data(withJSONObject: written(rows: rows(more: "", withARepair: true))))
+            )
+            XCTAssertNotEqual(more.rows.count, table.numberOfRows)
+            shownRecord?.record = more
+            host?.pump()
+            XCTAssertEqual(table.numberOfRows, more.rows.count, "the list has the new rows")
+            XCTAssertTrue(hasTheKeyboardInARow(of: table), "the box kept the keyboard")
+            if goesOn {
+                try pressTabUntilTheExplanation(from: table)
+            } else {
+                pressShiftTab()
+                XCTAssertTrue(host?.window.firstResponder === table, "Shift+Tab goes back to the list")
+            }
+            host?.close()
+        }
+    }
+
     /// Both panes are really shown, the list above, each with room.
     func testTheListStandsAboveTheExplanation() throws {
         let table: NSTableView = try showTheTab()
@@ -345,13 +591,47 @@ final class ProblemExplanationPaneTests: XCTestCase {
 
     // MARK: - Helpers
 
-    func showTheTab(
-        longWords: Bool = false, size: NSSize = NSSize(width: 900, height: 560), underATabBar: Bool = false,
-        withARepair: Bool = false
-    ) throws -> NSTableView {
-        let made = try AssistFixture.makeRunner(surface: .menu)
-        SectionProblems.shared.acknowledgementFolder = made.root.appendingPathComponent("answers", isDirectory: true)
-        let more: String = longWords ? String(repeating: " And then do this as well, on the page.", count: 40) : ""
+    /// Every stop from the list until the keyboard is at the list again.
+    func placesRound(from table: NSTableView, shift: Bool) throws -> [ObjectIdentifier] {
+        var places: [ObjectIdentifier] = []
+        for _ in 1...20 where places.last != ObjectIdentifier(table) {
+            if shift {
+                pressShiftTab()
+            } else {
+                host?.press(keyCode: 48, characters: "\t")
+            }
+            places.append(ObjectIdentifier(try XCTUnwrap(host?.window.firstResponder)))
+        }
+        XCTAssertEqual(places.last, ObjectIdentifier(table), "the list is reached again")
+        return places
+    }
+
+    func pressShiftTab() {
+        host?.press(keyCode: 48, characters: "\u{19}", modifiers: .shift)
+    }
+
+    func hasTheKeyboardInARow(of table: NSTableView) -> Bool {
+        guard let focused = host?.window.firstResponder as? NSView else {
+            return false
+        }
+        return focused !== table && focused.isDescendant(of: table)
+    }
+
+    /// At most four presses: a row has two stops at the most.
+    func pressTabUntilTheExplanation(from table: NSTableView, line: UInt = #line) throws {
+        let pane: NSView = try XCTUnwrap(splitView(holding: table)).arrangedSubviews[1]
+        var isThere: Bool = false
+        for _ in 1...4 where !isThere {
+            host?.press(keyCode: 48, characters: "\t")
+            let focused: NSView = try XCTUnwrap(host?.window.firstResponder as? NSView)
+            isThere = focused.isDescendant(of: pane)
+        }
+        XCTAssertTrue(isThere, "Tab goes on to the explanation", line: line)
+    }
+
+    /// The problems a build writes: two, or with one whose row has a button
+    /// that puts it right.
+    func rows(more: String, withARepair: Bool) -> [[String: Any]] {
         var rows: [[String: Any]] = [
             ["id": "a", "kind": "circuitsNotReady", "page": "Unit 1/Day 1", "name": "File not found, line 1",
              "place": "Unit 1/Day 1, line 1", "whatWentWrong": "Wrong a.", "likelyCause": "Cause a: it isn’t beside the page, in the course folder or in Media. It may have been renamed or moved.", "whatToDo": "Do a." + more,
@@ -362,18 +642,42 @@ final class ProblemExplanationPaneTests: XCTestCase {
         ]
         if withARepair {
             rows.append([
-                "id": "c", "kind": "mediaFolderMissing", "page": "", "name": "Media folder missing",
-                "place": "Whole course", "whatWentWrong": "Wrong c.", "whatToDo": "Do c.", "fixable": true,
+                "id": "m", "kind": "mediaFolderMissing", "page": "", "name": "Media folder missing",
+                "place": "Whole course", "whatWentWrong": "Wrong m.", "whatToDo": "Do m.", "fixable": true,
                 "firstSeen": "2026-11-01T13:00:00Z", "lastSeen": "2026-11-01T13:00:00Z",
             ])
         }
-        let written: [String: Any] = [
+        return rows
+    }
+
+    func written(rows: [[String: Any]]) -> [String: Any] {
+        return [
             "version": 1, "course": "ICS3U", "section": 1, "buildId": "B", "builtAt": "2026-11-01T13:00:00Z",
             "occasion": "preview", "rows": rows,
         ]
+    }
+
+    func showTheTab(
+        longWords: Bool = false, size: NSSize = NSSize(width: 900, height: 560), underATabBar: Bool = false,
+        withARepair: Bool = false, longNames: Bool = false
+    ) throws -> NSTableView {
+        let made = try AssistFixture.makeRunner(surface: .menu)
+        SectionProblems.shared.acknowledgementFolder = made.root.appendingPathComponent("answers", isDirectory: true)
+        let more: String = longWords ? String(repeating: " And then do this as well, on the page.", count: 40) : ""
+        var shownRows: [[String: Any]] = rows(more: more, withARepair: withARepair)
+        if longNames {
+            shownRows[0]["kind"] = "figuresCouldNotBeDrawn"
+            shownRows[0]["page"] = "Concepts/Charging by induction"
+            shownRows[1]["kind"] = "linksIntoHiddenPages"
+            shownRows[1]["page"] = "Portfolios/Semester 1/What I learned about moving charges"
+            shownRows[1]["name"] = "Leads to Portfolios/Semester 1/What I learned about moving charges and magnetic fields"
+        }
+        let written: [String: Any] = written(rows: shownRows)
         let record: SectionProblemsRecord = try XCTUnwrap(
             SectionProblemsRecord.parse(JSONSerialization.data(withJSONObject: written))
         )
+        let shownNow: ShownRecord = ShownRecord(record)
+        shownRecord = shownNow
         let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         workspace = model
         let view: some View = VStack(spacing: 0) {
@@ -384,10 +688,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
                 )
             }
             TabArea {
-                ProblemsTableView(
-                    course: made.course, sectionNumber: 1, folder: made.root, record: record, others: [],
-                    repair: { (_: SiteHealthFinding) in }
-                )
+                ProblemsOfAShownRecord(shown: shownNow, course: made.course, folder: made.root)
             }
         }.environment(model)
         let shown: TableHost = TableHost(view, size: size)
@@ -414,6 +715,15 @@ final class ProblemExplanationPaneTests: XCTestCase {
                 return
             }
             rest = rest[found.upperBound...]
+        }
+    }
+
+    /// Nothing from `first` up to the window takes Edit ▸ Copy.
+    func assertNothingAnswersCopy(from first: NSResponder, line: UInt = #line) {
+        var responder: NSResponder? = first
+        while let asked = responder {
+            XCTAssertFalse(asked.responds(to: #selector(NSText.copy(_:))), "\(type(of: asked))", line: line)
+            responder = asked.nextResponder
         }
     }
 
@@ -450,5 +760,43 @@ final class ProblemExplanationPaneTests: XCTestCase {
             above = candidate.superview
         }
         return nil
+    }
+}
+
+/// The record the tab shows, which a test can change as a new build does.
+@MainActor
+@Observable
+final class ShownRecord {
+
+    // MARK: - Stored properties
+
+    var record: SectionProblemsRecord
+    var repairs: Int = 0
+
+    // MARK: - Initializer
+
+    init(_ record: SectionProblemsRecord) {
+        self.record = record
+    }
+}
+
+/// The Problems tab over a record that can change.
+struct ProblemsOfAShownRecord: View {
+
+    // MARK: - Stored properties
+
+    let shown: ShownRecord
+    let course: Course
+    let folder: URL
+
+    // MARK: - Body
+
+    var body: some View {
+        ProblemsTableView(
+            course: course, sectionNumber: 1, folder: folder, record: shown.record, others: [],
+            repair: { (_: SiteHealthFinding) in
+                shown.repairs += 1
+            }
+        )
     }
 }

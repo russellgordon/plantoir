@@ -11,9 +11,6 @@ final class TipsContractTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    /// The suites behind this test's stores, removed when it ends.
-    var suiteNames: [String] = []
-
     /// The Undo list of this test's own: a change of the switch is a step.
     let listFolder: URL = FileManager.default.temporaryDirectory
         .appendingPathComponent("tips-undo-list-\(UUID().uuidString)", isDirectory: true)
@@ -30,10 +27,6 @@ final class TipsContractTests: XCTestCase {
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
         try? FileManager.default.removeItem(at: listFolder)
-        for suiteName in suiteNames {
-            TestDefaults.removeStore(named: suiteName)
-        }
-        suiteNames = []
     }
 
     static func block() throws -> [String: Any] {
@@ -60,13 +53,6 @@ final class TipsContractTests: XCTestCase {
         XCTAssertEqual(general.count, 26)
         XCTAssertEqual(subject.count, 19)
         return general + subject
-    }
-
-    /// A store of this test's own, never the teacher's.
-    func freshSuite() -> String {
-        let suiteName: String = TestDefaults.makeStoreName()
-        suiteNames.append(suiteName)
-        return suiteName
     }
 
     static func tips(_ ids: [String]) throws -> [PlantoirTip] {
@@ -156,7 +142,7 @@ final class TipsContractTests: XCTestCase {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let expected: [PlantoirTip] = try TipsContractTests.tips(try XCTUnwrap(testCase["expect"] as? [String], name))
             let facts: TipRules.Facts = try TipsContractTests.facts(of: testCase)
-            let suite: String = freshSuite()
+            let suite: String = TestDefaults.makeStoreName()
             let defaults: UserDefaults = PlantoirDefaults.defaults(for: .suite(name: suite))
             write(tipsAreOn: facts.tipsAreOn, seen: facts.seen, used: facts.used, hours: facts.hoursSinceLastTip, into: defaults)
             defaults.set(facts.firstRelease, forKey: TipsModel.firstReleaseKey)
@@ -208,7 +194,7 @@ final class TipsContractTests: XCTestCase {
         XCTAssertFalse(TipRules.isHeld(
             isInsideTestBundle: false, isUnderUITest: true, hasStateDirectory: true, arguments: [TipRules.showTipsFlag]
         ))
-        let asInThisSuite: TipsModel = TipsModel(store: .suite(name: freshSuite()), settings: AppSettings(store: .suite(name: freshSuite())))
+        let asInThisSuite: TipsModel = TipsModel(store: TestDefaults.makeStore(), settings: AppSettings(store: TestDefaults.makeStore()))
         XCTAssertTrue(asInThisSuite.facts(placesReady: [], now: now).heldForThisRun, "this suite's own host is held")
     }
 
@@ -223,7 +209,7 @@ final class TipsContractTests: XCTestCase {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let expected: String = try XCTUnwrap(testCase["expect"] as? String)
             let running: String = try XCTUnwrap(testCase["running"] as? String)
-            let defaults: UserDefaults = PlantoirDefaults.defaults(for: .suite(name: freshSuite()))
+            let defaults: UserDefaults = PlantoirDefaults.defaults(for: .suite(name: TestDefaults.makeStoreName()))
             if let recorded = testCase["recorded"] as? String {
                 defaults.set(recorded, forKey: TipsModel.firstReleaseKey)
             }
@@ -241,7 +227,7 @@ final class TipsContractTests: XCTestCase {
 
     /// A window drawn before the launch has recorded it reads the same answer.
     func testTheFirstReleaseIsRightBeforeItIsRecorded() {
-        let suite: String = freshSuite()
+        let suite: String = TestDefaults.makeStoreName()
         PlantoirDefaults.defaults(for: .suite(name: suite)).set("1.9.3 (3120)", forKey: UpdateTrail.lastLaunchedVersionKey)
         let model: TipsModel = model(suite, running: "2.0.0 (4000)")
         XCTAssertEqual(model.facts(placesReady: [], now: now).firstRelease, "1.9.3 (3120)")
@@ -267,7 +253,7 @@ final class TipsContractTests: XCTestCase {
             let before: [String: Any] = try TipsContractTests.state("before", of: testCase)
             let action: [String: Any] = try XCTUnwrap(testCase["action"] as? [String: Any])
             let after: [String: Any] = try TipsContractTests.state("after", of: testCase)
-            let suite: String = freshSuite()
+            let suite: String = TestDefaults.makeStoreName()
             let defaults: UserDefaults = PlantoirDefaults.defaults(for: .suite(name: suite))
             defaults.set("1.9.3", forKey: TipsModel.firstReleaseKey)
             let tipsAreOnBefore: Bool = try XCTUnwrap(before["tipsAreOn"] as? Bool)
@@ -466,7 +452,7 @@ final class TipsContractTests: XCTestCase {
         let turnedOn: String = turnedOff.replacingOccurrences(of: "turned off", with: "turned on")
         let shownAgain: String = try XCTUnwrap(templates[ActivityTrail.Event.tipsShownAgain.rawValue])
 
-        let suite: String = freshSuite()
+        let suite: String = TestDefaults.makeStoreName()
         PlantoirDefaults.defaults(for: .suite(name: suite)).set("1.9.3", forKey: TipsModel.firstReleaseKey)
         let model: TipsModel = model(suite)
         let lines: [String] = trailLines {
@@ -484,7 +470,7 @@ final class TipsContractTests: XCTestCase {
 
     /// `actionRule`: turning tips off takes away the tip that is showing.
     func testTurningTipsOffTakesAwayTheTipThatIsShowing() {
-        let model: TipsModel = model(freshSuite())
+        let model: TipsModel = model(TestDefaults.makeStoreName())
         _ = trailLines {
             model.showWhatIsDue(placesReady: [.newToPlantoir], now: now)
             XCTAssertEqual(model.showing, .newToPlantoir)
@@ -495,7 +481,7 @@ final class TipsContractTests: XCTestCase {
 
     /// A tip left open for days stays: the next one waits for it to go.
     func testNothingReplacesTheTipThatIsShowing() {
-        let suite: String = freshSuite()
+        let suite: String = TestDefaults.makeStoreName()
         TestDefaults.open(.suite(name: suite)).set("1.9.0", forKey: TipsModel.firstReleaseKey)
         let model: TipsModel = model(suite)
         _ = trailLines {
@@ -548,7 +534,7 @@ final class TipsContractTests: XCTestCase {
 
             // The tip is brought on screen as a teacher meets it: due, or
             // following one that was closed.
-            let suite: String = freshSuite()
+            let suite: String = TestDefaults.makeStoreName()
             let defaults: UserDefaults = PlantoirDefaults.defaults(for: .suite(name: suite))
             var seenBefore: [String] = []
             for id in seen {
@@ -622,7 +608,7 @@ final class TipsContractTests: XCTestCase {
 
     /// Show Tips Again takes the tip away, and it is due again at once.
     func testShowTipsAgainTakesAwayTheTipAndNothingFollows() {
-        let suite: String = freshSuite()
+        let suite: String = TestDefaults.makeStoreName()
         TestDefaults.open(.suite(name: suite)).set("1.9.0", forKey: TipsModel.firstReleaseKey)
         let model: TipsModel = model(suite)
         let lines: [String] = trailLines {
@@ -650,7 +636,7 @@ final class TipsContractTests: XCTestCase {
     /// Tips Again when tips were off. Undo of it changes the switch and
     /// nothing else, and takes away a tip that is showing.
     func testAChangeOfTheSwitchIsOneStepAndUndoChangesNothingElse() throws {
-        let suite: String = freshSuite()
+        let suite: String = TestDefaults.makeStoreName()
         let model: TipsModel = model(suite)
         let journal: UndoJournal = UndoJournal(folderURL: listFolder)
         let places: UndoAppPreferences = UndoAppPreferences(store: .suite(name: suite))
