@@ -538,6 +538,31 @@ final class ProblemExplanationPaneTests: XCTestCase {
         XCTAssertTrue(host?.window.firstResponder === table, "and then to the list")
     }
 
+    /// Space on a row that has a repair button ticks the row, and never
+    /// presses the button (#1277): beside the problem's name, and where the
+    /// button is words alone. AppKit's own list answers Space by pressing the
+    /// first button it finds in the chosen row, once the row's buttons take
+    /// the keyboard, as they do with VoiceOver on.
+    func testSpaceOnARowNeverPressesItsRepairButton() throws {
+        try XCTSkipUnless(NSApp.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        for width in [972, WindowChrome.narrowestDetailColumn] {
+            let table: NSTableView = try showTheTab(size: NSSize(width: width, height: 560), withARepair: true)
+            let window: NSWindow = try XCTUnwrap(host?.window)
+            try AccessibilityInspector.skipUnlessTheWindowCanBeRead(window)
+            // Kind sorts Media folder between Circuit and Self-check question.
+            host?.select(row: 1, in: table)
+            for expected in ["0", "1"] {
+                host?.pressSpace()
+                XCTAssertEqual(shownRecord?.repairs, 0, "Space on the row pressed its repair button at \(width)")
+                XCTAssertTrue(window.firstResponder === table, "the keyboard left the list at \(width)")
+                let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: window.title)
+                let box: AccessibilityTree.Element = try XCTUnwrap(tree.element(identifiedAs: "problemTick-m"))
+                XCTAssertEqual(box.value, expected, "at \(width)")
+            }
+            host?.close()
+        }
+    }
+
     /// The rows change while the chosen row's box has the keyboard, as when
     /// a preview finishes, and the box is ticked from the keyboard: Tab still
     /// goes on, and Shift+Tab still goes back.

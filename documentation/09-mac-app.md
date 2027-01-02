@@ -1210,7 +1210,11 @@ the row back to its table, which that alone does not do: without it Shift+Tab
 stayed in the row. `KeyboardLeavesTheRowTests` walks each list; a new list with
 a control in its rows needs the same line and a walk. **Space** ticks the chosen
 row, as in the Publish sheet and on a PC (Russell, 2027-01-01, ruling 365.4);
-on the row's box or its repair button Space is that control's own. **No two
+on the row's box or its repair button Space is that control's own. Without the
+list's own Space (`spaceTicksTheChosenRow`) AppKit answers it: a table's
+`keyDown` presses the first button in the chosen row that can take the keyboard,
+as buttons do with VoiceOver on, so Space on a row pressed its repair button
+(#1277). **No two
 boxes share a spoken name** (`ProblemsTableRow.tickName`, as on a PC): kind and
 page, then the whole place and the problem where another row has both the same,
 then what went wrong where rows are still alike, as two files too large for
