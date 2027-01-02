@@ -37,6 +37,42 @@ public class SpokenWordsRuleTests
         Assert.Equal(SpokenTick.On, SpokenWords.LastTick(Row, Said(Unticked, Landed)));
     }
 
+    /// <summary>The app's name has a curly apostrophe; what was heard of it has a plain one (2027-01-01).</summary>
+    [Fact]
+    public void AnApostropheIsTheSameCurlyOrPlain()
+    {
+        const string name = "Page settings, Lesson 1, Can\u2019t be read, Unit 1/Lesson 1";
+        const string heard = "16:20:29.301\tMPM2D Section 3 window, Problems list, Page settings, Lesson 1, Can't be read, Unit 1/Lesson 1, 1 of 2, selected, on, ";
+        Assert.Equal("", SpokenWords.WhatIsMissing(SpokenChange.ViewOpened, name, SpokenTick.On, null, Said(heard)));
+        Assert.True(SpokenWords.Names(name, Said(heard.Replace('\'', '\u2019'))));
+        Assert.True(SpokenWords.Names(name, Said(heard.Replace('\'', '\u2018'))));
+    }
+
+    [Fact]
+    public void QuotationMarksAreTheSameCurlyOrPlain()
+    {
+        const string curly = "Hide \u201CAngles\u201D", plain = "Hide \"Angles\"";
+        Assert.True(SpokenWords.Names(curly, Said($"x\t{plain}, 1 of 2, ")));
+        Assert.True(SpokenWords.Names(plain, Said($"x\t{curly}, 1 of 2, ")));
+    }
+
+    /// <summary>Only the mark's shape is let pass: one left out, or the other kind, is another name.</summary>
+    [Fact]
+    public void AMarkLeftOutIsStillAnotherName()
+    {
+        const string name = "Can\u2019t be read";
+        Assert.False(SpokenWords.Names(name, Said("x\tCant be read, 1 of 2, ")));
+        Assert.False(SpokenWords.Names(name, Said("x\tCan\"t be read, 1 of 2, ")));
+        Assert.False(SpokenWords.Names(name, Said("x\tCan be read, 1 of 2, ")));
+    }
+
+    /// <summary>A second saying is counted whichever mark it has.</summary>
+    [Fact]
+    public void WordsWithAnApostropheAreCountedCurlyOrPlain()
+    {
+        Assert.Equal(2, SpokenWords.TimesSaid("Can\u2019t be read", Said("x\tCan't be read, on, ", "x\tCan\u2019t be read"), isAsked: false));
+    }
+
     /// <summary>A count said with the row and again by itself is said twice; Narrator's own answers, when it was asked, are not.</summary>
     [Fact]
     public void ACountSaidAgainIsSaidTwice()

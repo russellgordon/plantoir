@@ -179,11 +179,11 @@ public static class SpokenWords
     /// </summary>
     public static int TimesSaid(string words, IEnumerable<string> said, bool isAsked)
     {
-        var whole = new Regex(@"(?<!\w)" + Regex.Escape(words) + @"(?!\w)", RegexOptions.CultureInvariant);
+        var whole = new Regex(@"(?<!\w)" + Regex.Escape(WithPlainMarks(words)) + @"(?!\w)", RegexOptions.CultureInvariant);
         int times = 0;
         foreach (string one in said)
         {
-            int here = whole.Matches(one).Count;
+            int here = whole.Matches(WithPlainMarks(one)).Count;
             times = isAsked ? Math.Max(times, here) : times + here;
         }
         return times;
@@ -207,11 +207,21 @@ public static class SpokenWords
         return false;
     }
 
+    /// <summary>
+    /// The words with plain apostrophes and quotation marks. The app's name has
+    /// curly ones ("Can’t be read") and Speech recap, which the recorder copies as
+    /// it is, had a plain one in all of 19 runs (2027-01-01). Both sides of every
+    /// compare come through here: the mark's shape is not heard. Nothing else is
+    /// changed, so a mark left out, or one kind for the other, is still wrong.
+    /// </summary>
+    private static string WithPlainMarks(string words) =>
+        words.Replace('\u2018', '\'').Replace('\u2019', '\'').Replace('\u201C', '"').Replace('\u201D', '"');
+
     /// <summary>What stands between the commas; a box's state, said in one part with its name, is a part of its own.</summary>
     private static List<string> PartsOf(string words)
     {
         var parts = new List<string>();
-        foreach (string part in words.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        foreach (string part in WithPlainMarks(words).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
             string? state = StateOfTheBoxIn(part);
             if (state is null) { parts.Add(part); continue; }
