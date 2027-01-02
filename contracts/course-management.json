@@ -595,7 +595,7 @@
           "tryAgainButton": "Try Again"
         }
       },
-      "space": "A backup's size is its zip's, so the materials in a Back Up Now count toward spaceLimit as its Media does. An archive is not counted (spaceLimit.whatIsCounted). A restore that archives the course first asks for twice the materials' size when they are on another disk than the working folder, because they are copied to it and then zipped. On Windows they go straight into the zip, with no copy between, so a restore there asks for their size once.",
+      "space": "A backup's size is its zip's, so the materials in a Back Up Now count toward spaceLimit as its Media does. An archive is not counted (spaceLimit.whatIsCounted). A restore that archives the course first asks for twice the materials' size when they are on another disk than the working folder, because they are copied to it and then zipped.",
       "ruling": "Russell, 2027-01-01, rulings 368, 372, 375, 376, 377, 378 and 384 (page fifty-nine, 1a 2a 3a)."
     },
     "neverDeletedWhileAConversationCanRestoreFromIt": true,
