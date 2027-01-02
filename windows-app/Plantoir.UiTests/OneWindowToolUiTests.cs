@@ -286,15 +286,14 @@ public sealed class OneWindowToolUiTests : IDisposable
         Build();
         var screen = new[] { "Progman", "Shell_TrayWnd" }.ToDictionary(kind => kind, kind => FindWindow(kind, null).ToInt64());
         Assert.DoesNotContain(0L, screen.Values);
-        var said = screen.ToDictionary(window => window.Key, window => Tool($"still {window.Key}.png {window.Value}"));
-        Assert.Equal("", string.Join(" and ", screen.Keys.Where(kind => File.Exists(Path.Combine(_folder, kind + ".png"))).Select(kind => kind + " was pictured")));
         foreach (var (kind, handle) in screen)
         {
             var refused = (1, $"The handle {handle} is the desktop, the taskbar or another part of Windows, not an app's window.");
-            Answers(refused, said[kind]);
-            Answers(refused, Tool($"record {kind}.mp4 1 {handle}"));
-            Assert.False(File.Exists(Path.Combine(_folder, kind + ".mp4")), kind + " was recorded");
+            // The click first: the one rule is the same for all three, so where it is broken this stops before any picture of them is made.
             Answers(refused, Tool($"click {handle} 5 5"));
+            Answers(refused, Tool($"still {kind}.png {handle}"));
+            Answers(refused, Tool($"record {kind}.mp4 1 {handle}"));
+            Assert.Empty(Directory.GetFiles(_folder, "*.png").Concat(Directory.GetFiles(_folder, "*.mp4")));
         }
     }
 

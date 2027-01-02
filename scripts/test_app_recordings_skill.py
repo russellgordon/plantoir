@@ -198,6 +198,8 @@ class TheWindowsTools(unittest.TestCase):
         start = self.window.split("public async Task Start()")[1].split("    }\n")[0]
         self.assertIn("clear = new ClearBehind(window);", start)
         self.assertLess(start.index("clear = new ClearBehind(window);"), start.index("session.StartCapture();"))
+        # For a still and a video alike, the picture is as big as the window.
+        self.assertLess(start.index("edges.Right - edges.Left != Width"), start.index("session.StartCapture();"))
         self.assertEqual(1, self.window.count("StartCapture()"))
         newest = self.window.split("private Direct3D11CaptureFrame Newest()")[1].split("    }\n")[0]
         self.assertLess(newest.index("clear.MustBeClear();"), newest.index("return newest;"))

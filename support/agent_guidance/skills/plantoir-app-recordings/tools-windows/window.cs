@@ -194,7 +194,8 @@ public static class OneWindow
     public static string AppOf(IntPtr window)
     {
         try { using (Process process = Process.GetProcessById((int)ProcessOf(window))) return process.ProcessName; }
-        catch (ArgumentException) { return "another program"; }
+        // One that has just ended, or is ending, has no name to give.
+        catch (Exception) { return "another program"; }
     }
 
     /// <summary>Every window on the screen, the one in front first.</summary>
@@ -399,7 +400,8 @@ public sealed class ClearBehind : IDisposable
 /// <summary>
 /// One window's frames, as Windows sends them: the newest is kept, and copied
 /// out on request. Frames arrive on a thread of Windows' own, so every field
-/// that changes is read and written under the one lock.
+/// that changes while they do is read and written under the one lock. "clear" is
+/// set once, before the capture is started and so before there is such a thread.
 /// </summary>
 public sealed class WindowFrames : IDisposable
 {
@@ -533,6 +535,11 @@ public sealed class WindowFrames : IDisposable
     public async Task Start()
     {
         clear = new ClearBehind(window);
+        // A place to click is read off a picture: it must be as big as the window the click is measured in.
+        OneWindow.Edges edges = OneWindow.FrameOf(window);
+        if (edges.Right - edges.Left != Width || edges.Bottom - edges.Top != Height)
+            throw new Refused("The picture is " + Width + " by " + Height + " and the window is " + (edges.Right - edges.Left) + " by " +
+                              (edges.Bottom - edges.Top) + ". Make the window smaller than the screen and take it again.");
         session.StartCapture();
         if (await Task.WhenAny(first.Task, Task.Delay(TimeSpan.FromSeconds(3))) != first.Task)
             throw new Refused("The window sent no picture in 3 seconds.");
@@ -576,9 +583,12 @@ public sealed class WindowFrames : IDisposable
             newest = null;
         }
         // Outside the lock: Windows may wait here for a frame that is arriving.
-        session.Dispose();
-        pool.Dispose();
-        if (clear != null) clear.Dispose();
+        try
+        {
+            session.Dispose();
+            pool.Dispose();
+        }
+        finally { if (clear != null) clear.Dispose(); }
     }
 }
 
@@ -814,11 +824,6 @@ public static class Program
         {
             string app = OneWindow.AppOf(window);
             await frames.Start();
-            // A place to click is read off this picture: it must be as big as the window the click is measured in.
-            OneWindow.Edges edges = OneWindow.FrameOf(window);
-            if (edges.Right - edges.Left != frames.Width || edges.Bottom - edges.Top != frames.Height)
-                throw new Refused("The picture is " + frames.Width + " by " + frames.Height + " and the window is " + (edges.Right - edges.Left) + " by " +
-                                  (edges.Bottom - edges.Top) + ". Make the window smaller than the screen and take it again.");
             using (SoftwareBitmap picture = frames.Still())
             using (var stream = new InMemoryRandomAccessStream())
             {
