@@ -120,6 +120,9 @@ struct ProblemsTableView: View {
     /// The row explained under the list.
     @State var chosenID: String?
 
+    /// This tab's own name, for what Edit ▸ Copy copies.
+    @State var tabID: UUID = UUID()
+
     @Environment(WorkspaceModel.self) var workspace
     @State var keyboard: ListKeyboard = ListKeyboard()
 
@@ -256,7 +259,6 @@ struct ProblemsTableView: View {
                 }
             }
             .background(KeepsTheKeyLoopWhole(rows: listedIDs, keyboard: keyboard))
-            .background(CopiesWhileShown(text: explanation?.copied))
             if showsFixButtons {
                 fixButtons
             }
@@ -269,6 +271,17 @@ struct ProblemsTableView: View {
         .onChange(of: chosenID) { before, wanted in
             // A click below the last row chooses nothing: the row stays.
             chosenID = ProblemsTableView.rowToChoose(wanted: wanted, before: before, listed: listedIDs)
+        }
+        .onChange(of: explanation?.copied, initial: true) { _, copied in
+            workspace.chosenProblem = nil
+            if let copied {
+                workspace.chosenProblem = ChosenProblem(tab: tabID, text: copied)
+            }
+        }
+        .onDisappear {
+            if workspace.chosenProblem?.tab == tabID {
+                workspace.chosenProblem = nil
+            }
         }
         .alert(
             doorThatFailed.didNotOpenTitle,
@@ -482,7 +495,13 @@ struct ProblemsTableView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(tableRow.problem)
                         .lineLimit(nil)
-                    repairButton(title, for: tableRow)
+                    // A push button's title stays on one line. Where the
+                    // column is narrower than that, the title is written out
+                    // over more lines without the shape, so it is never cut.
+                    ViewThatFits(in: .horizontal) {
+                        repairButton(title, for: tableRow)
+                        repairWords(title, for: tableRow)
+                    }
                 }
             }
         } else {
@@ -491,17 +510,38 @@ struct ProblemsTableView: View {
         }
     }
 
+    /// Puts a problem right. In a table a button's plain style is words with
+    /// no shape (#1255). The HIG says nothing of a button in a table's row; its
+    /// Buttons page says only that "The standard button type in macOS is known
+    /// as a push button."
     func repairButton(_ title: String, for tableRow: ProblemsTableRow) -> some View {
+        return Button(title) {
+            pressRepair(for: tableRow)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .disabled(workspace.folderIsAway)
+        .accessibilityIdentifier("problemRepair-\(tableRow.id)")
+    }
+
+    /// The same button in the table's plain style, whose title may take
+    /// several lines.
+    func repairWords(_ title: String, for tableRow: ProblemsTableRow) -> some View {
         return Button {
-            workspace.whenTheFolderIsThere {
-                repair(finding(for: tableRow.row))
-            }
+            pressRepair(for: tableRow)
         } label: {
             Text(title)
                 .lineLimit(nil)
         }
         .controlSize(.small)
         .disabled(workspace.folderIsAway)
+        .accessibilityIdentifier("problemRepair-\(tableRow.id)")
+    }
+
+    func pressRepair(for tableRow: ProblemsTableRow) {
+        workspace.whenTheFolderIsThere {
+            repair(finding(for: tableRow.row))
+        }
     }
 
     /// The folder problem a row is, for the repair: the same name, words and

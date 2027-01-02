@@ -12,6 +12,9 @@ final class ProblemExplanationPaneTests: XCTestCase {
     // MARK: - Stored properties
 
     var host: TableHost? = nil
+
+    /// The model of the window the tab is shown in.
+    var workspace: WorkspaceModel? = nil
     var shownRecord: ShownRecord? = nil
 
     // MARK: - Set up
@@ -23,6 +26,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
     override func tearDown() async throws {
         host?.close()
         host = nil
+        workspace = nil
         SectionProblems.shared.reset()
         SectionProblems.shared.acknowledgementFolder = ProblemsAcknowledgements.folder()
     }
@@ -59,16 +63,8 @@ final class ProblemExplanationPaneTests: XCTestCase {
         try assertTheExplanationReads(["Wrong b."])
     }
 
-    /// Edit ▸ Copy goes up from what has the keyboard until something takes
-    /// it: with the list focused, something does. Nothing is copied here.
-    func testCopyIsAnsweredWhileTheListHasTheKeyboard() throws {
-        let table: NSTableView = try showTheTab()
-        host?.select(row: 0, in: table)
-        XCTAssertTrue(copyIsAnswered(from: table))
-    }
-
-    /// The Tab key goes from the list on to the explanation, and Edit ▸ Copy
-    /// is answered there too.
+    /// The Tab key goes from the list on to the explanation, where nothing
+    /// takes Edit ▸ Copy from the app either.
     func testTheTabKeyGoesOnToTheExplanation() throws {
         let table: NSTableView = try showTheTab()
         host?.select(row: 0, in: table)
@@ -84,7 +80,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
                 continue
             }
             if first.convert(first.bounds, to: nil) == pane {
-                XCTAssertTrue(copyIsAnswered(from: first))
+                assertNothingAnswersCopy(from: first)
                 return
             }
         }
@@ -92,31 +88,124 @@ final class ProblemExplanationPaneTests: XCTestCase {
     }
 
     /// A row is chosen and explained as the tab opens, so Edit ▸ Copy copies
-    /// it at once (ruling 306.4), before the list is clicked, and while the
-    /// sidebar has the keyboard. Text that has it keeps the command.
-    func testCopyIsAnsweredAsTheTabOpens() throws {
-        _ = try showTheTab()
+    /// it at once (ruling 306.4), before the list is clicked; then the row
+    /// chosen next; and nothing once the tab has gone.
+    func testCopyHasTheChosenProblemWhileTheTabShows() throws {
+        let table: NSTableView = try showTheTab()
         let window: NSWindow = try XCTUnwrap(host?.window)
-        XCTAssertTrue(copyIsAnswered(from: try XCTUnwrap(window.firstResponder)))
-        XCTAssertTrue(copyIsAnswered(from: window), "nothing in the window has the keyboard")
+        let model: WorkspaceModel = try XCTUnwrap(workspace)
+        let first: String = try XCTUnwrap(CopyTheChosenProblem.text(in: window, among: [model]))
+        XCTAssertTrue(first.hasPrefix("Unit 1/Day 1, line 1"), first)
+        XCTAssertTrue(first.contains("Wrong a."), first)
 
-        // The tab has gone: nothing stays in the window's chain.
+        host?.select(row: 1, in: table)
+        let second: String = try XCTUnwrap(CopyTheChosenProblem.text(in: window, among: [model]))
+        XCTAssertTrue(second.contains("Wrong b."), second)
+
+        XCTAssertNil(CopyTheChosenProblem.text(in: nil, among: [model]), "no window has the keyboard")
+        XCTAssertNil(CopyTheChosenProblem.text(in: NSWindow(), among: [model]), "another window has it")
+
         window.contentView = nil
         host?.pump()
-        XCTAssertFalse(copyIsAnswered(from: window))
+        XCTAssertNil(CopyTheChosenProblem.text(in: window, among: [model]), "the tab has gone")
+    }
+
+    /// Behind a sheet Edit ▸ Copy is dimmed.
+    func testCopyIsDimmedBehindASheet() throws {
+        _ = try showTheTab()
+        let window: NSWindow = try XCTUnwrap(host?.window)
+        let model: WorkspaceModel = try XCTUnwrap(workspace)
+        let sheet: NSWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: false
+        )
+        sheet.isReleasedWhenClosed = false
+        window.beginSheet(sheet)
+        XCTAssertNil(CopyTheChosenProblem.text(in: window, among: [model]))
+        window.endSheet(sheet)
+        host?.pump()
+        XCTAssertNotNil(CopyTheChosenProblem.text(in: window, among: [model]))
+    }
+
+    /// The visible Edit ▸ Copy ends at the app's delegate, the last that
+    /// macOS asks, and the delegate dims it with nothing to copy. Nothing in
+    /// the tab itself answers it.
+    func testTheAppAnswersCopyLastAndNothingInTheTabDoes() throws {
+        let table: NSTableView = try showTheTab()
+        host?.select(row: 0, in: table)
+        assertNothingAnswersCopy(from: table)
+        let delegate: NSObjectProtocol = try XCTUnwrap(NSApp.delegate)
+        let target: NSObjectProtocol = try XCTUnwrap(NSApp.target(forAction: #selector(NSText.copy(_:))) as? NSObjectProtocol)
+        XCTAssertTrue(target.isEqual(delegate), "\(target)")
+        XCTAssertTrue(delegate.responds(to: #selector(NSMenuItemValidation.validateMenuItem(_:))))
+        let item: NSMenuItem = NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
+        XCTAssertFalse(AppDelegate().validateMenuItem(item), "no Plantoir window has the keyboard in the test host")
+    }
+
+    /// With the section's window in front, the app's delegate says yes to
+    /// Edit ▸ Copy and copies the chosen problem. The test host never has a
+    /// window in front, so this one is named, and a pasteboard of its own.
+    func testTheAppCopiesTheChosenProblemOfTheWindowInFront() throws {
+        _ = try showTheTab()
+        let window: NSWindow = try XCTUnwrap(host?.window)
+        let model: WorkspaceModel = try XCTUnwrap(workspace)
+        let pasteboard: NSPasteboard = NSPasteboard.withUniqueName()
+        WorkspaceModel.registerWindowModel(model)
+        CopyTheChosenProblem.windowInFront = { () -> NSWindow? in
+            return window
+        }
+        CopyTheChosenProblem.pasteboard = pasteboard
+        defer {
+            CopyTheChosenProblem.windowInFront = CopyTheChosenProblem.theKeyWindow
+            CopyTheChosenProblem.pasteboard = .general
+            WorkspaceModel.unregisterWindowModel(model)
+            pasteboard.releaseGlobally()
+        }
+        let item: NSMenuItem = NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
+        XCTAssertTrue(AppDelegate().validateMenuItem(item))
+        AppDelegate().copy(item)
+        let copied: String = try XCTUnwrap(pasteboard.string(forType: .string))
+        XCTAssertTrue(copied.contains("Wrong a."), copied)
     }
 
     /// What is copied, on a pasteboard of this test's own.
-    func testTheAnswerCopiesItsTextAndIsDimmedWithNone() {
+    func testTheTextTakesThePlaceOfWhatThePasteboardHeld() {
         let pasteboard: NSPasteboard = NSPasteboard.withUniqueName()
-        let answer: CopyAnswer = CopyAnswer(pasteboard: pasteboard)
-        let item: NSMenuItem = NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
-        XCTAssertFalse(answer.validateMenuItem(item))
-        answer.text = "Unit 1/Day 1, line 1"
-        XCTAssertTrue(answer.validateMenuItem(item))
-        answer.copy(nil)
+        pasteboard.setString("before", forType: .string)
+        CopyTheChosenProblem.put("Unit 1/Day 1, line 1", on: pasteboard)
         XCTAssertEqual(pasteboard.string(forType: .string), "Unit 1/Day 1, line 1")
         pasteboard.releaseGlobally()
+    }
+
+    /// A problem's repair reads as a button: it is drawn with room round its
+    /// words, none of them cut, whether its row is chosen or not (#1255). It
+    /// stands beside the problem's name in an ordinary window, and under it
+    /// in the smallest.
+    func testTheRepairButtonHasAButtonsShape() throws {
+        let words: NSSize = ("Put the Media folder back" as NSString).size(
+            withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)]
+        )
+        let smallest: CGFloat = WindowChrome.minimumWindowWidth - WindowChrome.sidebarIdealWidth - WindowChrome.splitViewGutter
+        for width in [972, smallest] {
+            let table: NSTableView = try showTheTab(size: NSSize(width: width, height: 560), withARepair: true)
+            XCTAssertLessThanOrEqual(table.frame.width, width, "the list is wider than the tab at \(width)")
+            let window: NSWindow = try XCTUnwrap(host?.window)
+            try AccessibilityInspector.skipUnlessTheWindowCanBeRead(window)
+            for row in 0..<table.numberOfRows {
+                host?.select(row: row, in: table)
+                let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: window.title)
+                let button: AccessibilityTree.Element = try XCTUnwrap(tree.element(identifiedAs: "problemRepair-m"))
+                XCTAssertGreaterThanOrEqual(button.frame.width, words.width + 12, "at \(width), row \(row) chosen")
+                XCTAssertGreaterThanOrEqual(button.frame.height, words.height + 4, "at \(width), row \(row) chosen")
+            }
+            // Kind sorts Media folder between Circuit and Self-check question.
+            let rowHeight: CGFloat = table.rect(ofRow: 1).height
+            if width == 972 {
+                XCTAssertLessThan(rowHeight, 36, "beside the name")
+            } else {
+                XCTAssertGreaterThan(rowHeight, 40, "under the name")
+            }
+            host?.close()
+        }
     }
 
     /// A problem longer than the pane is high is scrolled with the keyboard
@@ -231,8 +320,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
                 for word in kind.split(separator: " ") {
                     XCTAssertLessThanOrEqual(size(of: String(word)).width, widths[1] - 8, "\(word) is broken at \(width)")
                 }
-                let button: NSButton? = self.button(in: try XCTUnwrap(table.rowView(atRow: place, makeIfNecessary: true)))
-                XCTAssertEqual(button != nil, row.fixable)
+                let button: NSRect? = row.fixable ? try repairButtonFrame(ofRow: row.id, in: table) : nil
                 let problem: String = row.name
                 var heights: [CGFloat] = [
                     size(of: kind, in: widths[1]).height,
@@ -241,7 +329,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
                 ]
                 var problemHeight: CGFloat = size(of: problem, in: widths[3]).height
                 if let button {
-                    let frame: NSRect = button.convert(button.bounds, to: table)
+                    let frame: NSRect = button
                     let cell: NSRect = table.frameOfCell(atColumn: 3, row: place)
                     XCTAssertTrue(cell.insetBy(dx: -1, dy: -1).contains(frame), "the button \(frame) is outside \(cell) at \(width)")
                     let title: NSSize = size(of: "Put the Media folder back", in: frame.width, points: NSFont.smallSystemFontSize)
@@ -277,19 +365,17 @@ final class ProblemExplanationPaneTests: XCTestCase {
         ).size
     }
 
-    /// The repair button in a row; the row's box is not one.
-    func button(in view: NSView) -> NSButton? {
-        for child in view.subviews {
-            if let button = child as? NSButton {
-                if button.frame.width > 40 {
-                    return button
-                }
-            }
-            if let button = self.button(in: child) {
-                return button
-            }
-        }
-        return nil
+    /// Where a row's repair button is, in the table's own measure. Found by
+    /// its identifier: a button with a shape is no `NSButton` here.
+    func repairButtonFrame(ofRow id: String, in table: NSTableView) throws -> NSRect {
+        let window: NSWindow = try XCTUnwrap(host?.window)
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(window)
+        let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: window.title)
+        let found: NSRect = try XCTUnwrap(tree.element(identifiedAs: "problemRepair-\(id)")).frame
+        // Accessibility measures down from the top of the first display.
+        let top: CGFloat = try XCTUnwrap(NSScreen.screens.first).frame.maxY
+        let onScreen: NSRect = NSRect(x: found.minX, y: top - found.maxY, width: found.width, height: found.height)
+        return table.convert(window.convertFromScreen(onScreen), from: nil)
     }
 
     /// All the way round and back: Shift+Tab stops where Tab did, in the
@@ -592,6 +678,8 @@ final class ProblemExplanationPaneTests: XCTestCase {
         )
         let shownNow: ShownRecord = ShownRecord(record)
         shownRecord = shownNow
+        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace = model
         let view: some View = VStack(spacing: 0) {
             if underATabBar {
                 DetailTabs(
@@ -602,9 +690,10 @@ final class ProblemExplanationPaneTests: XCTestCase {
             TabArea {
                 ProblemsOfAShownRecord(shown: shownNow, course: made.course, folder: made.root)
             }
-        }.environment(WorkspaceModel(defaults: TestDefaults.make()))
+        }.environment(model)
         let shown: TableHost = TableHost(view, size: size)
         shown.window.title = "ProblemExplanationPaneTests-\(UUID().uuidString)"
+        model.window = shown.window
         shown.pump()
         host = shown
         return try XCTUnwrap(shown.tables().first)
@@ -629,22 +718,13 @@ final class ProblemExplanationPaneTests: XCTestCase {
         }
     }
 
-    func copyIsAnswered(from first: NSResponder) -> Bool {
+    /// Nothing from `first` up to the window takes Edit ▸ Copy.
+    func assertNothingAnswersCopy(from first: NSResponder, line: UInt = #line) {
         var responder: NSResponder? = first
         while let asked = responder {
-            if asked.responds(to: #selector(NSText.copy(_:))) {
-                let item: NSMenuItem = NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
-                if let validator = asked as? any NSMenuItemValidation {
-                    return validator.validateMenuItem(item)
-                }
-                if let validator = asked as? any NSUserInterfaceValidations {
-                    return validator.validateUserInterfaceItem(item)
-                }
-                return true
-            }
+            XCTAssertFalse(asked.responds(to: #selector(NSText.copy(_:))), "\(type(of: asked))", line: line)
             responder = asked.nextResponder
         }
-        return false
     }
 
     func scrollView(in view: NSView) -> NSScrollView? {

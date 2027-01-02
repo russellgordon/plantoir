@@ -1186,9 +1186,14 @@ are its parts, filled by whoever wrote it (`section_problems.py`, or
 always chosen (`rowToChoose`): the first when the tab opens, the same one after
 a click below the rows, the first again when the chosen problem has left the
 list. Edit ▸ Copy copies `ProblemExplanation.copied` from the moment the tab
-opens, whatever in the window has the keyboard, unless that has something of
-its own to copy (`CopiesWhileShown`, which stands just after the window in its
-responder chain). **Rejected:** `.onCopyCommand`, which answers only while the
+opens, unless a text box or the website has the keyboard: those take the
+command themselves, and dim it with nothing selected. The command is the system's own, and the app's delegate, the
+last macOS asks for one, answers it from the front window's
+`WorkspaceModel.chosenProblem`, which the tab sets while it shows
+(`CopyTheChosenProblem`). **Rejected:** a view that drew nothing and put a
+responder in the window's chain (ruling 385); a Copy item of Plantoir's own in
+place of the system's, which would not know that text had been selected until
+the menu was drawn again, so ⌘C in a box could be refused; `.onCopyCommand`, which answers only while the
 keyboard is inside the tab, so Copy was dimmed until a row was clicked; and
 giving the list the keyboard as the tab opens, which takes it from the sidebar.
 The Tab key goes from the list to the explanation, where the arrow, Page, Home
@@ -1224,7 +1229,11 @@ the section's next preview or deploy, and shows its `item`, `sentence` and
 `detail`.
 
 A problem with a repair (a missing Media folder, a missing front page) has its
-button in the row, because the alert no longer comes with every build; its
+button in the row, because the alert no longer comes with every build: a push
+button (`.bordered`, #1255; a table's plain style is words with no shape),
+beside the problem's name or, in a narrow column, under it. In a column too
+narrow for the whole push button (the smallest window with the widest sidebar)
+its title is written over several lines without the shape (`repairWords`). Its
 outcome is shown the way the alert's was. A `fixedInTheSource` row reads the
 contract's sentence in secondary style. A course kept for reference shows the
 table without repairs.

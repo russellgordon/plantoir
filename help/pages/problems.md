@@ -5,7 +5,7 @@ covers:
 - mac-app/QuartzTeachers/Views/Section/ProblemsTableView.swift
 - mac-app/QuartzTeachers/Models/ProblemExplanation.swift
 - mac-app/QuartzTeachers/Views/Section/ProblemExplanationPane.swift
-- mac-app/QuartzTeachers/Views/Helpers/CopiesWhileShown.swift
+- mac-app/QuartzTeachers/App/CopyTheChosenProblem.swift
 - mac-app/QuartzTeachers/Models/SectionProblemsWording.swift
 - mac-app/QuartzTeachers/Models/SiteHealthRepair.swift
 - mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift

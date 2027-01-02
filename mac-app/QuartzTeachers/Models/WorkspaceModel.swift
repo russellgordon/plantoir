@@ -505,6 +505,11 @@ class WorkspaceModel {
     /// to read the frame; never retained.
     @ObservationIgnored weak var window: NSWindow?
 
+    /// The problem chosen on this window's Problems tab, while the tab shows:
+    /// what Edit ▸ Copy copies (`CopyTheChosenProblem`). Nothing is drawn
+    /// from it.
+    @ObservationIgnored var chosenProblem: ChosenProblem?
+
     /// How many times an Edit ▸ Undo or Redo has shown its result in this
     /// window (#899 M4, Round 26): a page that reads files of its own, the
     /// Planning tab, reads them again when it moves.
