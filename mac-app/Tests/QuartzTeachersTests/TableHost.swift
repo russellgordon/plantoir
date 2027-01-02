@@ -128,19 +128,38 @@ final class TableHost {
     }
 
     /// Sends one key press to the window.
-    func press(keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags = [], isARepeat: Bool = false) {
-        for type in [NSEvent.EventType.keyDown, NSEvent.EventType.keyUp] {
-            if let event = NSEvent.keyEvent(
-                with: type, location: .zero, modifierFlags: modifiers,
-                timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil,
-                characters: characters, charactersIgnoringModifiers: characters,
-                isARepeat: isARepeat, keyCode: keyCode
-            ) {
-                window.sendEvent(event)
-            }
-        }
+    func press(keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags = []) {
+        send(.keyDown, keyCode: keyCode, characters: characters, modifiers: modifiers)
+        send(.keyUp, keyCode: keyCode, characters: characters, modifiers: modifiers)
         pump()
+    }
+
+    /// Holds a key down: the press, `repeats` repeats of it, and only then
+    /// the key let go, as the keyboard sends them.
+    func hold(keyCode: UInt16, characters: String, repeats: Int) {
+        send(.keyDown, keyCode: keyCode, characters: characters)
+        pump()
+        for _ in 0..<repeats {
+            send(.keyDown, keyCode: keyCode, characters: characters, isARepeat: true)
+            pump()
+        }
+        send(.keyUp, keyCode: keyCode, characters: characters)
+        pump()
+    }
+
+    private func send(
+        _ type: NSEvent.EventType, keyCode: UInt16, characters: String,
+        modifiers: NSEvent.ModifierFlags = [], isARepeat: Bool = false
+    ) {
+        if let event = NSEvent.keyEvent(
+            with: type, location: .zero, modifierFlags: modifiers,
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil,
+            characters: characters, charactersIgnoringModifiers: characters,
+            isARepeat: isARepeat, keyCode: keyCode
+        ) {
+            window.sendEvent(event)
+        }
     }
 
     func pressSpace() {

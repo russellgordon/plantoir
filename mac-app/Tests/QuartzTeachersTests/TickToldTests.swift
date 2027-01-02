@@ -111,11 +111,9 @@ final class TickToldTests: XCTestCase {
         let table: NSTableView = try XCTUnwrap(host?.tables().first)
         host?.select(row: 0, in: table)
         let box: ToldWatcher = try watch(theBoxInTheRow: 0)
-        XCTAssertTrue(box.isTold { host?.pressSpace() })
-        XCTAssertEqual(box.value, "0")
-        for _ in 1...3 {
-            host?.press(keyCode: 49, characters: " ", isARepeat: true)
-        }
+        XCTAssertEqual(box.value, "1")
+        // Three repeats: were each of them a tick, the box would be as it was.
+        XCTAssertTrue(box.isTold { host?.hold(keyCode: 49, characters: " ", repeats: 3) })
         XCTAssertEqual(box.value, "0", "a repeat of the key changed the tick")
     }
 
