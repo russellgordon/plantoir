@@ -247,7 +247,7 @@
       },
       {
         "carries": "the end date the app now keeps for the Cloudflare or GitHub token (an ISO 8601 date and time, which is not a secret), or that it has none, and what read it: Settings, a deploy, or a scheduled deploy. Written only when the kept date changes. Never the token.",
-        "event": "Cloudflare token end date learned",
+        "event": "deploy token end date learned",
         "line": "The Cloudflare token's end date is now 2027-07-01T00:00:00Z, as a deploy read it",
         "why": "GitHub #696, review I4. The section's Deploy screen and Course Settings warn from this date for the last 30 days and after it. A report such as 'it says my token ended' or 'my scheduled deploys stopped' is answered by this line: what date Plantoir held, when it learned it, and from where. The words are deployTokens.trail.lines.endDateLearned and .endDateNone."
       },

@@ -22323,7 +22323,7 @@ checked before it is saved (#696)"; the words are
 - **The trail** has five events: `deploy token changed in Settings`,
   `deploy token removed in Settings`, `deploy token change refused in
   Settings` (with the problem key), `old deploy token kept in Settings`
-  (with a count) and `Cloudflare token end date learned` (the date and what
+  (with a count) and `deploy token end date learned` (the date and what
   read it, review I4). None carries the token, the Account ID, a site's name
   or an address. **Every line reaches the disk as it was written**
   (`DeployTokenTests.testEveryTrailLineReachesTheDiskUnchanged`): the trail
