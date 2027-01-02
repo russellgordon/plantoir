@@ -2446,7 +2446,7 @@ async function wordsOfDiagrams(page) {
     away.textContent = "html:not(#a):not(#b) article pre > code svg :is(text, tspan) { fill: transparent !important; stroke: transparent !important } html:not(#a):not(#b) article pre > code svg foreignObject * { color: transparent !important }"
     document.head.append(away)
     // A colour written on the word itself outranks any sheet.
-    window.__plantoirRenderedInk = Array.from(document.querySelectorAll('article pre > code svg [style*="important"]')).map((word) => [word, word.getAttribute("style")])
+    window.__plantoirRenderedInk = Array.from(document.querySelectorAll('article pre > code svg :is(text, tspan, foreignObject *)[style*="important"]')).map((word) => [word, word.getAttribute("style")])
     for (const [word] of window.__plantoirRenderedInk) for (const ink of ["fill", "color"]) word.style.removeProperty(ink)
   })
   const without = readPng(await page.screenshot(DIAGRAM_PICTURE))
