@@ -55,7 +55,7 @@ class ProgramTests(unittest.TestCase):
 
     def stand_in(self, command, **settings):
         self.commands.append((command, settings))
-        program = Path(command[0]).name
+        program = Path(command[0]).stem
         if program == "tectonic":
             if self.tectonic_ends is None:
                 self.assertIn("timeout", settings, "it would be waited for without end")
@@ -182,6 +182,31 @@ class ProgramTests(unittest.TestCase):
         self.pages = ""
         self.assertEqual(self.run_it("picture", str(self.folder), "Set.pdf", "1")[2],
                          [SAYS["notReadAsAPdf"].format(file="Set.pdf")])
+
+    def test_on_a_pc_every_program_is_plantoirs_own(self):
+        """By its whole path: another Poppler on the computer is never used."""
+        with mock.patch.object(typeset, "ON_A_PC", True), mock.patch.object(typeset.typesetting_files, "ON_A_PC", True):
+            self.run_it("pdf", str(self.folder), "Unit 1/Warm Up.tex")
+            self.run_it("picture", str(self.folder), "Set.pdf", "2")
+        programs = []
+        for command, _ in self.commands:
+            programs.append(command[0])
+        poppler = typeset.toolchain_paths.VENDOR_DIR / "poppler" / "bin"
+        self.assertEqual(programs, [
+            str(typeset.toolchain_paths.VENDOR_DIR / "typesetting" / "tectonic.exe"),
+            str(poppler / "pdfinfo.exe"), str(poppler / "pdfinfo.exe"), str(poppler / "pdftoppm.exe"),
+        ])
+        settings = self.commands[0][1]
+        self.assertNotIn("vendor", settings["env"]["FONTCONFIG_FILE"])
+
+    def test_it_runs_on_a_python_that_does_not_look_beside_the_script(self):
+        """A PC's Python in Plantoir's runtime folder is such a one, as -I is."""
+        run = subprocess.run(
+            [sys.executable, "-I", "-X", "utf8", "-B", str(SCRIPTS / "typeset.py"), "--", "pdf", str(self.folder), "Missing.tex"],
+            capture_output=True, encoding="utf-8",
+        )
+        self.assertEqual(run.returncode, 4, run.stderr)
+        self.assertIn(SAYS["noSuchTexFile"].format(file="Missing.tex", folder=str(self.folder)), run.stderr)
 
 
 @unittest.skipIf(os.name == "nt", "setup.sh is the Mac's launcher")

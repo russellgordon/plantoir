@@ -24,6 +24,10 @@ new files.txt and says the new FILES_SHA256.
 The pins are `contracts/toolchain.json` -> pins (tectonic, lineBreakRules,
 translationFonts); scripts/test_typesetting_files.py holds the two equal.
 Standard library only, and https_trust.py beside it.
+
+On a PC windows-app/Vendor/fetch-runtime.ps1 runs the same `programs` and
+`files` while the installer is made: Tectonic is the project's own build for
+Windows, and everything else is the same file.
 """
 import gzip
 import hashlib
@@ -41,8 +45,13 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
+from xml.sax.saxutils import escape
 
-import https_trust
+# The Python a PC has in its runtime folder does not look beside the script.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import https_trust  # noqa: E402
+
+ON_A_PC = os.name == "nt"
 
 TECTONIC_VERSION = "0.17.0"
 TECTONIC_ADDRESS = (
@@ -53,6 +62,13 @@ TECTONIC_SHA256 = {
     "aarch64": "b10954a95404f3ab2328d2fa59a5ebab8e657f893fab096f98be8db7c0c979b8",
     "x86_64": "8533d07f9ccbd7a65824b9e0459041bca34af1eb33daba48f59215593753a3b7",
 }
+# The project's own build for Windows, for the PC's runtime folder. There is none
+# for Windows on ARM, where this one runs under Windows' own translation.
+WINDOWS_TECTONIC_ADDRESS = (
+    "https://github.com/tectonic-typesetting/tectonic/releases/download/"
+    "tectonic%400.17.0/tectonic-0.17.0-x86_64-pc-windows-msvc.zip"
+)
+WINDOWS_TECTONIC_SHA256 = "f61ce51f0b0ade1015b7de7ef368541c5424e9756ecbd0d7af97d6d48030845f"
 # The bundle of typesetting files this version uses: its address, as Tectonic
 # writes it for a file's name, and Tectonic's own name for what is in it.
 BUNDLE_NAME = "https,58,,47,,47,relay.fullyjustified.net,47,default_bundle_v33.tar"
@@ -74,7 +90,9 @@ TECTONIC_LICENCE = (
     f"https://raw.githubusercontent.com/tectonic-typesetting/tectonic/tectonic%40{TECTONIC_VERSION}/LICENSE",
     "814a258f76e420b25cb3c07172eb2b3956f34cefbf0a650413b78e65c425f306",
 )
+# Debian has the two texts in the website builder; a PC takes the repository's.
 SYSTEM_LICENCES = Path("/usr/share/common-licenses")
+OWN_LICENCES = Path(__file__).resolve().parent.parent / "support" / "typesetting" / "licences"
 ABOUT_TECTONIC = f"""Tectonic {TECTONIC_VERSION}, unmodified, from its project's release.
 Its own code is under the MIT License (LICENSE). The part that writes the PDF
 is dvipdfmx's, under the GNU General Public License, version 2 or any later
@@ -187,26 +205,61 @@ def font_list(fonts: Path, cache: Path) -> str:
     makes the same PDF."""
     return (
         '<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig>\n'
-        f"  <dir>{fonts}</dir>\n  <cachedir>{cache}</cachedir>\n</fontconfig>\n"
+        f"  <dir>{escape(str(fonts))}</dir>\n  <cachedir>{escape(str(cache))}</cachedir>\n</fontconfig>\n"
     )
 
 
-def get_programs(folder: Path) -> None:
+# What the minted package runs, by this name, to colour code. On a PC pip's own
+# pygmentize.exe holds the whole path of the Python it was installed with, and
+# Plantoir's runtime folder is made on one computer and used on another, so
+# this pair finds the Python and Pygments by where they are beside it.
+PYGMENTIZE_CMD = '@"%~dp0..\\..\\..\\python\\python.exe" -X utf8 -B "%~dp0pygmentize.py" %*\r\n'
+PYGMENTIZE_PY = """import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pygments"))
+from pygments.cmdline import main
+
+sys.exit(main(sys.argv))
+"""
+
+
+def tectonic_in(folder: Path) -> Path:
+    return folder / ("tectonic.exe" if ON_A_PC else "tectonic")
+
+
+def tectonics_program() -> bytes:
+    """Tectonic itself, out of its project's archive for this computer."""
+    if ON_A_PC:
+        with zipfile.ZipFile(BytesIO(fetched(WINDOWS_TECTONIC_ADDRESS, WINDOWS_TECTONIC_SHA256))) as packed:
+            return packed.read("tectonic.exe")
     machine = platform.machine().lower()
     machine = {"arm64": "aarch64", "amd64": "x86_64"}.get(machine, machine)
-    folder.mkdir(parents=True, exist_ok=True)
     archive = fetched(TECTONIC_ADDRESS.format(version=TECTONIC_VERSION, machine=machine), TECTONIC_SHA256[machine])
     with tarfile.open(fileobj=BytesIO(archive)) as packed:
-        program = packed.extractfile("tectonic").read()
-    (folder / "tectonic").write_bytes(program)
-    (folder / "tectonic").chmod(0o755)
+        return packed.extractfile("tectonic").read()
+
+
+def write_pygmentize(folder: Path) -> None:
+    programs = folder / "programs"
+    programs.mkdir(exist_ok=True)
+    (programs / "pygmentize.cmd").write_bytes(PYGMENTIZE_CMD.encode("ascii"))
+    (programs / "pygmentize.py").write_bytes(PYGMENTIZE_PY.encode("ascii"))
+
+
+def get_programs(folder: Path) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    tectonic_in(folder).write_bytes(tectonics_program())
+    tectonic_in(folder).chmod(0o755)
+    if ON_A_PC:
+        write_pygmentize(folder)
 
     licences = folder / "tectonic-licences"
     licences.mkdir(exist_ok=True)
     (licences / "README.txt").write_text(ABOUT_TECTONIC, encoding="utf-8")
     (licences / "LICENSE").write_bytes(fetched(*TECTONIC_LICENCE))
     for name in ("GPL-2", "LGPL-2.1"):
-        shutil.copyfile(SYSTEM_LICENCES / name, licences / name)
+        shutil.copyfile((OWN_LICENCES if ON_A_PC else SYSTEM_LICENCES) / name, licences / name)
 
     with zipfile.ZipFile(BytesIO(fetched(ICU_ADDRESS, ICU_SHA256))) as packed:
         rules = files_in_icu_package(packed.read(ICU_PACKAGE + ".dat"), "brkitr")
@@ -230,12 +283,25 @@ class NotGiven(Exception):
     """One address did not give the pinned typesetting files."""
 
 
-def surroundings(folder: Path) -> dict:
-    """The environment Tectonic runs in: everything it reads is in `folder`."""
+def surroundings(folder: Path, work: Path = None) -> dict:
+    """The environment Tectonic runs in: everything it reads is in `folder`.
+
+    On a PC `folder` was filled on the computer that made the installer, so the
+    list of fonts inside it names folders of that computer: a list of this
+    computer's is written in `work`, which is thrown away. There too the page's
+    own programs, pygmentize and python, are Plantoir's and come first."""
     environment = dict(os.environ)
     environment["TECTONIC_CACHE_DIR"] = str(folder / "files")
     environment["ICU_DATA"] = str(folder / "line-breaks")
     environment["FONTCONFIG_FILE"] = str(folder / "fonts.conf")
+    if ON_A_PC:
+        environment["PATH"] = os.pathsep.join(
+            (str(folder / "programs"), str(Path(sys.executable).parent), environment.get("PATH", ""))
+        )
+        if work is not None:
+            fonts = work / "fonts.conf"
+            fonts.write_text(font_list(folder / "fonts", work / "font-cache"), encoding="utf-8")
+            environment["FONTCONFIG_FILE"] = str(fonts)
     return environment
 
 
@@ -256,7 +322,7 @@ def fetch_named(folder: Path, names: list) -> None:
     what it fetches) sixteen at a time. Tectonic and not this program, because
     the server that holds the bundle refuses Python's own downloads."""
     def fetch(name: str) -> None:
-        command = [str(folder / "tectonic"), "-X", "bundle", "cat", name]
+        command = [str(tectonic_in(folder)), "-X", "bundle", "cat", name]
         said = b""
         for attempt in range(4):
             if attempt:
@@ -301,7 +367,7 @@ def typeset(folder: Path, page: Path, out: Path, only_cached: bool = False) -> N
     """One page typeset, with the network unless `only_cached`, tried five
     times: a dropped connection leaves what already came, and the next try
     carries on."""
-    command = [str(folder / "tectonic")]
+    command = [str(tectonic_in(folder))]
     if only_cached:
         command.append("--only-cached")
     command += [

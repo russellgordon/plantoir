@@ -18,8 +18,13 @@ as this program sees it (the launcher knows whether it is on the computer).
 Typesetting never reaches the network: Tectonic is told to use only the files
 it already has (`--only-cached`), and on a Mac the program runs with no
 network at all.
+
+On a Mac this runs in a container of its own, started by setup.sh. On a PC
+there is no container: plantoir-mcp.exe runs it on Plantoir's own Python, with
+the same programs in Plantoir's runtime folder (AssistMaterialsProgram.cs).
 """
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -27,10 +32,16 @@ import sys
 import tempfile
 from pathlib import Path
 
-import contracts
-import typesetting_files
+# The Python a PC has in its runtime folder does not look beside the script.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import contracts  # noqa: E402
+import toolchain_paths  # noqa: E402
+import typesetting_files  # noqa: E402
 
-CARRIED = Path("/opt/vendor/typesetting")
+ON_A_PC = os.name == "nt"
+# /opt/vendor in the website builder, runtime\vendor on a PC.
+CARRIED = toolchain_paths.VENDOR_DIR / "typesetting"
+POPPLER = toolchain_paths.VENDOR_DIR / "poppler" / "bin"
 # A page that never ends (a loop in a macro) is stopped here.
 SECONDS_AT_MOST = 300
 WARNINGS_AT_MOST = 20
@@ -52,6 +63,13 @@ def words() -> dict:
 def say(text: str) -> None:
     for line in text.splitlines():
         print(f"PLANTOIR_MATERIALS: {line}", file=sys.stderr)
+
+
+def poppler(program: str) -> str:
+    """One of Poppler's programs: in the website builder Debian's own, found
+    by its name; on a PC the one Plantoir carries, and never another that
+    happens to be on the computer."""
+    return str(POPPLER / f"{program}.exe") if ON_A_PC else program
 
 
 def file_in(folder: Path, name: str, ending: str):
@@ -96,7 +114,7 @@ def number_of_pages(pdf: Path) -> int:
     """How many pages a PDF has; 0 when it cannot be read as one."""
     try:
         run = subprocess.run(
-            ["pdfinfo", str(pdf)], capture_output=True, text=True, errors="replace", timeout=POPPLER_SECONDS,
+            [poppler("pdfinfo"), str(pdf)], capture_output=True, text=True, errors="replace", timeout=POPPLER_SECONDS,
         )
     except subprocess.TimeoutExpired:
         return 0
@@ -111,7 +129,7 @@ def make_pdf(folder: Path, name: str, shown_folder: str, work: Path) -> int:
         say(says["noSuchTexFile"].format(file=name, folder=shown_folder))
         return 4
     command = [
-        str(CARRIED / "tectonic"), "--only-cached",
+        str(typesetting_files.tectonic_in(CARRIED)), "--only-cached",
         # minted has Pygments colour the code, by running it from the page.
         "-Z", "shell-escape", "-Z", f"shell-escape-cwd={work}",
         "--outdir", str(work), "-",
@@ -120,7 +138,7 @@ def make_pdf(folder: Path, name: str, shown_folder: str, work: Path) -> int:
     # the file's: minted stops on a name with a space, TeX on one with a % or #.
     try:
         run = subprocess.run(
-            command, cwd=page.parent, env=typesetting_files.surroundings(CARRIED),
+            command, cwd=page.parent, env=typesetting_files.surroundings(CARRIED, work),
             input=page.read_bytes(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=SECONDS_AT_MOST,
         )
     except subprocess.TimeoutExpired:
@@ -166,7 +184,7 @@ def make_picture(folder: Path, name: str, asked_page: str, shown_folder: str, wo
         return 1
     try:
         subprocess.run(
-            ["pdftoppm", "-png", "-r", str(PICTURE_DOTS_PER_INCH), "-f", asked_page, "-l", asked_page,
+            [poppler("pdftoppm"), "-png", "-r", str(PICTURE_DOTS_PER_INCH), "-f", asked_page, "-l", asked_page,
              "-singlefile", str(pdf), str(work / "page")],
             check=True, stdout=sys.stderr, timeout=POPPLER_SECONDS,
         )

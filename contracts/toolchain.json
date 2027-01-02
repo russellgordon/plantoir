@@ -302,6 +302,11 @@
       "pin": "tectonic",
       "value": "0.17.0",
       "dockerfileContains": "Tectonic 0.17.0",
+      "windowsRuntimeContains": "$TectonicVersion = \"0.17.0\"",
+      "windows": {
+        "url": "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/tectonic-0.17.0-x86_64-pc-windows-msvc.zip",
+        "sha256": "f61ce51f0b0ade1015b7de7ef368541c5424e9756ecbd0d7af97d6d48030845f"
+      },
       "sha256": {
         "aarch64": "b10954a95404f3ab2328d2fa59a5ebab8e657f893fab096f98be8db7c0c979b8",
         "x86_64": "8533d07f9ccbd7a65824b9e0459041bca34af1eb33daba48f59215593753a3b7"
@@ -311,7 +316,7 @@
       "filesCopyUrls": [
         "https://github.com/russellgordon/plantoir/releases/download/mirror-typesetting-05b99d187f81/tectonic-files-05b99d187f81.tar.gz"
       ],
-      "why": "#1254, rulings 362, 364 and 365: turns an assistant's .tex file into a PDF in the website builder, so nothing is installed on a teacher's Mac. The static (musl) build, the only one Tectonic makes for Linux on Apple silicon. Fetched by scripts/typesetting_files.py. `bundleDigest` is the bundle of typesetting files this version uses; `filesSha256` is one hash over every file of it that is carried (support/typesetting/warm/files.txt), because Tectonic checks none of them itself. Typesetting uses these and no network (--only-cached). REJECTED: the whole bundle (gigabytes); fetching what a page needs the first time (a download on a teacher's computer when the page is made)."
+      "why": "#1254, rulings 362, 364 and 365: turns an assistant's .tex file into a PDF in the website builder, so nothing is installed on a teacher's Mac. The static (musl) build, the only one Tectonic makes for Linux on Apple silicon. Fetched by scripts/typesetting_files.py. `windows` is the project's own build for a PC, 21,060,223 bytes, its checksum equal to GitHub's own digest when it was measured on 2026-11-21 (#798); windows-app/Vendor/fetch-runtime.ps1 has the same program fetch it, and the same typesetting files, into runtime\\vendor\\typesetting. `bundleDigest` is the bundle of typesetting files this version uses; `filesSha256` is one hash over every file of it that is carried (support/typesetting/warm/files.txt), because Tectonic checks none of them itself. Typesetting uses these and no network (--only-cached). REJECTED: the whole bundle (gigabytes); fetching what a page needs the first time (a download on a teacher's computer when the page is made)."
     },
     {
       "pin": "lineBreakRules",
@@ -325,6 +330,7 @@
       "pin": "pygments",
       "value": "2.21.1",
       "dockerfileContains": "Pygments==2.21.1",
+      "windowsRuntimeContains": "Pygments==2.21.1 --hash=sha256:25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6",
       "sha256": "25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6",
       "why": "#1254, ruling 361: colours code, run by LaTeX's minted package from the page being typeset."
     },

@@ -10,13 +10,17 @@ downloaded here; verify.sh typesets a page inside the image with no network.
 import contextlib
 import io
 import json
+import os
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from io import BytesIO
 from pathlib import Path
 from unittest import mock
+from xml.etree import ElementTree
 
 SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parent
@@ -41,6 +45,8 @@ class PinTests(unittest.TestCase):
         pin = pins()["tectonic"]
         self.assertEqual(pin["value"], carried.TECTONIC_VERSION)
         self.assertEqual(pin["sha256"], carried.TECTONIC_SHA256)
+        self.assertEqual(pin["windows"], {"url": carried.WINDOWS_TECTONIC_ADDRESS, "sha256": carried.WINDOWS_TECTONIC_SHA256})
+        self.assertIn(carried.TECTONIC_VERSION, carried.WINDOWS_TECTONIC_ADDRESS)
         self.assertEqual(pin["bundleDigest"], carried.BUNDLE_DIGEST)
         self.assertEqual(pin["filesSha256"], carried.FILES_SHA256)
         self.assertEqual(pin["filesCopyUrls"], list(carried.FILES_COPY_ADDRESSES))
@@ -233,6 +239,71 @@ class FetchingTests(unittest.TestCase):
             self.assertTrue(around[name].replace("\\", "/").startswith("/carried/"), name)
         listed = carried.font_list(Path("/carried/fonts"), Path("/carried/font-cache"))
         self.assertEqual(listed.count("<dir>"), 1)
+
+
+class OnAPCTests(unittest.TestCase):
+    """What is different in Plantoir's runtime folder on a PC."""
+
+    def setUp(self):
+        place = tempfile.TemporaryDirectory()
+        self.addCleanup(place.cleanup)
+        self.folder = Path(place.name) / "R&D" / "typesetting"
+        self.folder.mkdir(parents=True)
+        on_a_pc = mock.patch.object(carried, "ON_A_PC", True)
+        on_a_pc.start()
+        self.addCleanup(on_a_pc.stop)
+
+    def test_the_fonts_are_listed_for_the_computer_the_page_is_made_on(self):
+        work = self.folder.parent / "work"
+        work.mkdir()
+        around = carried.surroundings(self.folder, work)
+        self.assertEqual(around["FONTCONFIG_FILE"], str(work / "fonts.conf"))
+        listed = ElementTree.parse(work / "fonts.conf").getroot()
+        self.assertEqual(listed.findtext("dir"), str(self.folder / "fonts"))
+        self.assertEqual(listed.findtext("cachedir"), str(work / "font-cache"))
+        self.assertEqual(around["TECTONIC_CACHE_DIR"], str(self.folder / "files"))
+
+    def test_plantoirs_own_pygmentize_and_python_come_first(self):
+        places = carried.surroundings(self.folder)["PATH"].split(os.pathsep)
+        self.assertEqual(places[:2], [str(self.folder / "programs"), str(Path(sys.executable).parent)])
+
+    def test_pygmentize_finds_python_and_pygments_from_where_it_is(self):
+        carried.write_pygmentize(self.folder)
+        command = (self.folder / "programs" / "pygmentize.cmd").read_bytes().decode("ascii")
+        self.assertIn('"%~dp0..\\..\\..\\python\\python.exe"', command)
+        self.assertNotIn(str(self.folder), command)
+        package = self.folder / "pygments" / "pygments"
+        package.mkdir(parents=True)
+        (package / "__init__.py").write_text("", encoding="utf-8")
+        (package / "cmdline.py").write_text("def main(given):\n    print(given[1:])\n    return 3\n", encoding="utf-8")
+        run = subprocess.run(
+            [sys.executable, "-I", "-B", str(self.folder / "programs" / "pygmentize.py"), "-l", "python"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual((run.returncode, run.stdout.strip()), (3, "['-l', 'python']"), run.stderr)
+
+    def test_the_projects_own_windows_program_is_fetched_with_both_licences(self):
+        archive = BytesIO()
+        with zipfile.ZipFile(archive, "w") as packed:
+            packed.writestr("tectonic.exe", b"THE PROGRAM")
+        rules = BytesIO()
+        with zipfile.ZipFile(rules, "w") as packed:
+            packed.writestr(carried.ICU_PACKAGE + ".dat", b"")
+            packed.writestr("LICENSE", b"ICU")
+        asked = []
+
+        def stand_in(address, sha256):
+            asked.append(address)
+            return {carried.WINDOWS_TECTONIC_ADDRESS: archive, carried.ICU_ADDRESS: rules}.get(address, BytesIO(b"x")).getvalue()
+
+        with mock.patch.object(carried, "fetched", stand_in), \
+                mock.patch.object(carried, "files_in_icu_package", lambda content, folder: {"icudt71l/brkitr/word.brk": b"r"}):
+            carried.get_programs(self.folder)
+        self.assertEqual((self.folder / "tectonic.exe").read_bytes(), b"THE PROGRAM")
+        self.assertEqual(asked[0], carried.WINDOWS_TECTONIC_ADDRESS)
+        licences = self.folder / "tectonic-licences"
+        self.assertIn("Version 2, June 1991", (licences / "GPL-2").read_text(encoding="utf-8"))
+        self.assertIn("Version 2.1, February 1999", (licences / "LGPL-2.1").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
