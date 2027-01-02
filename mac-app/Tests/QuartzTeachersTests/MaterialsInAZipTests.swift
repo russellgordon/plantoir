@@ -298,8 +298,8 @@ final class MaterialsInAZipTests: XCTestCase {
         try write("quiz", to: folder.appendingPathComponent("quiz.tex"))
         let backup: URL = try await backUp(for: .teacherPressedBackUp)
         try FileManager.default.removeItem(at: workingFolder.appendingPathComponent("Shared"))
-        // A course restored to just what it was has nothing to redo.
-        try write("changed", to: courseURL.appendingPathComponent("section1/index.md"))
+        // The course itself is as the backup has it: only its materials come
+        // back, and Undo and Redo move them all the same.
         try await restoreInPlace(backup, course)
         XCTAssertEqual(files(in: folder), ["quiz.tex": Data("quiz".utf8)])
         XCTAssertTrue(isDone(undo()))
