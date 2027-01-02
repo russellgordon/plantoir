@@ -1562,6 +1562,13 @@ the web view does about sound, and a Mac with none plays it too. The two rows ca
 ruling 318.6's few words, which name no page, so each has a `prompt` of its own
 for an assistant, and its place first in what pointing at it says.
 
+**An unlisted Vimeo video written with only its number** (#1233, 1 January
+2027). Its player answers 403, not 404, and its public address 404. The two
+together are broken; either alone settles nothing, since a player may refuse for a
+passing reason and the public address says 404 of working videos too. A video
+limited to certain websites is not named where it plays: its player, asked by
+the page itself, answers 200 there.
+
 **Left to the build.** A Swift program or a self-check question the build could
 not make ready is in the Problems tab already, so the check leaves it out.
 
@@ -22290,7 +22297,8 @@ checked before it is saved (#696)"; the words are
   question.
 - **Remove Token** asks first and says a deploy set for later will not run.
 - **The end date travels to the Deploy screen** through
-  `AppSettings.cloudflareTokenEndsOn`, written by every Settings check and by
+  `AppSettings.cloudflareTokenEndsOn` (GitHub's in `githubTokenEndsOn`, #1275),
+  written by every Settings check and by
   `DeployTokenEndReport` from a deploy's `PLANTOIR_TOKEN_ENDS:` line (read in
   `ScriptRunner` and from a scheduled run's log, each naming itself as the
   source). `DeployTokenEndReport.keep` writes the trail line when the kept

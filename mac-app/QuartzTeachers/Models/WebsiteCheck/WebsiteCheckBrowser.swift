@@ -90,9 +90,16 @@ final class WebsiteCheckBrowser: NSObject, WKNavigationDelegate {
         var state: String
         /// Whether its host or its player has answered at all.
         var hostAnswered: Bool
+        /// What the host's public address answered, or nil for no answer.
+        var publicAnswered: Int? = nil
+
+        // MARK: - Computed properties
+
         /// Vimeo's public address says it does not have it, which settles
         /// nothing: only the player's own word does.
-        var isDoubted: Bool = false
+        var isDoubted: Bool {
+            return state == "ask" && publicAnswered == 404
+        }
     }
 
     // MARK: - Stored properties
@@ -261,7 +268,7 @@ final class WebsiteCheckBrowser: NSObject, WKNavigationDelegate {
         case .broken:
             return KnownVideo(state: "broken", hostAnswered: true)
         default:
-            return KnownVideo(state: "ask", hostAnswered: status != nil, isDoubted: status == 404)
+            return KnownVideo(state: "ask", hostAnswered: status != nil, publicAnswered: status)
         }
     }
 
@@ -278,7 +285,8 @@ final class WebsiteCheckBrowser: NSObject, WKNavigationDelegate {
             facts = said
         }
         let state: String = WebsiteCheckRules.videoState(
-            host: host, playerAnswered: status, status: facts.status, hasVideo: facts.video
+            host: host, publicAnswered: videos[player]?.publicAnswered, playerAnswered: status,
+            status: facts.status, hasVideo: facts.video
         )
         if state != "wait" {
             videos[player]?.state = state

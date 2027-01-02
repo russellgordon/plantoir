@@ -248,6 +248,28 @@ public sealed class UndoGitHubPagesTests : IDisposable
         Assert.Equal(("GET", address, "Bearer " + Token), (http.Seen()[0].Method, http.Seen()[0].Address, http.Seen()[0].Authorization));
     }
 
+    /// <summary>GitHub turns down a request that names no program, whatever its token.</summary>
+    [Fact]
+    public async Task EveryRequestToGitHubNamesPlantoir()
+    {
+        var names = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var http = new StandInHttpHost
+        {
+            Answer = (request, cancel) =>
+            {
+                string name = request.Headers.UserAgent.ToString();
+                names.Enqueue(name);
+                return name.Length == 0
+                    ? StandInHttpHost.Gives(HttpStatusCode.Forbidden, "Request forbidden by administrative rules.")(request, cancel)
+                    : StandInHttpHost.Gives(HttpStatusCode.OK, "{\"object\":{\"sha\":\"" + New + "\"}}")(request, cancel);
+            },
+        };
+        Assert.Equal(new UndoWebsiteLive.Version(New), await Host(http).LiveAheadAsync("github_pages", Repository));
+        Assert.NotNull(await Host(http).WhyTheRepositoryWasNotDeletedAsync(Repository, 1));
+        Assert.Equal(3, names.Count);
+        Assert.All(names, name => Assert.Equal("Plantoir", name));
+    }
+
     [Fact]
     public void TheOnePageIsKnownByItsWholeMessage()
     {

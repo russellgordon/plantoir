@@ -65,7 +65,7 @@ For Cloudflare Pages, paste your Account ID into the field above the token first
 Plantoir checks each saved token when the pane opens. To check one again, press {{control:deployTokensCheckAgain}} at the end of its status line. The line says one of these things:
 
 - **Connected.** The token is saved and the service accepts it.
-- **Connected, with an end date.** Cloudflare tells Plantoir when a token ends, so the line gives the date. When that date is less than 30 days away, the line is marked as a warning and asks you to make a new token. Netlify gives no end date, so nothing can warn ahead for a Netlify token. A GitHub token's end date is not shown either, and nothing warns ahead for it.
+- **Connected, with an end date.** Cloudflare and GitHub tell Plantoir when a token ends, so the line gives the date. When that date is less than 30 days away, the line is marked as a warning and asks you to make a new token. Netlify gives no end date, so nothing can warn ahead for a Netlify token.
 - **The token is no longer accepted.** It was refused, has expired, or was turned off at the service. Change the token.
 - **The token cannot deploy to the Cloudflare account above.** The token belongs to another account, or lacks the permission it needs.
 - **The token could not be checked.** Plantoir could not reach the service. The token is still saved. Press {{control:deployTokensCheckAgain}} when this {{machine}} is online.
@@ -129,11 +129,11 @@ Sometimes the service accepts the new token, but does not answer when Plantoir a
 
 Removing a token here does not delete it at the service. To stop a token working everywhere, delete it on the service's website too.
 
-## The warning before a Cloudflare token ends
+## The warning before a token ends
 
-A warning shows when a Cloudflare token's end date is less than 30 days away, and after that date. It is above the website of every section that deploys to Cloudflare Pages. The warning has an {{control:deployTokenEndOpenSettings}} button, which opens the {{control:plantoirSettingsDeployingPane}} pane.
+A warning shows when the end date of a Cloudflare or GitHub token is less than 30 days away, and after that date. It is above the website of every section that deploys to that service. Netlify gives no end date, so there is no warning for a Netlify token. The warning has an {{control:deployTokenEndOpenSettings}} button, which opens the {{control:plantoirSettingsDeployingPane}} pane.
 
-Make a new token at Cloudflare, with an end date after the end of your school year or with none, and change it here. The warning goes once the new token is saved.
+Make a new token at the service, with an end date after the end of your school year, and change it here. A Cloudflare token can also have no end date. The warning goes once the new token is saved.
 
 ## If it does not work
 

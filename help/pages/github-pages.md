@@ -61,11 +61,11 @@ alt: The {{sheet}} for adding a GitHub token, with its steps, the link to GitHub
 7. Paste the code into the {{control:addGitHubTokenSheetTokenField}} field. {{control:deployTokensCheckAndSave}} is greyed while the field is empty.
 8. Press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with GitHub. When GitHub accepts it, the token is saved securely on this {{machine}} and the {{sheet}} closes.
 
-The pane then says that Plantoir is connected to GitHub. [See, change or remove a deploy token](page:deploy-tokens) says how to change the token later.
+The pane then says that Plantoir is connected to GitHub, and when the token ends. [See, change or remove a deploy token](page:deploy-tokens) says how to change the token later.
 
 Two things about this token are worth knowing.
 
-- **It ends.** The end date the link fills in is usually 31 July, after the school year. A token made in June, from the 2nd on, usually ends the next June instead, and the {{sheet}} then says so. After the end date, deploys stop until you make a new token. Plantoir does not show the end date of a GitHub token and does not warn you ahead, so note the date yourself.
+- **It ends.** The end date the link fills in is usually 31 July, after the school year. A token made in June, from the 2nd on, usually ends the next June instead, and the {{sheet}} then says so. After the end date, deploys stop until you make a new token. The {{control:plantoirSettingsDeployingPane}} pane shows the date. When it is less than 30 days away, a warning also shows above the website of every section that deploys to GitHub Pages.
 - **It reaches more than your class websites.** The token can also read, change or delete any other repository you own, private ones too. Keep it as private as a password.
 
 ## Choose GitHub Pages for the course
@@ -120,6 +120,7 @@ Choose {{menu:editUndo}} while it names the deploy. For GitHub Pages, Undo needs
 ## If it does not work
 
 - **{{control:deployButton}} is greyed.** A banner above the section's website says that Plantoir needs your GitHub token. Press {{control:openSettings}} on the banner and add it. If the banner says that GitHub didn't accept your token, the saved token no longer works. Press {{control:openSettings}}, then {{control:deployTokensChangeToken}}, and make a new token.
+- **The {{sheet}} says your GitHub token can't deploy to your account.** GitHub accepted the token, but the token may not make a website, so it was not saved. All repositories was probably not chosen, or the form was filled in without Plantoir's link. Open the form with the link in the {{sheet}}, choose All repositories, make a new token and paste it.
 - **The window says Plantoir needs your GitHub token, though you added one.** GitHub refused the saved token as the deploy started. The token has reached its end date, or was deleted on GitHub. Plantoir has removed it, and {{control:deployButton}} is greyed. Make a new token: in the {{control:plantoirSettingsDeployingPane}} pane, press {{control:deployTokensAddToken}}.
 - **The window says GitHub did not accept your token.** GitHub refused the token later in the deploy. The likely causes are the same, and the token is still saved. In the {{control:plantoirSettingsDeployingPane}} pane, press {{control:deployTokensChangeToken}} and make a new token. Then deploy again.
 - **The window says the token is not allowed to make or change the website.** All repositories was probably not chosen when the token was made, or GitHub's form was filled in without Plantoir's link. The link fills in what the token may do. In the {{control:plantoirSettingsDeployingPane}} pane, press {{control:deployTokensChangeToken}}, open the form with the link there, and choose All repositories. Then deploy again.

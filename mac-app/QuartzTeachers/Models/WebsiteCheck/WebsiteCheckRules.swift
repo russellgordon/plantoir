@@ -254,8 +254,17 @@ nonisolated enum WebsiteCheckRules {
     /// `websiteCheck.videos.player`: the state the player's own words give:
     /// ok, broken, notSaid (it answered, and that settles nothing), or wait
     /// (it has said nothing yet).
-    static func videoState(host: String, playerAnswered: Int, status: String?, hasVideo: Bool) -> String {
+    ///
+    /// Vimeo's player answers 403 for an unlisted video written with only its
+    /// number. A player may refuse for a passing reason too, so that is broken
+    /// only when the public address (`publicAnswered`) did not have it either.
+    static func videoState(
+        host: String, publicAnswered: Int?, playerAnswered: Int, status: String?, hasVideo: Bool
+    ) -> String {
         if host == "vimeo" && playerAnswered == 404 {
+            return "broken"
+        }
+        if host == "vimeo" && playerAnswered == 403 && publicAnswered == 404 {
             return "broken"
         }
         guard let status else {

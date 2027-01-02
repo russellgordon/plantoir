@@ -5,7 +5,8 @@
 //
 // YouTube's status is the player's private business, not a promise of theirs:
 // when it is not there `status` is null, and the answer is "unknown", never
-// "broken". A Vimeo video that is gone never gets here: its player answers 404.
+// "broken". A Vimeo video that is gone never gets here: its player answers 404,
+// and 403 for an unlisted one written with only its number.
 //
 // A Vimeo video that its owner has made private answers 200, with a player that
 // holds the video's number and nothing else (tried on 28 December 2026). An

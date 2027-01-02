@@ -1048,6 +1048,8 @@ GITHUB_TOKEN_CHECK_URL='https://api.github.com/user'
 GITHUB_TOKEN_ACCEPTED=$'"login"[ \t]*:'
 GITHUB_TOKEN_REFUSED=$'"message":[ \t]*"Bad credentials"'
 # END saved_token_check_rules
+GITHUB_REPOSITORIES_URL='https://api.github.com/user/repos'
+GITHUB_TOKEN_NOT_ALLOWED=$'"message":[ \t]*"Resource not accessible by personal access token"'
 # BEGIN token_check_answer
 # The service's answer to a request made with the token: the body, then the
 # status on a line of its own. -w puts the status after the body; curl
@@ -1114,6 +1116,38 @@ token_check_answer() {
   echo "$word"
 }
 # END token_check_answer
+
+# BEGIN github_token_check
+# GitHub's answer, with the end date of the token on a line before the status
+# (#1275): GitHub sends it as a header of every answer
+# (deployTokens.endDate.reading.githubRule). $1 the address, $2 the token, $3
+# what to send with it, if anything. The token goes as http_answer's does.
+github_answer() {
+  printf 'Authorization: Bearer %s\n' "${2:-}" \
+    | curl -sS --max-time 20 -w '\n%header{github-authentication-token-expiration}\n%{http_code}' \
+        ${3:+--data "$3"} -H @- "${1:-}" 2>/dev/null || true
+}
+# "accepted <end date, or none>", "refused" or "unheard".
+github_token_check() {
+  local answer code body word ends
+  answer="$(github_answer "$GITHUB_TOKEN_CHECK_URL" "${1:-}")"
+  code="${answer##*$'\n'}"; body="${answer%$'\n'*}"
+  ends="$(github_token_end "${body##*$'\n'}")"
+  word="$(token_answer_word "$code" "${body%$'\n'*}" "$GITHUB_TOKEN_ACCEPTED" "$GITHUB_TOKEN_REFUSED")"
+  if [[ "$word" == "accepted" ]]; then echo "accepted ${ends:-none}"; else echo "$word"; fi
+}
+# Whether GitHub says this token may not make a repository, which every first
+# deploy does (#1275, deployTokens.check). Its account check says yes to a
+# token that may do nothing. It is asked for a repository with NO name: GitHub
+# makes none without one, so nothing can change. Only GitHub's own refusal
+# counts; any other answer says nothing of the token.
+github_token_cannot_deploy() {
+  local answer code
+  answer="$(github_answer "$GITHUB_REPOSITORIES_URL" "${1:-}" '{}')"
+  code="${answer##*$'\n'}"
+  [[ "$code" == "403" ]] && printf '%s' "$answer" | grep -Eq "$GITHUB_TOKEN_NOT_ALLOWED"
+}
+# END github_token_check
 
 # After migrating, remove just the 'netlify' entry from tokens.json (delete file if empty)
 prune_legacy_netlify_entry() {
@@ -1260,6 +1294,16 @@ cloudflare_token_end() {
     printf '%s' "$found"
   fi
 }
+# GitHub's header, `2027-01-09 00:30:58 UTC`, as the same instant in the
+# shape the apps read back (deployTokens.endDate.reading.githubRule).
+github_token_end() {
+  local written="${1:-}"
+  if [[ "$written" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})\ ([0-9]{2}:[0-9]{2}:[0-9]{2})\ (UTC|([+-][0-9]{2}):?([0-9]{2}))$ ]]; then
+    local zone="Z"
+    if [[ "${BASH_REMATCH[3]}" != "UTC" ]]; then zone="${BASH_REMATCH[4]}:${BASH_REMATCH[5]}"; fi
+    printf '%s' "${BASH_REMATCH[1]}T${BASH_REMATCH[2]}${zone}"
+  fi
+}
 # END token_end_reading
 
 # The service's answer about the token, as "<answer> <problem> <endsOn>",
@@ -1284,9 +1328,13 @@ token_settings_check() {
     return 0
   fi
   if [[ "$target" == "github" ]]; then
-    # GitHub's answer names the account, not what the token may do.
-    case "$(token_check_answer "$GITHUB_TOKEN_CHECK_URL" "$token" "$GITHUB_TOKEN_ACCEPTED" "$GITHUB_TOKEN_REFUSED")" in
-      accepted) echo "accepted - -" ;;
+    # GitHub's answer names the account, not what the token may do: a save
+    # asks that as well (github_token_cannot_deploy).
+    word="$(github_token_check "$token")"
+    ends="${word#accepted }"
+    if [[ "$ends" == "none" ]]; then ends="-"; fi
+    case "$word" in
+      accepted*) echo "accepted - ${ends}" ;;
       refused) echo "refused tokenRefused -" ;;
       *) echo "unheard - -" ;;
     esac
@@ -1724,6 +1772,14 @@ run_token_mode() {
     exit 0
   fi
 
+  # A GitHub token that may not make a website is said here, not when a
+  # deploy stops (#1275).
+  if [[ "$target" == "github" ]] && github_token_cannot_deploy "$pasted"; then
+    pasted=""
+    token_mode_answer false refused tokenCannotDoThis "$ends" ""
+    exit 0
+  fi
+
   # The second ruling on #696 (Russell, 2026-11-13): a token that cannot
   # reach this folder's existing class websites is not saved until the
   # teacher says so, because the next deploy would make each one again at a
@@ -1817,10 +1873,10 @@ say_token_not_saved() {
 }
 # END token_not_saved_lines
 
-# The end date of the Cloudflare token a deploy is using, for the app to
+# The end date of the Cloudflare or GitHub token a deploy is using, for the app to
 # keep and show (#696, first ruling: the course's Deploy screen warns when it
 # is under 30 days away). One machinery line, which both apps keep out of the
-# console: `PLANTOIR_TOKEN_ENDS: cloudflare <date-time>`, or `none` for a
+# console: `PLANTOIR_TOKEN_ENDS: cloudflare <date-time>` (or github, #1275), or `none` for a
 # token with no end date. Nothing at all when the date was not read, so a
 # dropped connection never erases a date the app already has. Never the
 # token. Netlify's answers carry no end date, so nothing is said for it.
@@ -1829,11 +1885,11 @@ say_token_not_saved() {
 # the saved token's check (TOKEN_CHECK_SAYS_THE_END) or the paste's
 # (validate_cf_token's PASTED_TOKEN_ENDS). No request of its own (review M4),
 # so a test that stubs those checks reaches no host through this either
-# (review W4).
+# (review W4). $2 is the service, cloudflare unless it is given.
 say_token_end() {
   local ends="${1:-}"
   [[ -n "$ends" ]] || return 0
-  echo "PLANTOIR_TOKEN_ENDS: cloudflare ${ends}"
+  echo "PLANTOIR_TOKEN_ENDS: ${2:-cloudflare} ${ends}"
 }
 
 # >>> NAME THE QUESTION >>>
@@ -3870,12 +3926,15 @@ if [[ "$TARGET" == "github" ]]; then
   GITHUB_TOKEN_FOR_THIS_DEPLOY="$(get_github_token_keychain)"
   if [[ -n "$GITHUB_TOKEN_FOR_THIS_DEPLOY" ]]; then
     # Cleared only when GitHub SAYS no, as the other two are (GitHub #716).
-    case "$(token_check_answer "$GITHUB_TOKEN_CHECK_URL" "$GITHUB_TOKEN_FOR_THIS_DEPLOY" "$GITHUB_TOKEN_ACCEPTED" "$GITHUB_TOKEN_REFUSED")" in
-      accepted) ;;
+    _github_check="$(github_token_check "$GITHUB_TOKEN_FOR_THIS_DEPLOY")"
+    case "$_github_check" in
+      accepted*) say_token_end "${_github_check#accepted }" github ;;
       refused)
         echo "⚠️ The saved GitHub token no longer works, so it has been cleared."
         delete_github_token_keychain
         GITHUB_TOKEN_FOR_THIS_DEPLOY=""
+        # The app forgets the end date it kept for that token (#926, #1275).
+        say_token_end cleared github
         ;;
       *)
         echo "❌ Plantoir could not reach GitHub to check the saved token, so this section was not deployed there."
@@ -3922,8 +3981,9 @@ MSG
     fi
     github_pasted="$TIDIED_TOKEN"
     TIDIED_TOKEN=""
-    case "$(token_check_answer "$GITHUB_TOKEN_CHECK_URL" "$github_pasted" "$GITHUB_TOKEN_ACCEPTED" "$GITHUB_TOKEN_REFUSED")" in
-      accepted) ;;
+    _github_check="$(github_token_check "$github_pasted")"
+    case "$_github_check" in
+      accepted*) ;;
       refused)
         github_pasted=""
         echo "❌ GitHub did not accept that token. Nothing was saved."
@@ -3940,6 +4000,7 @@ MSG
     GITHUB_TOKEN_FOR_THIS_DEPLOY="$github_pasted"
     github_pasted=""
     echo "✅ Saved token to macOS Keychain (service: ${GITHUB_KEYCHAIN_SERVICE})."
+    say_token_end "${_github_check#accepted }" github
   fi
 fi
 

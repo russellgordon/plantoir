@@ -52,7 +52,7 @@ $parseErrors = $null; $tokens = $null
 $tree = [System.Management.Automation.Language.Parser]::ParseFile($launcher, [ref]$tokens, [ref]$parseErrors)
 foreach ($problem in $parseErrors) { Write-Host ("FAIL deploy.ps1 line {0}: {1}" -f $problem.Extent.StartLineNumber, $problem.Message) }
 if ($parseErrors.Count -gt 0) { exit 1 }
-foreach ($name in @('Get-TokenCheckPatterns', 'Get-TokenCheckAnswer', 'Get-TidiedToken', 'Get-CloudflareTokenStatusWord', 'Get-CloudflareTokenEnd', 'Get-DeployTokenCheck', 'Get-TokenNotSavedLines', 'Get-GitHubTokenDays', 'Get-GitHubTokenEndWords', 'Get-GitHubTokenLink')) {
+foreach ($name in @('Get-TokenCheckPatterns', 'Get-TokenCheckAnswer', 'Get-TidiedToken', 'Get-CloudflareTokenStatusWord', 'Get-CloudflareTokenEnd', 'Get-GitHubTokenEnd', 'Get-DeployTokenCheck', 'Get-TokenNotSavedLines', 'Get-GitHubTokenDays', 'Get-GitHubTokenEndWords', 'Get-GitHubTokenLink')) {
     $defined = $tree.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
     if ($null -eq $defined) { throw "deploy.ps1 no longer defines $name" }
     . ([scriptblock]::Create($defined.Extent.Text))
@@ -72,7 +72,8 @@ function Get-AddressesAnswered($Answers, [string]$Account) {
         }
         if (-not $address) { throw "the contract names no address for $($route.Name)" }
         $address = $address.Replace('{account}', $Account).Replace('{id}', $value).Replace('{name}', $value)
-        $byAddress[$address] = @{ status = [int]$route.Value.status; body = [string]$route.Value.body }
+        $ends = ''; if (Test-Has $route.Value 'tokenEnds') { $ends = [string]$route.Value.tokenEnds }
+        $byAddress[$address] = @{ status = [int]$route.Value.status; body = [string]$route.Value.body; tokenEnds = $ends }
     }
     return $byAddress
 }
@@ -80,7 +81,7 @@ function Get-AddressesAnswered($Answers, [string]$Account) {
 # ---- 1. The pure rules ----
 $script:answered = @{}
 function Invoke-TokenCheck([string]$Url, [string]$Token) {
-    if ($script:answered.ContainsKey($Url)) { return [pscustomobject]@{ Status = $script:answered[$Url].status; Body = $script:answered[$Url].body } }
+    if ($script:answered.ContainsKey($Url)) { return [pscustomobject]@{ Status = $script:answered[$Url].status; Body = $script:answered[$Url].body; TokenEnds = $script:answered[$Url].tokenEnds } }
     throw "asked $Url, which the case does not answer"
 }
 $settingsPath = [string]$rules.placeholders.deployingSettings.windows
@@ -99,6 +100,10 @@ if (Test-Part 'Words') {
         $status = Get-CloudflareTokenStatusWord ([string]$case.body)
         $end = Get-CloudflareTokenEnd ([string]$case.body)
         Report 'endDate.reading.cases' $case.name ($status -ceq [string]$case.expect.status -and $end -ceq [string]$case.expect.endsOn) "got '$status' '$end'"
+    }
+    foreach ($case in $rules.endDate.reading.githubCases) {
+        $end = Get-GitHubTokenEnd ([string]$case.header)
+        Report 'endDate.reading.githubCases' $case.name ($end -ceq [string]$case.endsOn) "got '$end'"
     }
     foreach ($case in $rules.check.cases) {
         $account = ''; if (Test-Has $case 'account') { $account = [string]$case.account }
@@ -171,15 +176,17 @@ function Set-CfAccountInCredMan([string]$id) { [IO.File]::WriteAllText((Join-Pat
 function Remove-CfAccountInCredMan { Clear-Fake 'store-account' }
 function Get-CloudflareAccountId([string]$token) { [IO.File]::AppendAllText((Join-Path $FAKE 'requests'), "UNEXPECTED accounts`n"); return $null }
 function Read-PastedToken([string]$Id, [string]$Question, [string]$WhatToDo) { Assert-CanAsk $Id $Question $WhatToDo; [IO.File]::WriteAllText((Join-Path $FAKE 'asked'), $Question); return (Read-Fake 'paste') }
-function Invoke-TokenCheck([string]$Url, [string]$Token) {
+function Invoke-TokenCheck([string]$Url, [string]$Token, [string]$Sent = '') {
   $line = $Url
   if (@('good-token', 'old-file-token') -cnotcontains $Token) { $line = 'WRONG-TOKEN ' + $Url }
   $found = $null
   foreach ($route in @((Read-Fake 'answers' | ConvertFrom-Json).routes)) { if ($null -ne $route -and $route.address -ceq $Url) { $found = $route } }
   if ($null -eq $found) { $line = 'UNEXPECTED ' + $Url }
+  # A repository is only ever asked for with no name, so none can be made.
+  if (($Url -ceq 'https://api.github.com/user/repos') -ne ($Sent -ceq '{}')) { $line = 'UNEXPECTED ' + $Url + ' sent ' + $Sent }
   [IO.File]::AppendAllText((Join-Path $FAKE 'requests'), $line + "`n")
-  if ($null -eq $found) { return [pscustomobject]@{ Status = 0; Body = '' } }
-  return [pscustomobject]@{ Status = [int]$found.status; Body = [string]$found.body }
+  if ($null -eq $found) { return [pscustomobject]@{ Status = 0; Body = ''; TokenEnds = '' } }
+  return [pscustomobject]@{ Status = [int]$found.status; Body = [string]$found.body; TokenEnds = [string]$found.tokenEnds }
 }
 
 '@
@@ -206,7 +213,7 @@ function New-WorkingFolder {
 }
 function Set-Answers($ByAddress) {
     $routes = @()
-    foreach ($address in $ByAddress.Keys) { $routes += [pscustomobject]@{ address = $address; status = $ByAddress[$address].status; body = $ByAddress[$address].body } }
+    foreach ($address in $ByAddress.Keys) { $routes += [pscustomobject]@{ address = $address; status = $ByAddress[$address].status; body = $ByAddress[$address].body; tokenEnds = [string]$ByAddress[$address].tokenEnds } }
     [IO.File]::WriteAllText((Join-Path $folder 'fake\answers'), ([pscustomobject]@{ routes = $routes } | ConvertTo-Json -Depth 5))
 }
 function Write-Inside([string]$Relative, [string]$Text) {
@@ -383,6 +390,7 @@ try {
         $kept = Get-Fake "store-$service"
         if (-not $wrong -and ($kept -ceq $tokenKept) -ne [bool]$case.expect.stored) { $wrong = "the store holds '$kept'" }
         if (-not $wrong -and $service -eq 'cloudflare' -and $case.expect.stored -and -not $said.Contains("PLANTOIR_TOKEN_ENDS: cloudflare none`n")) { $wrong = 'the end-date line was not said' }
+        if (-not $wrong -and $service -eq 'github' -and $case.expect.stored -and -not $said.Contains("PLANTOIR_TOKEN_ENDS: github none`n")) { $wrong = 'the end-date line was not said' }
         if (-not $wrong -and $usesTheOldFile -and (Get-Fake 'asked')) { $wrong = 'it asked for a token' }
         if (-not $wrong -and (Test-Has $case.expect 'oldFileKeepsIt') -and [IO.File]::Exists((Join-Path $folder $oldTokensFile)) -ne [bool]$case.expect.oldFileKeepsIt) { $wrong = 'the old tokens file is wrong' }
         if ($wrong) { $wrong = "$wrong; said: $said $($run.Err)" }
@@ -495,6 +503,20 @@ try {
             Write-Inside 'fake\store-cloudflare' $goodToken
             Set-Answers @{ $cloudflareVerify = $row.answer }
             $run = Invoke-Deploy 'cloudflare' 'MPM2D' '3' $anAccount @('--non-interactive')
+            $said = @($run.Out -split "`r?`n" | Where-Object { $_ -like '*PLANTOIR_TOKEN_ENDS:*' }) -join '|'
+            Report 'endDate.marker' $row.name ($run.Code -eq $row.exit -and $said -ceq $row.line -and -not (Get-Leak $run)) "exit $($run.Code), said '$said' in: $($run.Out) $($run.Err)"
+        }
+
+        # GitHub's, whose date comes in the answer's header (#1275).
+        foreach ($row in @(
+            @{ name = 'a saved GitHub token with an end date'; answer = @{ status = 200; body = '{"login":"quill","id":583231}'; tokenEnds = '2027-07-31 04:00:00 UTC' }; exit = 0; line = 'PLANTOIR_TOKEN_ENDS: github 2027-07-31T04:00:00Z' },
+            @{ name = 'a refused GitHub token is cleared'; answer = @{ status = 401; body = '{"message":"Bad credentials"}' }; exit = 3; line = 'PLANTOIR_TOKEN_ENDS: github cleared' },
+            @{ name = 'a GitHub token that could not be checked says nothing'; answer = $noAnswer; exit = 1; line = '' }
+        )) {
+            New-WorkingFolder
+            Write-Inside 'fake\store-github' $goodToken
+            Set-Answers @{ $gitHubUser = $row.answer }
+            $run = Invoke-Deploy 'github' 'MPM2D' '3' '' @('--non-interactive')
             $said = @($run.Out -split "`r?`n" | Where-Object { $_ -like '*PLANTOIR_TOKEN_ENDS:*' }) -join '|'
             Report 'endDate.marker' $row.name ($run.Code -eq $row.exit -and $said -ceq $row.line -and -not (Get-Leak $run)) "exit $($run.Code), said '$said' in: $($run.Out) $($run.Err)"
         }

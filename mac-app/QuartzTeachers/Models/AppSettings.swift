@@ -84,6 +84,18 @@ class AppSettings {
         }
     }
 
+    /// The key holding the GitHub token's end date (#1275).
+    static let githubTokenEndsOnKey: String = "githubTokenEndsOn"
+
+    /// The same for the saved GitHub token.
+    var githubTokenEndsOn: String {
+        didSet {
+            if canRemember {
+                defaults.set(githubTokenEndsOn, forKey: AppSettings.githubTokenEndsOnKey)
+            }
+        }
+    }
+
     /// The key holding which assistant the teacher has asked for.
     static let assistantModelChoiceKey: String = "assistantModelChoice"
 
@@ -354,6 +366,7 @@ class AppSettings {
         self.cloudflareAccountID = accountID
         self.committedCloudflareAccountID = accountID
         self.cloudflareTokenEndsOn = defaults.string(forKey: AppSettings.cloudflareTokenEndsOnKey) ?? ""
+        self.githubTokenEndsOn = defaults.string(forKey: AppSettings.githubTokenEndsOnKey) ?? ""
         self.assistantModelChoice = AppSettings.storedModelChoice(in: defaults)
         self.previewOpensAt = AppSettings.storedPreviewOpensAt(in: defaults)
         self.backupSpaceLimit = AppSettings.storedBackupSpaceLimit(in: defaults)

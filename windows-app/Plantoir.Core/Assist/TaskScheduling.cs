@@ -1191,7 +1191,7 @@ public static partial class TaskScheduling
                 lines.Add($"  $deployArgs = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"' + {PsQuote(launcherPath)} + '\" ' + {PsQuote(commandLineArgs)}");
                 lines.Add("  $legProc = Start-Process -FilePath 'powershell.exe' -ArgumentList $deployArgs -Wait -PassThru -NoNewWindow -RedirectStandardOutput $deployLog -RedirectStandardError ($deployLog + '.err')");
                 lines.Add("  $legExit = $legProc.ExitCode");
-                if (destination.Type == "cloudflare_pages")
+                if (destination.Type is "cloudflare_pages" or "github_pages")
                 {
                     lines.Add("  try {");
                     lines.Add($"    $remadeRecord = Join-Path $healthDir {PsQuote(HealthRecordName(courseCode, section, workingFolder))}");

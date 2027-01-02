@@ -163,14 +163,18 @@ public sealed record DeployTokenEndDate(DeployTokenEndState State, DateOnly? Loc
 public enum DeployTokenEndSource { Settings, Deploy, ScheduledDeploy }
 
 /// <summary>
-/// What a deploy to Cloudflare said about its token's end date
+/// What a deploy to Cloudflare or GitHub said about its token's end date
 /// (<c>PLANTOIR_TOKEN_ENDS:</c>, <c>deployTokens.endDate.marker</c>): a date,
 /// null for a token with none, or <see cref="Cleared"/> when the saved token
 /// was refused and is gone (#926). Kept so the section's Deploy screen can
-/// warn without asking Cloudflare each time it opens.
+/// warn without asking the service each time it opens. One date for each service.
 /// </summary>
-public sealed record DeployTokenEndReport(string? EndsOn, bool Cleared)
+public sealed record DeployTokenEndReport(DeployTokenDestination Destination, string? EndsOn, bool Cleared)
 {
+    /// <summary>The services that say when a token ends. Netlify does not.</summary>
+    public static readonly IReadOnlyList<DeployTokenDestination> ThatSayWhenATokenEnds =
+        new[] { DeployTokenDestination.Cloudflare, DeployTokenDestination.GitHub };
+
     public const string MarkerPrefix = "PLANTOIR_TOKEN_ENDS:";
 
     /// <summary>What one line says, or null when it is not in the marker's exact shape.</summary>
@@ -180,11 +184,24 @@ public sealed record DeployTokenEndReport(string? EndsOn, bool Cleared)
         int at = line.IndexOf(MarkerPrefix, StringComparison.Ordinal);
         if (at < 0) return null;
         string[] words = line[(at + MarkerPrefix.Length)..].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length != 2 || words[0] != DeployTokenAnswer.LauncherTarget(DeployTokenDestination.Cloudflare)) return null;
-        if (words[1] == "none") return new DeployTokenEndReport(null, false);
-        if (words[1] == "cleared") return new DeployTokenEndReport(null, true);
-        return DeployTokenEndDate.InstantFrom(words[1]) is null ? null : new DeployTokenEndReport(words[1], false);
+        if (words.Length != 2) return null;
+        foreach (DeployTokenDestination destination in ThatSayWhenATokenEnds)
+        {
+            if (words[0] != DeployTokenAnswer.LauncherTarget(destination)) continue;
+            if (words[1] == "none") return new DeployTokenEndReport(destination, null, false);
+            if (words[1] == "cleared") return new DeployTokenEndReport(destination, null, true);
+            return DeployTokenEndDate.InstantFrom(words[1]) is null ? null : new DeployTokenEndReport(destination, words[1], false);
+        }
+        return null;
     }
+
+    /// <summary>The end date kept for a service's token, or empty for none.</summary>
+    public static string KeptFor(DeployTokenDestination destination, AppSettings settings) => destination switch
+    {
+        DeployTokenDestination.Cloudflare => settings.CloudflareTokenEndsOn,
+        DeployTokenDestination.GitHub => settings.GitHubTokenEndsOn,
+        _ => "",
+    };
 
     /// <summary>
     /// Keeps a report in the app's settings, and writes one trail line when
@@ -199,18 +216,29 @@ public sealed record DeployTokenEndReport(string? EndsOn, bool Cleared)
         string kept = said.Cleared ? "" : said.EndsOn ?? "";
         DateTime readAt = (moment ?? DateTime.Now).ToUniversalTime();
         // A file's own time may be up to two seconds coarse.
-        if (moment is not null && settings.CloudflareTokenEndReadAt is { } known && readAt.AddSeconds(2) < known.ToUniversalTime()) return;
-        bool isTheSame = settings.CloudflareTokenEndsOn == kept;
-        settings.CloudflareTokenEndsOn = kept;
-        settings.CloudflareTokenEndReadAt = readAt;
+        bool isGitHubs = said.Destination == DeployTokenDestination.GitHub;
+        DateTime? knownAt = isGitHubs ? settings.GitHubTokenEndReadAt : settings.CloudflareTokenEndReadAt;
+        if (moment is not null && knownAt is { } known && readAt.AddSeconds(2) < known.ToUniversalTime()) return;
+        bool isTheSame = KeptFor(said.Destination, settings) == kept;
+        if (isGitHubs)
+        {
+            settings.GitHubTokenEndsOn = kept;
+            settings.GitHubTokenEndReadAt = readAt;
+        }
+        else
+        {
+            settings.CloudflareTokenEndsOn = kept;
+            settings.CloudflareTokenEndReadAt = readAt;
+        }
         settings.Save();
         if (isTheSame || said.Cleared) return;
-        ActivityTrail.Note(ActivityTrail.Event.CloudflareTokenEndDateLearned, TrailLine(said.EndsOn, source), moment: moment);
+        ActivityTrail.Note(ActivityTrail.Event.CloudflareTokenEndDateLearned, TrailLine(said.Destination, said.EndsOn, source), moment: moment);
     }
 
     /// <summary>The trail line for a newly kept end date.</summary>
-    public static string TrailLine(string? endsOn, DeployTokenEndSource source)
+    public static string TrailLine(DeployTokenDestination destination, string? endsOn, DeployTokenEndSource source)
     {
+        string service = DeployTokenAnswer.ServiceName(destination);
         string sourceWords = DeployTokenWording.TrailLines[source switch
         {
             DeployTokenEndSource.Deploy => "sourceDeploy",
@@ -218,7 +246,7 @@ public sealed record DeployTokenEndReport(string? EndsOn, bool Cleared)
             _ => "sourceSettings",
         }];
         return string.IsNullOrEmpty(endsOn)
-            ? DeployTokenWording.Filled(DeployTokenWording.TrailLines["endDateNone"], ("source", sourceWords))
-            : DeployTokenWording.Filled(DeployTokenWording.TrailLines["endDateLearned"], ("date", endsOn), ("source", sourceWords));
+            ? DeployTokenWording.Filled(DeployTokenWording.TrailLines["endDateNone"], ("service", service), ("source", sourceWords))
+            : DeployTokenWording.Filled(DeployTokenWording.TrailLines["endDateLearned"], ("service", service), ("date", endsOn), ("source", sourceWords));
     }
 }

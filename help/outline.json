@@ -2273,11 +2273,11 @@
      "about": "Seeing, changing or removing a saved Netlify, Cloudflare, or GitHub token in Settings > Deploying (#696).",
      "steps": [
       "Plantoir > Settings > Deploying: a Cloudflare Pages part, a Netlify part and a GitHub Pages part",
-      "The status line: Connected, the end date where Cloudflare gives one, or what is wrong; Check Again",
+      "The status line: Connected, the end date where Cloudflare or GitHub gives one, or what is wrong; Check Again",
       "Change Token...: the same steps a first deploy shows, then Check and Save; Cancel waits while the token is checked",
       "A new token that cannot reach your class websites: Cancel, or Use the New Token",
       "Remove Token, and what it means for a deploy set for later",
-      "The Deploy screen's warning when a Cloudflare token ends in under 30 days, with Open Settings..."
+      "The Deploy screen's warning when a Cloudflare or GitHub token ends in under 30 days, with Open Settings..."
      ],
      "scenes": 2,
      "readMinutes": 2,

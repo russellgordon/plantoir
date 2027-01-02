@@ -617,14 +617,12 @@ public sealed partial class SectionDetailView : UserControl
         CustomAddressOpenCourseSettings.Content = DeployAccountWording.CustomAddressButton;
         ShowNotice(DeployAccountNotice, need?.Title, need?.Message);
 
-        // Not beside a banner that already asks for Cloudflare's token.
+        // Not beside a banner that already asks for the same service's token.
         var saved = _course.Configuration.AsSavedToRead();
-        bool warns = !ReferenceCourse.IsKeptForReference(_course)
-                     && need?.Destination != DeployTokenDestination.Cloudflare
-                     && saved.AllDeployDestinations.Any(destination => destination.Type == "cloudflare_pages");
-        ShowNotice(DeployTokenEndNotice, null, warns
-            ? DeployTokenWording.DeployScreenWarning(_window.Workspace.Settings.CloudflareTokenEndsOn, DateTimeOffset.Now, TimeZoneInfo.Local)
-            : null);
+        string? tokensEnding = ReferenceCourse.IsKeptForReference(_course) ? null : DeployTokenWording.DeployScreenWarnings(
+            saved.AllDeployDestinations.Select(destination => destination.Type).ToList(), need?.Destination,
+            _window.Workspace.Settings, DateTimeOffset.Now, TimeZoneInfo.Local);
+        ShowNotice(DeployTokenEndNotice, null, tokensEnding);
 
         bool wrongAddress = !ReferenceCourse.IsKeptForReference(_course)
                             && DeployAccountWording.HasACustomAddressThatIsNotValid(saved, _course, _sectionNumber);

@@ -69,7 +69,7 @@ import { keepWhatIsDrawn } from "./lib/kept_drawing.mjs"
 import { hasInk, modelIn, readPng, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
 import { mustRedProblems } from "./lib/must_red.mjs"
 import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
-import { answersFrom, pathAsked } from "./lib/site_path.mjs"
+import { answersFrom, isThePage, pathAsked } from "./lib/site_path.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
 import { LinesJudge, readTheLines, watchTheLines } from "./lib/sketch_lines.mjs"
 import { judgeThisDeploy, saidOfThisDeploy } from "./lib/this_deploy.mjs"
@@ -2362,12 +2362,11 @@ async function handoutWordsByLink(page, record, base) {
   await handoutByLink(page, record, base, "Diagrams")
   let missing = await theFacesCome(page)
   if (missing.length > 0) return { fail: `by a link from a page with a diagram, a face the paper needs never came: ${missing.join(", ")}` }
-  const address = pageUrl(base, "Handout").split("/").pop()
   const noDiagram = async (route) => {
     const answer = await route.fetch()
     await route.fulfill({ response: answer, body: (await answer.text()).replaceAll(/<code class="[^"]*mermaid[^"]*"/g, "<code") })
   }
-  const handout = (url) => url.pathname.split("/").pop().replace(/\.html$/, "") === address.replace(/\.html$/, "")
+  const handout = (url) => isThePage(url, pageUrl(base, "Handout"))
   await page.route(handout, noDiagram)
   try {
     await handoutByLink(page, record, base, "Wrapped Text")

@@ -1592,7 +1592,12 @@ and the Netlify-refused pair — that last only because the old probe relied on
 Windows PowerShell 5.1 THROWS on a 4xx, and a refusal is read from the body.
 Redirects are not followed (`AllowAutoRedirect = $false`), so a portal's 302
 is heard as itself; the timeout is 20 s, as curl's `--max-time`; the token
-goes in the Authorization header only. The handler uses the system proxy, as
+goes in the Authorization header only. The request carries
+`User-Agent: Plantoir`: `HttpClient` sends none unless told to, where curl names
+itself, and GitHub answers a request without one 403, "Request forbidden by
+administrative rules", whatever its token. That is `unheard`, so until #669's
+mend every GitHub Pages deploy from Windows stopped there (measured on the PC,
+2027-01-01). The handler uses the system proxy, as
 `Invoke-WebRequest` does; a proxy that wants its own sign-in answers 407,
 which is `unheard` and keeps the token — reasoned, NOT measured, because
 there is no such proxy here. Matching is case-sensitive (`[regex]::IsMatch`,
@@ -1623,7 +1628,8 @@ a real tab reads the same in both. `windows-app/test_launcher_rules.ps1`
 runs every case through `Get-TokenCheckAnswer` with the patterns
 `deploy.ps1` carries (and checks they are the contract's), runs
 `Invoke-TokenCheck` against a listener on 127.0.0.1 (a 401 body read, a 302
-not followed, the Bearer header sent) and a closed port, and runs the real
+not followed, the Bearer header and the program's name sent, and a stand-in for
+GitHub that judges no token without the name) and a closed port, and runs the real
 `deploy.ps1` with its credential functions stubbed and its check pointed at a
 closed port: the token is kept, the two lines are said, exit 1. The app's
 `FailureExplainer` lifts all four cases (`TokenRefusedMarker`,
@@ -1773,7 +1779,7 @@ with a real token):
 |---|---|---|
 | Cloudflare | `GET /user/tokens/verify` → `result` | `status`: `active`, `disabled` or `expired`; `expires_on`: optional date-time ([developers.cloudflare.com/api/resources/user/subresources/tokens/methods/verify](https://developers.cloudflare.com/api/resources/user/subresources/tokens/methods/verify/)) |
 | Netlify | `GET /api/v1/user` | the account (id, email, site count…), nothing about the token; no documented endpoint returns a personal access token's expiry ([open-api.netlify.com](https://open-api.netlify.com/)) |
-| GitHub | | #669's to measure with a real token first (the first ruling); not in this piece |
+| GitHub | any answer, `GET /user` included | the header `github-authentication-token-expiration: 2027-01-09 00:30:58 UTC` (seen with a real token, 1 January 2027, #669's trial); absent for a token with no end date |
 
 To be measured by the director with a test token: the instant Cloudflare
 stores for an end date picked in its dashboard's TTL field (midnight UTC or
@@ -1781,6 +1787,21 @@ the teacher's local midnight), whether verify ever answers `success: true`
 with `status: expired`, and what `GET /accounts/{id}/pages/projects` answers
 for an account the token does not name (403 or 404; both are read as
 `tokenCannotUseAccount` only when the body is Cloudflare's refusal).
+
+**GitHub's account check says nothing of what the token may do (#1275).** A
+token made with "Public repositories", or without the link's permissions, signs
+in, so Settings said "Connected to GitHub." and the teacher learned of it when
+a deploy stopped. A **save** now also sends `POST /user/repos` with `{}`: a
+request for a repository with no name, which GitHub cannot make, so nothing
+can change. GitHub's own `403 "Resource not accessible by personal access
+token"` is `tokenCannotDoThis` and the token is not saved; every other answer,
+the 422 for the missing name included, says nothing of the token and the save
+goes on. Asked at a save only: a status check sends nothing that could be read
+as a change, and a token pasted at a deploy's own question is judged by that
+deploy moments later. GitHub documents the words
+([docs.github.com, "Resource not accessible"](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api));
+that it judges the permission BEFORE the missing name is not measured with a
+real token. Were it the other way round, a weak token would be saved as before.
 
 **The end date is an instant, shown as a local date.** The launcher keeps
 `expires_on` exactly as written when it is an ISO 8601 date and time with
@@ -1795,7 +1816,9 @@ standalone build of the Swift rule against the contract, in the scratchpad's
 fails "exactly 30 days"; the calendar left in UTC fails 11).
 
 **The Deploy screen warns from a remembered date (review MUST 2).** A
-deploy to Cloudflare prints `PLANTOIR_TOKEN_ENDS: cloudflare <date>` (or
+deploy to Cloudflare, or to GitHub since #1275 (`github` in the line, its date
+from `github_token_check`, kept as `githubTokenEndsOn`; everything below is the
+same), prints `PLANTOIR_TOKEN_ENDS: cloudflare <date>` (or
 `none`) after its token check is accepted. It costs no request of its own
 (review M4): the saved token's check asks `token_check_answer` with
 `TOKEN_CHECK_SAYS_THE_END=true`, which answers `accepted <date>` (or
@@ -3025,6 +3048,11 @@ address without its slash is redirected. The rule and its cases are
   (`addressesInData`). The rest may be a teacher's words: a quiz whose right
   answer is `..` must still mark `..` right. The check over the built site
   fails when any other value moved, and when one not named leads into `static/`.
+- **A page's own styles hold addresses too** (#1276, `addressesInStyles`). A page
+  that hands out its own PDF (`print_pdf`) declares its paper typefaces in a
+  `<style>` of its own, and a teacher may write `style="...url(...)"`. Each
+  `url(...)` that names a file of the site is written again. Without it such a
+  page printed in another typeface, with no word said.
 - **The site's scripts make addresses too** (sidebar, search and its previews,
   My Progress, and the site's root for quizzes, tasks, runnable code, KaTeX,
   diagrams and drawings). The folder's copy of `postscript.js` is edited. An

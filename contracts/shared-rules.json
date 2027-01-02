@@ -246,7 +246,7 @@
         "why": "GitHub #696, the second ruling (Russell, 2026-11-13): a pasted token that cannot reach the course's existing sites is checked before saving and the teacher is offered to keep the old one. This line says they did, so a later 'my new token never took' is not read as a fault."
       },
       {
-        "carries": "the end date the app now keeps for the Cloudflare token (an ISO 8601 date and time, which is not a secret), or that it has none, and what read it: Settings, a deploy, or a scheduled deploy. Written only when the kept date changes. Never the token.",
+        "carries": "the end date the app now keeps for the Cloudflare or GitHub token (an ISO 8601 date and time, which is not a secret), or that it has none, and what read it: Settings, a deploy, or a scheduled deploy. Written only when the kept date changes. Never the token.",
         "event": "Cloudflare token end date learned",
         "line": "The Cloudflare token's end date is now 2027-07-01T00:00:00Z, as a deploy read it",
         "why": "GitHub #696, review I4. The section's Deploy screen and Course Settings warn from this date for the last 30 days and after it. A report such as 'it says my token ended' or 'my scheduled deploys stopped' is answered by this line: what date Plantoir held, when it learned it, and from where. The words are deployTokens.trail.lines.endDateLearned and .endDateNone."
@@ -32865,7 +32865,7 @@
       "fields": {
         "saved": "true when a token is saved once this has run",
         "answer": "accepted | refused | unheard | notSaved (no token is saved) | notChecked (saved: there is one, and nobody was asked about it) | notSent (save: the paste rule, or a malformed --account, refused it before anything was sent). The apps add one value of their own, notAnswered, for a launcher that gave no answer in this shape; the launcher never prints it.",
-        "endsOn": "the token's end date as the service wrote it (an ISO 8601 date and time), or null: no end date, or the service gives none (Netlify)",
+        "endsOn": "the token's end date, an ISO 8601 date and time: as Cloudflare wrote it, or GitHub's put in that form (endDate.reading.githubRule); or null: no end date, or the service gives none (Netlify)",
         "problem": "null, or one of the problem keys below",
         "unreachable": "save only: the sections the new token cannot reach, each as \"COURSE/SECTION\"",
          "unchecked": "save only, and only beside sitesNotChecked (#925): the sections that gave no usable answer, each as \"COURSE/SECTION\". Empty beside every other answer; a case whose expect does not name it expects []."
@@ -32878,6 +32878,7 @@
         "tokenExpired": "Cloudflare: accepted, and its own status says expired",
         "tokenDisabled": "Cloudflare: accepted, and its own status says disabled",
         "tokenCannotUseAccount": "Cloudflare: the token cannot see the Pages projects of the Account ID in Settings",
+        "tokenCannotDoThis": "save, GitHub (#1275): the account is right, and GitHub will not let the token make a repository; nothing was saved",
         "tokenCannotReachSites": "save: the token cannot reach one or more of this folder's class websites (unreachable lists them); nothing was saved",
         "sitesNotChecked": "save: a class website could not be checked (no answer, or not the service's own); nothing was saved",
         "couldNotSave": "save: accepted, and the store refused to keep it",
@@ -32912,14 +32913,15 @@
       ]
     },
     "check": {
-      "rule": "What the service's answer about a token means, as '<answer> <problem> <endsOn>' with '-' for nothing. Netlify: GET https://api.netlify.com/api/v1/user, classified by the #716 classifier (app-rules.json -> savedTokenCheck) and nothing more; Netlify's answer describes the account, not the token, so it never has an end date. Cloudflare: GET https://api.cloudflare.com/client/v4/user/tokens/verify, classified the same way; an accepted answer whose own status is expired or disabled is refused (tokenExpired, tokenDisabled), and its expires_on is the end date (endDate.reading). With an Account ID it then asks GET /accounts/{id}/pages/projects: accepted goes on, Cloudflare's own refusal (400, 401, 403, or 404 with success false) is tokenCannotUseAccount, anything else is unheard.",
+      "rule": "What the service's answer about a token means, as '<answer> <problem> <endsOn>' with '-' for nothing. Netlify: GET https://api.netlify.com/api/v1/user, classified by the #716 classifier (app-rules.json -> savedTokenCheck) and nothing more; Netlify's answer describes the account, not the token, so it never has an end date. Cloudflare: GET https://api.cloudflare.com/client/v4/user/tokens/verify, classified the same way; an accepted answer whose own status is expired or disabled is refused (tokenExpired, tokenDisabled), and its expires_on is the end date (endDate.reading). With an Account ID it then asks GET /accounts/{id}/pages/projects: accepted goes on, Cloudflare's own refusal (400, 401, 403, or 404 with success false) is tokenCannotUseAccount, anything else is unheard. GitHub: GET https://api.github.com/user, classified the same way; its end date is a header of that answer (endDate.reading.githubRule). That answer names the account and not what the token may do, so a SAVE then asks for a repository with no name, POST https://api.github.com/user/repos with the body {} (#1275). GitHub makes no repository without a name, so nothing can change. Its own 403 whose message is \"Resource not accessible by personal access token\" is refused tokenCannotDoThis, before any website is tried and with nothing saved. EVERY other answer (422, which is GitHub asking for the name, no answer, a limit on requests, a web filter's page) goes on, because only that one is GitHub's word about the token. status never asks it.",
       "routes": {
         "netlifyUser": "https://api.netlify.com/api/v1/user",
         "netlifySite:{id}": "https://api.netlify.com/api/v1/sites/{id}",
         "cloudflareVerify": "https://api.cloudflare.com/client/v4/user/tokens/verify",
         "cloudflareAccountProjects": "https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects",
         "cloudflareProject:{name}": "https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects/{name}",
-        "githubUser": "https://api.github.com/user"
+        "githubUser": "https://api.github.com/user",
+        "githubRepositories": "https://api.github.com/user/repos"
       },
       "cases": [
         {"name": "Netlify accepts it: no end date to give", "service": "netlify", "answers": {"netlifyUser": {"status": 200, "body": "{\"id\":\"5f1e\",\"email\":\"teacher@example.com\"}"}}, "expect": "accepted - -"},
@@ -32937,7 +32939,20 @@
         {"name": "the account's projects could not be asked", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 500, "body": "<html>oops</html>"}}, "expect": "unheard - -"},
         {"name": "a web filter's 403 in front of the projects is not Cloudflare's answer", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 403, "body": "<html>Blocked by the school's web filter</html>"}}, "expect": "unheard - -"},
         {
-          "name": "GitHub accepts it: no end date is read",
+          "name": "GitHub accepts it and says when it ends",
+          "service": "github",
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "tokenEnds": "2027-07-31 04:00:00 UTC",
+              "body": "{\"login\":\"quill\",\"id\":583231}"
+            }
+          },
+          "expect": "accepted - 2027-07-31T04:00:00Z",
+          "why": "tokenEnds is the header github-authentication-token-expiration. status asks nothing more: what the token may do is asked when it is saved."
+        },
+        {
+          "name": "GitHub accepts a token with no end date",
           "service": "github",
           "answers": {
             "githubUser": {
@@ -33010,6 +33025,93 @@
             "githubUser": {
               "status": 200,
               "body": "{\"login\":\"quill\",\"id\":583231}"
+            },
+            "githubRepositories": {
+              "status": 422,
+              "body": "{\"message\":\"Repository creation failed.\",\"errors\":[{\"resource\":\"Repository\",\"code\":\"missing_field\",\"field\":\"name\"}]}"
+            }
+          },
+          "expect": {
+            "saved": true,
+            "answer": "accepted",
+            "endsOn": null,
+            "problem": null,
+            "unreachable": []
+          },
+          "stored": true
+        },
+        {
+          "name": "Settings: a GitHub token that may make a repository is saved, with its end date",
+          "action": "save",
+          "service": "github",
+          "markers": [],
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "tokenEnds": "2027-07-31 04:00:00 UTC",
+              "body": "{\"login\":\"quill\",\"id\":583231}"
+            },
+            "githubRepositories": {
+              "status": 422,
+              "body": "{\"message\":\"Repository creation failed.\",\"errors\":[{\"resource\":\"Repository\",\"code\":\"missing_field\",\"field\":\"name\"}]}"
+            }
+          },
+          "expect": {
+            "saved": true,
+            "answer": "accepted",
+            "endsOn": "2027-07-31T04:00:00Z",
+            "problem": null,
+            "unreachable": []
+          },
+          "stored": true,
+          "requests": 2
+        },
+        {
+          "name": "Settings: a GitHub token that may not make a repository is not saved",
+          "action": "save",
+          "service": "github",
+          "markers": [
+            {
+              "place": "ICS3U/1",
+              "owner": "quill",
+              "value": "ics3u-s1-2026-quillfeather"
+            }
+          ],
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "tokenEnds": "2027-07-31 04:00:00 UTC",
+              "body": "{\"login\":\"quill\",\"id\":583231}"
+            },
+            "githubRepositories": {
+              "status": 403,
+              "body": "{\"message\":\"Resource not accessible by personal access token\",\"documentation_url\":\"https://docs.github.com/rest/repos/repos#create-a-repository-for-the-authenticated-user\",\"status\":\"403\"}"
+            }
+          },
+          "expect": {
+            "saved": false,
+            "answer": "refused",
+            "endsOn": "2027-07-31T04:00:00Z",
+            "problem": "tokenCannotDoThis",
+            "unreachable": []
+          },
+          "stored": false,
+          "requests": 2,
+          "why": "#1275: it was saved and Settings said \"Connected to GitHub.\"; the teacher learned of it when a deploy stopped."
+        },
+        {
+          "name": "Settings: GitHub's trouble with that question says nothing of the token",
+          "action": "save",
+          "service": "github",
+          "markers": [],
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "body": "{\"login\":\"quill\",\"id\":583231}"
+            },
+            "githubRepositories": {
+              "status": 403,
+              "body": "{\"message\":\"You have exceeded a secondary rate limit.\"}"
             }
           },
           "expect": {
@@ -33036,6 +33138,10 @@
             "githubUser": {
               "status": 200,
               "body": "{\"login\":\"someone-else\",\"id\":9}"
+            },
+            "githubRepositories": {
+              "status": 422,
+              "body": "{\"message\":\"Repository creation failed.\",\"errors\":[{\"resource\":\"Repository\",\"code\":\"missing_field\",\"field\":\"name\"}]}"
             }
           },
           "expect": {
@@ -33109,6 +33215,14 @@
     },
     "endDate": {
       "reading": {
+        "githubRule": "GitHub sends the end date of a token that has one with every answer, in the header github-authentication-token-expiration, as `2027-01-09 00:30:58 UTC` (seen 1 January 2027, #669's trial). It is kept as the same instant in ISO 8601, the shape both apps read back: UTC becomes Z, and an offset gets its colon. Anything else is no end date.",
+        "githubCases": [
+          {"name": "in UTC", "header": "2027-01-09 00:30:58 UTC", "endsOn": "2027-01-09T00:30:58Z"},
+          {"name": "with an offset", "header": "2027-07-31 00:00:00 -0400", "endsOn": "2027-07-31T00:00:00-04:00"},
+          {"name": "an offset with its colon", "header": "2027-07-31 00:00:00 +05:30", "endsOn": "2027-07-31T00:00:00+05:30"},
+          {"name": "a token with no end date", "header": "", "endsOn": null},
+          {"name": "another shape", "header": "31 July 2027", "endsOn": null}
+        ],
         "rule": "Cloudflare: the end date is result.expires_on of GET /user/tokens/verify, kept exactly as written when it is an ISO 8601 date and time (a date, T, hours, minutes and seconds, an optional fraction, then Z or an offset written +hh:mm, the shape both apps read back), and nothing otherwise; result.status is read beside it. Documented at developers.cloudflare.com/api/resources/user/subresources/tokens/methods/verify/ (read 2026-11-13): status is active, disabled or expired, and expires_on is an optional date-time. Netlify: none. Its only token check, GET /api/v1/user, describes the account (open-api.netlify.com, read 2026-11-13), and no documented endpoint returns a personal access token's expiry. To be measured by the director with a test token: the instant Cloudflare stores for an end date chosen in its dashboard's TTL picker (midnight UTC, or the teacher's local midnight).",
         "cases": [
           {"name": "an end date in UTC", "body": "{\"result\":{\"id\":\"ed17\",\"status\":\"active\",\"expires_on\":\"2027-07-01T00:00:00Z\"},\"success\":true}", "expect": {"status": "active", "endsOn": "2027-07-01T00:00:00Z"}},
@@ -33139,11 +33253,14 @@
       ],
       "marker": {
         "prefix": "PLANTOIR_TOKEN_ENDS:",
-        "rule": "Printed by a deploy to Cloudflare after its token check has been accepted: 'PLANTOIR_TOKEN_ENDS: cloudflare <endsOn>' or 'PLANTOIR_TOKEN_ENDS: cloudflare none'. Nothing when Cloudflare could not be asked, so a dropped connection never erases a date the app already has. The app keeps it as the date the Deploy screen warns from, and writes the trail line endDateLearned when the date it keeps changes. Machinery, kept out of the console by transcriptStripping.machineLines. It costs no request of its own: the date is read from the answer the deploy's own token check already had (the saved token's check, or the pasted token's), so a test that stands in for those checks reaches no host through it (review M4, W4).",
+        "rule": "Printed by a deploy to Cloudflare, and by one to GitHub Pages (#1275), after its token check has been accepted: 'PLANTOIR_TOKEN_ENDS: cloudflare <endsOn>' or 'PLANTOIR_TOKEN_ENDS: cloudflare none', with github for GitHub. Each service's date is kept on its own. Nothing when Cloudflare could not be asked, so a dropped connection never erases a date the app already has. The app keeps it as the date the Deploy screen warns from, and writes the trail line endDateLearned when the date it keeps changes. Machinery, kept out of the console by transcriptStripping.machineLines. It costs no request of its own: the date is read from the answer the deploy's own token check already had (the saved token's check, or the pasted token's), so a test that stands in for those checks reaches no host through it (review M4, W4).",
         "cases": [
           {"line": "PLANTOIR_TOKEN_ENDS: cloudflare 2027-07-01T00:00:00Z", "expect": {"service": "cloudflare", "endsOn": "2027-07-01T00:00:00Z"}},
           {"line": "PLANTOIR_TOKEN_ENDS: cloudflare none", "expect": {"service": "cloudflare", "endsOn": null}},
           {"line": "PLANTOIR_TOKEN_ENDS: cloudflare cleared", "expect": {"service": "cloudflare", "endsOn": null, "cleared": true}, "why": "GitHub #926: the saved token was refused and cleared, so the kept date goes, with no trail line of its own. A token pasted in the same run prints its own date after this line."},
+          {"line": "PLANTOIR_TOKEN_ENDS: github 2027-07-31T04:00:00Z", "expect": {"service": "github", "endsOn": "2027-07-31T04:00:00Z"}},
+          {"line": "PLANTOIR_TOKEN_ENDS: github none", "expect": {"service": "github", "endsOn": null}},
+          {"line": "PLANTOIR_TOKEN_ENDS: github cleared", "expect": {"service": "github", "endsOn": null, "cleared": true}},
           {"line": "PLANTOIR_TOKEN_ENDS: netlify 2027-07-01T00:00:00Z", "expect": null, "why": "Netlify gives no end date, so a line naming it is not ours."},
           {"line": "PLANTOIR_TOKEN_ENDS: cloudflare next-July", "expect": null},
           {"line": "PLANTOIR_TOKEN_ENDS: cloudflare 2027-07-01T00:00:00Z extra", "expect": null}
@@ -33187,6 +33304,7 @@
       "problemTokenExpired": "That token has already expired. Nothing was changed.",
       "problemTokenDisabled": "{service} says that token is turned off. Nothing was changed.",
       "problemTokenCannotUseAccount": "That token cannot deploy to the Cloudflare account in Settings. Check that it has the 'Cloudflare Pages - Edit' permission and names that account.",
+      "problemTokenCannotDoThis": "Your {service} token can’t deploy to your account.\n\n“All repositories” was probably not chosen when the token was made, or the form was filled in without Plantoir’s link.\n\nChoose “All repositories”.",
       "problemUnheard": "Plantoir could not reach {service} to check this token, so it was not saved.\n\nThis {machine} may be offline, or the network may be waiting for you to sign in.\n\nConnect, then choose Save again.",
       "problemCouldNotSave": "{service} accepted this token, but it could not be saved on this {machine}.\n\nThe {machine}’s {passwordStore}, where passwords are kept, may be locked.\n\nRestart the {machine}, then add the token again.",
       "problemAccountNotValid": "The Cloudflare Account ID in Settings is not a whole ID, so the token was not checked or saved. Correct the Account ID first.",
@@ -33215,8 +33333,8 @@
       "useNewToken": "Use the New Token",
       "placeSection": "{course} section {section}",
       "placeUnitPlans": "{course} unit plans for {year}",
-      "deployScreenEndsSoon": "The Cloudflare token ends on {date}. Make a new one and change it in {deployingSettings} before then.",
-      "deployScreenEnded": "The Cloudflare token ended on {date}, so deploys to Cloudflare will stop. Change it in {deployingSettings}.",
+      "deployScreenEndsSoon": "The {service} token ends on {date}. Make a new one and change it in {deployingSettings} before then.",
+      "deployScreenEnded": "The {service} token ended on {date}, so deploys to {service} will stop. Change it in {deployingSettings}.",
       "openSettingsButton": "Open Settings…"
     },
      "shownFor": {
@@ -33261,7 +33379,11 @@
          {"name": "cloudflare: a new token, tokenExpired", "destination": "cloudflare", "action": "save", "answer": "refused", "problem": "tokenExpired", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemTokenExpired"}},
          {"name": "cloudflare: a new token, tokenDisabled", "destination": "cloudflare", "action": "save", "answer": "refused", "problem": "tokenDisabled", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemTokenDisabled"}},
          {"name": "cloudflare: a new token, tokenCannotUseAccount", "destination": "cloudflare", "action": "save", "answer": "refused", "problem": "tokenCannotUseAccount", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemTokenCannotUseAccount"}},
-         {"name": "cloudflare: a new token, accountNotValid", "destination": "cloudflare", "action": "save", "answer": "notSent", "problem": "accountNotValid", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemAccountNotValid"}}
+         {"name": "cloudflare: a new token, accountNotValid", "destination": "cloudflare", "action": "save", "answer": "notSent", "problem": "accountNotValid", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemAccountNotValid"}},
+         {"name": "github: accepted, no end date", "destination": "github", "action": "status", "answer": "accepted", "problem": null, "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"status": "statusConnected"}},
+         {"name": "github: ends in months", "destination": "github", "action": "status", "answer": "accepted", "problem": null, "endsOn": "2027-07-31T04:00:00Z", "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"status": "statusConnectedEndsOn"}},
+         {"name": "github: ends in under 30 days", "destination": "github", "action": "status", "answer": "accepted", "problem": null, "endsOn": "2027-03-20T00:00:00Z", "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"status": "statusConnectedEndsSoon"}},
+         {"name": "github: a new token that may not make a repository", "destination": "github", "action": "save", "answer": "refused", "problem": "tokenCannotDoThis", "endsOn": "2027-07-31T04:00:00Z", "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemTokenCannotDoThis"}}
        ]
      },
      "accountRow": {
@@ -33410,7 +33532,7 @@
        "apps": "The unreachable question's buttons (#987, Apple's HIG, Alerts): cancelButton, which answers Escape and Command-Period, then useNewToken, drawn plain, never red (#1129); neither is the default, so Return does nothing, because the new token would move students' links. cancelButton replaced keepOldToken (\"Keep My Old Token\") and dontSaveNewToken (\"Don't Save It\"): \"Always use 'Cancel' to title a button that cancels the alert's action.\" Its trail line still depends on whether a token was saved before the change: keptOld when one was, refused with tokenCannotReachSites when none was (review M7). notAnswered (answerShape.fields.answer) is shown with statusNotAnswered and problemNotAnswered (review M2)."
     },
     "trail": {
-      "rule": "Five events (activityTrail.mustRecord): token changed in Settings, token removed in Settings, token change refused in Settings, old token kept in Settings, and the Cloudflare token's end date learned. Each carries the destination and, where it applies, the problem key, how many sections could not be reached, or the end date and what read it ({source}: sourceSettings, sourceDeploy or sourceScheduledDeploy). The end-date line is written only when the date the app keeps changes, so a deploy that reads the same date again writes nothing (review I4). Never the token, the Account ID, a site's name or an address. When no token was saved before the change, Cancel on the unreachable question writes the refused line with tokenCannotReachSites rather than keptOld.",
+      "rule": "Five events (activityTrail.mustRecord): token changed in Settings, token removed in Settings, token change refused in Settings, old token kept in Settings, and a token's end date learned (Cloudflare's or GitHub's). Each carries the destination and, where it applies, the problem key, how many sections could not be reached, or the end date and what read it ({source}: sourceSettings, sourceDeploy or sourceScheduledDeploy). The end-date line is written only when the date the app keeps changes, so a deploy that reads the same date again writes nothing (review I4). Never the token, the Account ID, a site's name or an address. When no token was saved before the change, Cancel on the unreachable question writes the refused line with tokenCannotReachSites rather than keptOld.",
       "lines": {
         "changed": "Settings ▸ Deploying — changed the {service} token",
         "changedUnchecked": "Settings ▸ Deploying — changed the {service} token, though {count} class website(s) could not be checked",
@@ -33418,8 +33540,8 @@
         "removed": "Settings ▸ Deploying — removed the {service} token",
         "refused": "Settings ▸ Deploying — a new {service} token was not saved: {problem}",
         "keptOld": "Settings ▸ Deploying — kept the old {service} token, because the new one cannot reach {count} class website(s)",
-        "endDateLearned": "The Cloudflare token's end date is now {date}, as {source} read it",
-        "endDateNone": "The Cloudflare token has no end date, as {source} read it",
+        "endDateLearned": "The {service} token's end date is now {date}, as {source} read it",
+        "endDateNone": "The {service} token has no end date, as {source} read it",
         "sourceSettings": "Settings ▸ Deploying",
         "sourceDeploy": "a deploy",
         "sourceScheduledDeploy": "a scheduled deploy"
@@ -33431,7 +33553,7 @@
       "A network check each time the section's Deploy screen opens (review MUST 2): the warning is drawn from the date the last check read, kept in the app's settings; it is not secret.",
       "Saying 'the Account ID was not checked' when Settings has no Account ID: every deploy to Cloudflare from Plantoir already refuses without one (#668), so the line would only repeat what the field above it shows.",
       "Clearing a refused token from Settings' status check, as a deploy's saved-token check does (#716): Settings shows it refused and leaves the change to the teacher.",
-      "A GitHub Pages section and its end date in this piece: that GitHub returns an end date must be measured with a real token first (first ruling); it is #669's, and 669b adds GitHub to the reachability check.",
+      "A GitHub Pages section and its end date in this piece: that GitHub returns an end date must be measured with a real token first (first ruling); it is #669's, and 669b adds GitHub to the reachability check. Done since in #1275 (endDate.reading.githubRule).",
       "Saving a token with the store tool's -w <token> on its command line, where ps shows it while the tool runs: since the fix review (N2) the launcher writes the command on security -i's standard input instead, measured on a throwaway keychain (documentation/07-deployment.md, the #696 section). Escaping it there with bash's ${…//…/…} was rejected too, because its handling of a backslash in the replacement changed in bash 5.2; sed on a pipe does it.",
       "A count of scheduled deploys in Remove's question (the plan's tokenRemoveScheduledCount): the question says in words that a deploy set for later will not run, which is true whether there is one or none, and needs no reading of every course's schedule."
     ]
@@ -46690,7 +46812,7 @@
   },
   "folderPageAddresses": {
     "note": "GitHub issue #849, ruling 355 (Russell, 2027-01-01): \"just go to option a. I want maximum compatibility\", and the same day \"We if can avoid having unnecessary page endings like .HTML show to end users that would be good\". Quartz writes a page link without `.html`, which a plain web host answers with 404: measured 2027-01-01 on the example course, 4,193 of 4,193 page links failed on nginx as installed, Apache with MultiViews off, a bucket website (a local stand-in) and Python's http.server. Measured the same day on those four: every one serves a folder's index.html at the folder's address, and redirects the address without its slash, so the folder form needs nothing from the host and shows no `.html`. One implementation, scripts/folder_site.py, run by every build for deploying (build_site.py -> _check_mirror_and_mark) because the Mac's folder deploy runs on the host with no Python; deploy.sh and deploy.ps1 copy what it made. Run by scripts/test_folder_site.py. documentation/07-deployment.md -> 'A folder deploy's links name real files (#849)'.",
-    "rule": "In a site deployed to a folder, every link names a file that is in the folder, with no help from the web host, and a page's address shows no `.html`. Each page X.html of the site is X/index.html, and a link to it is X/. The pages that keep their file: every index.html, 404.html, and a page whose folder cannot be made because X/index.html or a file X is there already or X ends with a dot; a link to that last kind says X.html. Every address in a page is written again from where the page now is: href, src, srcset, poster and their like, the refresh and canonical of an alias page, the roots and addresses kept in the data- attributes addressesInData names and in no other, and the search list the page's own script fetches. The addresses the site's scripts make (sidebar, search and its previews, My Progress, and the site's root, which quizzes, tasks, runnable code, maths, diagrams and drawings use) are made the same way, by editing prescript.js and postscript.js in the folder's copy only. sitemap.xml's <loc> and index.xml's <link> take the slash; <guid> never changes. data-slug, and so every name the site keeps a student's ticks and answers under, is unchanged. public/ is never written: Netlify, Cloudflare Pages, GitHub Pages and the preview have the bytes the build made.",
+    "rule": "In a site deployed to a folder, every link names a file that is in the folder, with no help from the web host, and a page's address shows no `.html`. Each page X.html of the site is X/index.html, and a link to it is X/. The pages that keep their file: every index.html, 404.html, and a page whose folder cannot be made because X/index.html or a file X is there already or X ends with a dot; a link to that last kind says X.html. Every address in a page is written again from where the page now is: href, src, srcset, poster and their like, the refresh and canonical of an alias page, the roots and addresses kept in the data- attributes addressesInData names and in no other, a url(...) in the page's own styles (addressesInStyles), and the search list the page's own script fetches. The addresses the site's scripts make (sidebar, search and its previews, My Progress, and the site's root, which quizzes, tasks, runnable code, maths, diagrams and drawings use) are made the same way, by editing prescript.js and postscript.js in the folder's copy only. sitemap.xml's <loc> and index.xml's <link> take the slash; <guid> never changes. data-slug, and so every name the site keeps a student's ticks and answers under, is unchanged. public/ is never written: Netlify, Cloudflare Pages, GitHub Pages and the preview have the bytes the build made.",
     "made": {
       "folder": "folder-site",
       "idFile": ".folder-site-build-id",
@@ -46708,6 +46830,48 @@
         "data-music": ["engine", "sounds"],
         "data-phet": ["url"]
       }
+    },
+    "addressesInStyles": {
+      "note": "GitHub issue #1276. A page that hands out its own PDF (print_pdf) declares the typefaces it prints in inside its own <style>; in a folder deploy they named no file, so it printed in another typeface.",
+      "rule": "A url(...) in a page's own <style>, or in a style attribute, is written again when it names a file of the site, in double quotes, single quotes or none. Every other byte of the style is kept. A <style> written inside a program or a quiz is a teacher's words and is never read.",
+      "cases": [
+        {
+          "name": "a typeface of the page's own",
+          "page": "Concepts/Functions.html",
+          "css": "@font-face { src: url(\"../Media/circuit.png\") format(\"woff2\"); }",
+          "expected": "@font-face { src: url(\"../../Media/circuit.png\") format(\"woff2\"); }"
+        },
+        {
+          "name": "single quotes",
+          "page": "Key-Links.html",
+          "css": "background: url('./Media/circuit.png')",
+          "expected": "background: url('../Media/circuit.png')"
+        },
+        {
+          "name": "no quotes, and two in one style",
+          "page": "Concepts/Functions.html",
+          "css": "background: url( ../Media/circuit.png ), URL(/Media/circuit.png)",
+          "expected": "background: url( ../../Media/circuit.png ), URL(../../Media/circuit.png)"
+        },
+        {
+          "name": "a page that does not move",
+          "page": "index.html",
+          "css": "background: url(./Media/circuit.png)",
+          "expected": "background: url(./Media/circuit.png)"
+        },
+        {
+          "name": "a picture written into the style, another website, and a place on the page",
+          "page": "Concepts/Functions.html",
+          "css": "a { background: url(\"data:image/png;base64,AA==\") } b { background: url(https://example.org/Media/circuit.png) } c { fill: url(#shade) }",
+          "expected": "a { background: url(\"data:image/png;base64,AA==\") } b { background: url(https://example.org/Media/circuit.png) } c { fill: url(#shade) }"
+        },
+        {
+          "name": "a file that is not in the site",
+          "page": "Concepts/Functions.html",
+          "css": "background: url(../Media/missing.png)",
+          "expected": "background: url(../Media/missing.png)"
+        }
+      ]
     },
     "siteForCases": {
       "pages": [
@@ -54242,7 +54406,7 @@
         {"status": 500, "means": "askThePlayer"},
         {"status": null, "means": "askThePlayer"}
       ],
-      "player": "Broken only when YouTube's player states ERROR, or Vimeo's player answers 404 or either host's player is that of a private video (video-player.js says PRIVATE; `playerWordCases`). OK with a video element is ok. Every other word (LOGIN_REQUIRED, UNPLAYABLE, and LOCKED for a Vimeo player that asks for something first) is notSaid: YouTube also says LOGIN_REQUIRED when it doubts that a person is asking. Vimeo's public 404 is never enough: it says that of a private video, and of a working unlisted one asked about without its private part (tried on 28 December 2026), so only its player's own word is broken, and when the player does not settle it the video is unknown. Otherwise no word at all by the page's limit is notSaid when the public address or the player answered at all, and unknown when neither did.",
+      "player": "Broken only when YouTube's player states ERROR, or Vimeo's player answers 404, or Vimeo's player answers 403 and its public address answered 404, or either host's player is that of a private video (video-player.js says PRIVATE; `playerWordCases`). OK with a video element is ok. Every other word (LOGIN_REQUIRED, UNPLAYABLE, and LOCKED for a Vimeo player that asks for something first) is notSaid: YouTube also says LOGIN_REQUIRED when it doubts that a person is asking. Vimeo's public 404 is never enough: it says that of a private video, and of a working unlisted one asked about without its private part (tried on 28 December 2026), so only its player's own word is broken, and when the player does not settle it the video is unknown. Vimeo's player answers 403 for an unlisted video written with only its number (1 January 2027, #1233): students see no video. That 403 alone is not enough either, since a player may refuse for a passing reason; with the public 404 it is two answers that agree. A video its owner limits to certain websites is not caught by this where it plays: there its player answers the page 200. Otherwise no word at all by the page's limit is notSaid when the public address or the player answered at all, and unknown when neither did.",
       "playerWordCases": [
         {"name": "it can be played", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": {"status": "OK"}, "status": "OK"},
         {"name": "private", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": {"status": "LOGIN_REQUIRED", "reason": "This video is private"}, "status": "PRIVATE"},
@@ -54260,6 +54424,10 @@
         {"name": "says nothing", "host": "youtube", "answered": 200, "status": null, "video": true, "outcome": "wait"},
         {"name": "Vimeo has it", "host": "vimeo", "answered": 200, "status": "OK", "video": true, "outcome": "ok"},
         {"name": "Vimeo does not", "host": "vimeo", "answered": 404, "status": null, "video": false, "outcome": "broken"},
+        {"name": "Vimeo will not show it here, and its public address does not have it", "host": "vimeo", "publicAnswered": 404, "answered": 403, "status": null, "video": false, "outcome": "broken"},
+        {"name": "Vimeo's player refuses, and its public address settled nothing", "host": "vimeo", "publicAnswered": 403, "answered": 403, "status": null, "video": false, "outcome": "wait"},
+        {"name": "Vimeo's player refuses, and its public address did not answer", "host": "vimeo", "publicAnswered": null, "answered": 403, "status": null, "video": false, "outcome": "wait"},
+        {"name": "YouTube's player refuses", "host": "youtube", "publicAnswered": 403, "answered": 403, "status": null, "video": false, "outcome": "wait"},
         {"name": "private on Vimeo", "host": "vimeo", "answered": 200, "status": "PRIVATE", "video": false, "outcome": "broken"},
         {"name": "Vimeo asks for something first", "host": "vimeo", "answered": 200, "status": "LOCKED", "video": false, "outcome": "notSaid"}
       ],
@@ -64392,6 +64560,7 @@
         "assistantToldAboutConfirmationSetting",
         "backupSpaceLimitTold",
         "cloudflareTokenEndsOn",
+        "githubTokenEndsOn",
         "cloudflareTokenNotWorking",
         "netlifyTokenNotWorking",
         "the deploy tokens (in the Keychain or the launcher's token store)",
@@ -76709,9 +76878,9 @@
         "windows": "Credential Manager target containerized-quartz-github",
         "environment": "GITHUB_PAGES_TOKEN, on deploy.py's own process only: the website build it starts is not given it, nor Netlify's or Cloudflare's token"
       },
-      "check": "app-rules.json -> savedTokenCheck.services.github: GET https://api.github.com/user. That answer does not say what the token may do, so a token without the three permissions is found at the first deploy (failures.tokenCannotDoThis).",
+      "check": "app-rules.json -> savedTokenCheck.services.github: GET https://api.github.com/user. That answer does not say what the token may do, so a token saved in Settings is also asked for a repository with no name (deployTokens.check, #1275), and one GitHub will not let make a repository is not saved. One that may make a repository and lacks contents or pages, or was pasted at a deploy's own question, is found at the first deploy (failures.tokenCannotDoThis).",
       "belongsTo": "A token reaches a section's website when the account it signs in as is the `owner` in that section's record (capitals ignored). NOT by asking for the repository: a public one answers anybody's token.",
-      "endDateNotRead": "Nothing is shown of the token's end date after it is saved: Settings says \"Connected to GitHub.\", as Netlify's does (page thirty-nine: whether GitHub tells Plantoir is not known)."
+      "endDateShown": "The token's end date, and the warning under 30 days before it, are shown where Cloudflare's are (deployTokens.endDate, #1275): GitHub sends it with its answers."
     },
     "greyedWithoutAToken": {
       "rule": "deployTokens.deployGreyed as it stands, with {service} GitHub: while GitHub Pages is a destination of the course and no GitHub token is saved, Deploy, a deploy set for later and an assistant's deploy are grey, and the banner is tokenMissing. After a refusal GitHub is remembered as the other two are, under githubTokenNotWorking.",

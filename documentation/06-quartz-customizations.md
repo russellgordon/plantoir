@@ -969,6 +969,9 @@ there, but lines are of other lengths, so a page may end at another word.
 
 The rendered rows `handout words` (by its address) and `handout words by link`
 check when the files are asked for, hold them back and look for ink; the window's own print was looked at by hand on the PC.
+The second also takes the diagram out of the Handout page as it is served, and
+knows that page by `isThePage` (`browser-checks/lib/site_path.mjs`), whatever the
+case of its address: on Netlify the site asks for it in lower case.
 
 From a dark page a diagram is inverted as it prints, and Chrome and Edge darken
 light words for white paper first, so the words came out a pale grey, and those on

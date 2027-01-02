@@ -1156,7 +1156,7 @@ class ScriptRunner {
         // A section's Cloudflare project made again because it was not in
         // the account any more (2026-09-30).
         CloudflareProjectRemadeReport.noteOnTheTrail(from: text)
-        // The Cloudflare token's end date a deploy read (#696), kept for the
+        // The Cloudflare or GitHub token's end date a deploy read (#696), kept for the
         // section's Deploy screen.
         DeployTokenEndReport.remember(from: text, source: .deploy)
         // A share of a course's unit plans: shared, refused or stopped (#709).

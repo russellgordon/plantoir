@@ -4,7 +4,7 @@
 // Prints one line per case and exits 0 only when every case passed.
 
 import { readFileSync } from "node:fs"
-import { answersFrom, pathAsked, pathInSite } from "./site_path.mjs"
+import { answersFrom, isThePage, pathAsked, pathInSite } from "./site_path.mjs"
 
 let failures = 0
 function expect(name, good, detail) {
@@ -44,6 +44,20 @@ expect("a file outside the site's folder keeps its whole path",
   pathInSite("https://account.github.io/other/a.js", IN_A_FOLDER) === null
     && pathAsked("https://account.github.io/other/a.js", IN_A_FOLDER) === "/other/a.js", "")
 
+// Netlify serves every page at a lower-case address, and a website published
+// there asks for its pages so; the others keep the capitals.
+const ON_CLOUDFLARE = "https://abc1o-s1-2027.pages.dev/"
+expect("a page asked for at Netlify's lower-case address is that page",
+  isThePage(WHOLE_ADDRESS + "handout", WHOLE_ADDRESS + "Handout"), "it is not known")
+expect("a page asked for with its capitals, or by its file's name, is that page",
+  isThePage(ON_CLOUDFLARE + "Handout", ON_CLOUDFLARE + "Handout")
+    && isThePage(IN_A_FOLDER + "Handout.html", IN_A_FOLDER + "Handout")
+    && isThePage(ON_CLOUDFLARE + "Handout?a=1#top", ON_CLOUDFLARE + "Handout.html"), "it is not known")
+expect("another page, another folder's page and another host's page are not that page",
+  !isThePage(WHOLE_ADDRESS + "handout-two", WHOLE_ADDRESS + "Handout")
+    && !isThePage(WHOLE_ADDRESS + "units/handout", WHOLE_ADDRESS + "Handout")
+    && !isThePage("https://cdn.example/handout", WHOLE_ADDRESS + "Handout"), "it is taken for it")
+
 // The rows themselves need a browser, so that they ask the functions above,
 // and never compare an address's whole path, is read from their source.
 const rows = readFileSync(new URL("../rendered_features.mjs", import.meta.url), "utf-8")
@@ -55,6 +69,9 @@ expect("the lines set aside by ruling are judged by the site's own address",
   rows.includes("engine: record.engine, siteRoot: record.siteRoot })"), "they are judged by something else")
 expect("no row reads an answer's whole path",
   !rows.includes("new URL(response.url()).pathname"), "a row still does")
+
+expect("the handout with no diagram is known by its page, whatever the case of its address",
+  rows.includes('const handout = (url) => isThePage(url, pageUrl(base, "Handout"))'), "the row compares the address itself")
 
 if (failures > 0) {
   console.log(`${failures} case(s) failed`)

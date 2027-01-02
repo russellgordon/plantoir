@@ -120,7 +120,7 @@ public static class ScheduledHealthFindings
         foreach (string line in lines)
         {
             // The end date of the token a deploy that ran by itself used
-            // (#921), appended by the same Cloudflare leg.
+            // (#921), appended by the same Cloudflare leg, or by GitHub's (#1275).
             if (DeployTokenEndReport.SaidIn(line) is { } tokenEnd)
             {
                 DeployTokenEndReport.Keep(tokenEnd, DeployTokenEndSource.ScheduledDeploy, AppSettings.Current, writtenAt);

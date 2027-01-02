@@ -140,7 +140,7 @@ public class WebsiteCheckContractTests
                 Assert.True(Text(number, "means") == (outcome is { } said ? Named(said) : "askThePlayer"), number.ToJsonString() + " " + host);
             }
         foreach (var one in Cases(videos, "playerCases"))
-            Assert.True(Text(one, "outcome") == WebsiteCheckRules.VideoState(Text(one, "host")!, one["answered"]!.GetValue<int>(), Text(one, "status"),
+            Assert.True(Text(one, "outcome") == WebsiteCheckRules.VideoState(Text(one, "host")!, one["publicAnswered"]?.GetValue<int>(), one["answered"]!.GetValue<int>(), Text(one, "status"),
                                                                              one["video"]!.GetValue<bool>()), Text(one, "name"));
         foreach (var one in Cases(videos, "addressCases"))
             Assert.Equal(Text(one, "video"), WebsiteCheckRules.VideoAddress(Text(one, "player")!, Text(one, "host")!));

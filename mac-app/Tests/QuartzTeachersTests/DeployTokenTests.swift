@@ -90,7 +90,11 @@ final class DeployTokenTests: XCTestCase {
         ]
         for source in sources {
             for endsOn in endDates {
-                filledLines.append(DeployTokenEndReport.trailLine(endsOn: endsOn, source: source))
+                for destination in DeployTokenDestination.thatSayWhenATokenEnds {
+                    filledLines.append(
+                        DeployTokenEndReport.trailLine(endsOn: endsOn, for: destination, source: source)
+                    )
+                }
             }
         }
 
@@ -157,8 +161,18 @@ final class DeployTokenTests: XCTestCase {
         let cases: [[String: Any]] = try XCTUnwrap(marker["cases"] as? [[String: Any]])
         for testCase in cases {
             let line: String = try XCTUnwrap(testCase["line"] as? String)
-            let said: DeployTokenEndReport.Said? = DeployTokenEndReport.said(in: "before\n" + line + "\nafter")
-            if let expect = testCase["expect"] as? [String: Any] {
+            let expect: [String: Any]? = testCase["expect"] as? [String: Any]
+            let service: String? = expect?["service"] as? String
+            for destination in DeployTokenDestination.allCases where destination.rawValue != service {
+                XCTAssertNil(
+                    DeployTokenEndReport.said(in: line, about: destination), "\(line) is not about \(destination)"
+                )
+            }
+            let named: DeployTokenDestination = DeployTokenDestination(rawValue: service ?? "") ?? .cloudflare
+            let said: DeployTokenEndReport.Said? = DeployTokenEndReport.said(
+                in: "before\n" + line + "\nafter", about: named
+            )
+            if let expect {
                 let wanted: String? = expect["endsOn"] as? String
                 let isCleared: Bool = expect["cleared"] as? Bool ?? false
                 XCTAssertEqual(said, isCleared ? .cleared : .endsOn(wanted), line)
@@ -335,14 +349,22 @@ final class DeployTokenTests: XCTestCase {
         let toronto: TimeZone = TimeZone(identifier: "America/Toronto")!
         let ends: String = "2027-07-01T00:00:00Z"
         XCTAssertNil(DeployTokenWording.deployScreenWarning(
+            for: .cloudflare,
             rememberedEndsOn: ends, now: try DeployTokenTests.instant("2027-05-31T16:00:00Z"), timeZone: toronto))
         let soon: String = try XCTUnwrap(DeployTokenWording.deployScreenWarning(
+            for: .cloudflare,
             rememberedEndsOn: ends, now: try DeployTokenTests.instant("2027-06-01T16:00:00Z"), timeZone: toronto))
         XCTAssertTrue(soon.hasPrefix("The Cloudflare token ends on "), soon)
         let ended: String = try XCTUnwrap(DeployTokenWording.deployScreenWarning(
+            for: .cloudflare,
             rememberedEndsOn: ends, now: try DeployTokenTests.instant("2027-07-02T00:00:00Z"), timeZone: toronto))
         XCTAssertTrue(ended.hasPrefix("The Cloudflare token ended on "), ended)
-        XCTAssertNil(DeployTokenWording.deployScreenWarning(rememberedEndsOn: "", now: Date(), timeZone: toronto))
+        XCTAssertNil(DeployTokenWording.deployScreenWarning(
+            for: .cloudflare, rememberedEndsOn: "", now: Date(), timeZone: toronto))
+        let github: String = try XCTUnwrap(DeployTokenWording.deployScreenWarning(
+            for: .github, rememberedEndsOn: ends, now: try DeployTokenTests.instant("2027-07-02T00:00:00Z"),
+            timeZone: toronto))
+        XCTAssertTrue(github.contains("so deploys to GitHub will stop"), github)
     }
 
     func testTheLaunchersArguments() throws {
@@ -521,15 +543,19 @@ final class DeployTokenTests: XCTestCase {
     func testANewEndDateIsKeptAndWrittenOnTheTrailOnce() throws {
         let trail: () -> String = try useATrailOfItsOwn()
         let settings: AppSettings = AppSettings(store: TestDefaults.makeStore())
-        DeployTokenEndReport.keep(endsOn: "2027-07-01T00:00:00Z", source: .deploy, in: settings)
+        DeployTokenEndReport.keep(endsOn: "2027-07-01T00:00:00Z", for: .cloudflare, source: .deploy, in: settings)
         XCTAssertEqual(settings.cloudflareTokenEndsOn, "2027-07-01T00:00:00Z")
-        let learned: String = DeployTokenEndReport.trailLine(endsOn: "2027-07-01T00:00:00Z", source: .deploy)
+        let learned: String = DeployTokenEndReport.trailLine(
+            endsOn: "2027-07-01T00:00:00Z", for: .cloudflare, source: .deploy
+        )
         XCTAssertEqual(learned, "The Cloudflare token's end date is now 2027-07-01T00:00:00Z, as a deploy read it")
         XCTAssertTrue(trail().contains(learned), trail())
         let before: String = trail()
-        DeployTokenEndReport.keep(endsOn: "2027-07-01T00:00:00Z", source: .scheduledDeploy, in: settings)
+        DeployTokenEndReport.keep(
+            endsOn: "2027-07-01T00:00:00Z", for: .cloudflare, source: .scheduledDeploy, in: settings
+        )
         XCTAssertEqual(trail(), before, "the same date read again writes nothing")
-        DeployTokenEndReport.keep(endsOn: nil, source: .settings, in: settings)
+        DeployTokenEndReport.keep(endsOn: nil, for: .cloudflare, source: .settings, in: settings)
         XCTAssertEqual(settings.cloudflareTokenEndsOn, "")
         XCTAssertTrue(trail().contains("The Cloudflare token has no end date, as Settings ▸ Deploying read it"), trail())
     }
@@ -541,11 +567,31 @@ final class DeployTokenTests: XCTestCase {
         let settings: AppSettings = AppSettings(store: TestDefaults.makeStore())
         settings.cloudflareTokenEndsOn = "2027-07-01T00:00:00Z"
         let said: DeployTokenEndReport.Said = try XCTUnwrap(
-            DeployTokenEndReport.said(in: "PLANTOIR_TOKEN_ENDS: cloudflare cleared\n")
+            DeployTokenEndReport.said(in: "PLANTOIR_TOKEN_ENDS: cloudflare cleared\n", about: .cloudflare)
         )
-        DeployTokenEndReport.keep(said, source: .deploy, in: settings)
+        DeployTokenEndReport.keep(said, for: .cloudflare, source: .deploy, in: settings)
         XCTAssertEqual(settings.cloudflareTokenEndsOn, "")
         XCTAssertFalse(trail().contains("no end date"), trail())
+    }
+
+    /// #1275: GitHub's end date is kept beside Cloudflare's, never over it,
+    /// by a check in Settings as by a deploy, and goes with the token.
+    func testGitHubsEndDateIsKeptOnItsOwn() async throws {
+        let trail: () -> String = try useATrailOfItsOwn()
+        let settings: AppSettings = AppSettings(store: TestDefaults.makeStore())
+        settings.cloudflareTokenEndsOn = "2027-07-01T00:00:00Z"
+        let panel: DeployTokenPanel = DeployTokenPanel(destination: .github)
+        panel.states = DeployTokenStates()
+        panel.settings = settings
+        panel.rememberTheEndDate(from: DeployTokenAnswer(
+            saved: true, answer: "accepted", endsOn: "2027-07-31T04:00:00Z", problem: nil, unreachable: []))
+        XCTAssertEqual(settings.githubTokenEndsOn, "2027-07-31T04:00:00Z")
+        XCTAssertEqual(settings.cloudflareTokenEndsOn, "2027-07-01T00:00:00Z")
+        XCTAssertTrue(trail().contains("The GitHub token's end date is now 2027-07-31T04:00:00Z"), trail())
+        panel.rememberTheEndDate(from: DeployTokenAnswer(
+            saved: false, answer: "notSaved", endsOn: nil, problem: nil, unreachable: []))
+        XCTAssertEqual(settings.githubTokenEndsOn, "")
+        XCTAssertEqual(settings.cloudflareTokenEndsOn, "2027-07-01T00:00:00Z")
     }
 
     /// #925: a website that gives no usable answer is not a dead end. Try
@@ -775,9 +821,14 @@ final class DeployTokenTests: XCTestCase {
             CourseConfiguration.DeployDestination(type: "cloudflare_pages", path: ""),
         ]
         XCTAssertNil(SectionDetailView.deployTokenEndWarning(
-            destinations: netlifyOnly, rememberedEndsOn: "2027-07-01T00:00:00Z", now: soon, timeZone: toronto))
+            about: .github, destinations: both, rememberedEndsOn: "2027-07-01T00:00:00Z", now: soon, timeZone: toronto))
+        XCTAssertNotNil(SectionDetailView.deployTokenEndWarning(
+            about: .github, destinations: [CourseConfiguration.DeployDestination(type: "github_pages", path: "")],
+            rememberedEndsOn: "2027-07-01T00:00:00Z", now: soon, timeZone: toronto))
+        XCTAssertNil(SectionDetailView.deployTokenEndWarning(
+            about: .cloudflare, destinations: netlifyOnly, rememberedEndsOn: "2027-07-01T00:00:00Z", now: soon, timeZone: toronto))
         let warning: String = try XCTUnwrap(SectionDetailView.deployTokenEndWarning(
-            destinations: both, rememberedEndsOn: "2027-07-01T00:00:00Z", now: soon, timeZone: toronto))
+            about: .cloudflare, destinations: both, rememberedEndsOn: "2027-07-01T00:00:00Z", now: soon, timeZone: toronto))
         XCTAssertTrue(warning.contains(DeployTokenWording.deployingSettingsOnThisPlatform), warning)
     }
 
