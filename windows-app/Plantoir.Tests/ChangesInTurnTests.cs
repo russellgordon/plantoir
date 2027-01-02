@@ -330,7 +330,7 @@ public sealed class ChangesInTurnTests : IDisposable
     // ---- Which tools wait ------------------------------------------------------------
 
     [Fact]
-    public void EveryToolThatIsNotReadOnlyWaitsItsTurnButThree()
+    public void EveryToolThatIsNotReadOnlyWaitsItsTurnButFour()
     {
         var never = new List<string>();
         foreach (var (tool, readOnly) in ReferenceWriteGate.ServedTools())
@@ -339,7 +339,7 @@ public sealed class ChangesInTurnTests : IDisposable
             else if (!ChangesInTurn.WaitsItsTurn(tool)) never.Add(tool);
         }
         never.Sort(StringComparer.Ordinal);
-        Assert.Equal(new[] { "deploy_section", "explain_publishing", "rebuild_preview" }, never);
+        Assert.Equal(new[] { "deploy_section", "explain_publishing", "rebuild_preview", "typeset_pdf" }, never);
         Assert.True(ChangesInTurn.WaitsItsTurn("undo_last_change"));
         Assert.True(ChangesInTurn.WaitsItsTurn("a_tool_nobody_marked"));
     }

@@ -238,7 +238,7 @@ public class ReferenceRefusalTests : IDisposable
     }
 
     [Fact]
-    public void UndoIsTheOnlyWriteWithoutACourseAndIsGatedByItsPendingChange()
+    public void OnlyUndoAndThePDFNameNoCourseAndUndoIsGatedByItsPendingChange()
     {
         var withoutCourse = typeof(PlantoirTools).GetMethods()
             .Select(m => (Method: m, Attribute: m.GetCustomAttributes(typeof(ModelContextProtocol.Server.McpServerToolAttribute), false)
@@ -246,7 +246,9 @@ public class ReferenceRefusalTests : IDisposable
             .Where(p => p.Attribute is { ReadOnly: false })
             .Where(p => !p.Method.GetParameters().Any(parameter => parameter.Name == "course"))
             .Select(p => p.Attribute!.Name).ToList();
-        Assert.Equal(new[] { "undo_last_change" }, withoutCourse);
+        // The PDF is written outside every course, and is refused inside one by
+        // the tool itself (AssistMaterialsTests).
+        Assert.Equal(new[] { "typeset_pdf", "undo_last_change" }, withoutCourse.OrderBy(name => name, StringComparer.Ordinal));
 
         var history = new UndoHistory();
         var workspace = new AssistWorkspace(_folder, new FakeLauncher(), undo: history);

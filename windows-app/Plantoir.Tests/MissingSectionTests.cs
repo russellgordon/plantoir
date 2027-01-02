@@ -100,7 +100,7 @@ public sealed class MissingSectionTests : IDisposable
     /// <summary>
     /// Every tool that requires a section, called on a two-section course with
     /// none, answers <c>noSectionNamed</c> naming both, and runs nothing. The
-    /// count is reported (36 of the 44 tools Windows serves; the mac's is 35 of 44).
+    /// count is reported (36 of the 46 tools Windows serves; the mac's is 35 of 46).
     /// </summary>
     [Fact]
     public void EveryToolThatRequiresASectionSaysWhichOnesThereAre()

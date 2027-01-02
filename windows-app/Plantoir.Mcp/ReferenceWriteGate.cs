@@ -12,7 +12,7 @@ namespace Plantoir.Mcp;
 /// Asked FIRST, before a tool is dispatched at all — a refusal that arrives
 /// after the work has started is not a refusal — by a call-tool filter on the
 /// server (Program.cs), so it covers the local assistant's window and every
-/// outside session alike, and all 44 tools this server serves, the same 44 the
+/// outside session alike, and all 46 tools this server serves, the same 46 the
 /// mac's runner holds.
 ///
 /// <para><b>Gated on each tool's OWN ReadOnly flag</b>, read off its
@@ -20,14 +20,16 @@ namespace Plantoir.Mcp;
 /// write tool gates it by default. The exemptions are the contract's
 /// (<c>refusal.toolsStillAllowed</c>): previewing and backing up only READ the
 /// course, and cancelling a scheduled deploy is gate by DIRECTION — the act
-/// that STOPS a deploy is never refused. <c>undo_last_change</c> names no
+/// that STOPS a deploy is never refused. <c>typeset_pdf</c> writes outside every
+/// course, and refuses a place inside one itself
+/// (<c>AssistMaterials.ReasonNotToWrite</c>). <c>undo_last_change</c> names no
 /// course, so it is gated by the course its pending change touched.</para>
 /// </summary>
 public static class ReferenceWriteGate
 {
     /// <summary><c>refusal.toolsStillAllowed</c>, by name; a test holds this equal to the contract's list.</summary>
     public static readonly IReadOnlySet<string> StillAllowed =
-        new HashSet<string>(StringComparer.Ordinal) { "rebuild_preview", "back_up_course", "cancel_scheduled_deploy" };
+        new HashSet<string>(StringComparer.Ordinal) { "rebuild_preview", "back_up_course", "cancel_scheduled_deploy", "typeset_pdf" };
 
     /// <summary>The tools whose refusal says "never deployed" rather than "stays as it is".</summary>
     public static readonly IReadOnlySet<string> ToolsThatDeploy =

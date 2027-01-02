@@ -2582,6 +2582,49 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         [Description("Which part of a long guide, counting from 1. Leave it out for the first.")] int part = 1)
         => Answering(AssistGuides.Answer(guide, part, GuidanceFolder));
 
+    // ---- Handouts and vocabulary sets (#1254), MCP only --------------------
+    //
+    // Neither touches a course, so neither backs one up or makes a step to undo.
+
+    /// <summary>What makes a PDF, or a picture of its page: a test's own, or the real one.</summary>
+    internal AssistMaterialsMaker Materials { get; init; } = new(new AssistMaterialsProgram());
+
+    private const string MaterialsFolderHelp =
+        "The folder the file is in, outside every course: the course's folder for materials, by its name " +
+        "when it is in the working folder, or by its whole path.";
+
+    [McpServerTool(Name = "typeset_pdf", Title = "Make a PDF from a .tex file", Destructive = false, Idempotent = true)]
+    [Description("Make a .tex file into a PDF, put beside it with the same name; a PDF already there is replaced. " +
+                 "For handouts, quizzes and vocabulary sets the teacher prints, never for a page of a website. " +
+                 "Everything needed is in Plantoir, so install nothing: Tectonic (LaTeX with XeTeX), Pygments for " +
+                 "the minted package, Latin Modern, and the fonts Noto Sans, Noto Sans SC, Noto Sans TC, Noto " +
+                 "Sans JP and Noto Sans KR. The folder must be outside every course. A file the .tex file reads " +
+                 "must be in the same folder or a folder inside it. Says " +
+                 "how many pages it made, and what Tectonic warned about or stopped at. The first time can take " +
+                 "several minutes.")]
+    public async Task<CallToolResult> TypesetPdf(
+        [Description(MaterialsFolderHelp)] string folder,
+        [Description("The .tex file's name in that folder, or its path inside it.")] string file,
+        CancellationToken cancellation)
+    {
+        if (AssistMaterials.ReasonNotToWrite(folder, file, workspace.FolderPath) is { } reason) return Answering(reason);
+        return Answering(await Materials.MakePdf(
+            AssistMaterials.WholePath(folder, workspace.FolderPath), file, cancellation));
+    }
+
+    // `page` arrives a whole number whatever was sent: MissingArguments.
+    [McpServerTool(Name = "picture_of_pdf_page", Title = "Look at a page of a PDF", ReadOnly = true, Destructive = false)]
+    [Description("Make a picture of one page of a PDF and say where the picture is, so you can open it and look " +
+                 "at the page. Look at every page you made with typeset_pdf before you say it is done. Changes " +
+                 "nothing in the folder.")]
+    public async Task<CallToolResult> PictureOfPdfPage(
+        [Description(MaterialsFolderHelp)] string folder,
+        [Description("The PDF's name in that folder, or its path inside it.")] string file,
+        [Description("Which page, counting from 1.")] int page,
+        CancellationToken cancellation)
+        => Answering(await Materials.MakePicture(
+            AssistMaterials.WholePath(folder, workspace.FolderPath), file, page, cancellation));
+
     // ---- The How I Teach page (#340, mac #209), MCP only -----------------
     //
     // The local model is never shown these: a small router drafting a

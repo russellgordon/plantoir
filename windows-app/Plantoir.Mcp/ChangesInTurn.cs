@@ -28,11 +28,13 @@ public sealed class ChangesInTurn(AssistWorkspace workspace, CancellationToken a
     /// Not marked read-only, and never waiting: "what does publishing mean?"
     /// writes no file, and a deploy and a rebuild change no page and make no
     /// entry. Two builds of one section are the launchers' own to refuse.
+    /// <c>typeset_pdf</c> makes a PDF outside every course, for up to minutes
+    /// (#1254).
     /// </summary>
     public static readonly IReadOnlySet<string> NeedsNoTurn =
-        new HashSet<string>(StringComparer.Ordinal) { "explain_publishing", "deploy_section", "rebuild_preview" };
+        new HashSet<string>(StringComparer.Ordinal) { "explain_publishing", "deploy_section", "rebuild_preview", "typeset_pdf" };
 
-    /// <summary>The tools that never wait: each one whose own flag says it only reads, and the three above. A tool added later waits.</summary>
+    /// <summary>The tools that never wait: each one whose own flag says it only reads, and the four above. A tool added later waits.</summary>
     private static readonly Lazy<IReadOnlySet<string>> NeverWaits = new(() =>
         ReferenceWriteGate.ServedTools().Where(tool => tool.Value).Select(tool => tool.Key)
             .Concat(NeedsNoTurn).ToHashSet(StringComparer.Ordinal));

@@ -136,7 +136,7 @@ public sealed class AssistAgent
     /// Measured, not guessed. On five tools the routing was 27/27; on the
     /// shipped surface it fell to 31/45, and the failures were exactly the
     /// phrasings a teacher uses — "put up Unit 3, Day 2", "take Unit 4, Day 5
-    /// back down" both fell through to list_pages. There are 44 tools now, so
+    /// back down" both fell through to list_pages. There are 46 tools now, so
     /// it would be worse again, and at 26 the definitions came to some 6,200 tokens
     /// that must be re-read at 21 tokens a second whenever the cache is cold.
     ///

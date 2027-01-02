@@ -24,10 +24,10 @@ namespace Plantoir.Mcp;
 ///
 /// <para><b>Which tools.</b> Every tool that is not read-only, read off its own
 /// <c>[McpServerTool]</c> flag (a new write tool is gated by default), except
-/// the six the contract names: <c>rebuild_preview</c> and <c>deploy_section</c>
+/// the seven the contract names: <c>rebuild_preview</c> and <c>deploy_section</c>
 /// decide for themselves (a served preview builds nothing / goes ahead), the
 /// deploy-later pair, <c>back_up_course</c> and <c>remember_timetable</c>
-/// touch no page.</para>
+/// touch no page, and <c>typeset_pdf</c> writes in no course.</para>
 ///
 /// <para><b>Plantoir's own window is not covered</b> (director's ruling): it
 /// keeps #289's rule, as the mac's in-app assistant keeps #156's. It is told
@@ -40,7 +40,7 @@ public static class OutsideChangeGate
     public static readonly IReadOnlySet<string> NotAChange = new HashSet<string>(StringComparer.Ordinal)
     {
         "rebuild_preview", "deploy_section", "schedule_deploy", "cancel_scheduled_deploy",
-        "back_up_course", "remember_timetable",
+        "back_up_course", "remember_timetable", "typeset_pdf",
     };
 
     /// <summary>The tools this gate holds back while the course is being built.</summary>

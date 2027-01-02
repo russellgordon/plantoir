@@ -82,6 +82,11 @@ public static class MissingArguments
         if (tool == "read_guide" && arguments is not null && arguments.TryGetValue("part", out var part))
             return new Outcome(null, new Dictionary<string, JsonElement>(arguments)
                 { ["part"] = JsonSerializer.SerializeToElement(AssistGuides.PartAsked(part)) });
+        // And picture_of_pdf_page's `page` (#1254), for the same reason.
+        if (tool == "picture_of_pdf_page" && arguments is not null)
+            return new Outcome(null, new Dictionary<string, JsonElement>(arguments)
+                { ["page"] = JsonSerializer.SerializeToElement(
+                    AssistMaterials.PageAsked(arguments.TryGetValue("page", out var page) ? page : null)) });
         if (!(required ?? Served.Value).TryGetValue(tool, out var needs)) return pass;
         bool noSection = needs.Contains("section") && Missing(arguments, "section");
         bool asks = AddClassesTools.Contains(tool);
