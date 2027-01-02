@@ -72,7 +72,7 @@ public class BackgroundFinishFolderTests
     [Theory]
     [InlineData("private async Task RestoreWholeCourse(", "restored = await Task.Run(() => CourseRestorer.RestoreWholeCourse(item, current, coursesDirectory));",
                 "Course? current = Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode);")]
-    [InlineData("private async Task RestoreFromTheArchive(", "back = await Task.Run(() => CourseRestorer.RestoreFromArchived(item, coursesDirectory, courses));",
+    [InlineData("private async Task RestoreFromTheArchive(", "back = item.SectionNumber is null ? await Task.Run(() => BringItBack())",
                 "IReadOnlyList<Course> courses = [.. Workspace.Courses];")]
     public void ARestoreRunsOffTheWindowsThreadWithWhatItNeedsReadFirst(string signature, string restores, string readFirst)
     {
@@ -84,6 +84,16 @@ public class BackgroundFinishFolderTests
         int cleared = body.IndexOf("_zipping.Remove(zipKey);", StringComparison.Ordinal);
         Assert.True(read > 0 && folder > read && marked > folder, "what the restore needs is not read before it starts");
         Assert.True(restored > marked && cleared > restored, "the restore is not run off the window's thread while the course is marked");
+    }
+
+    /// <summary>A section's restore from Archived changes the settings of the course on show, which only the window's thread may (#1257).</summary>
+    [Fact]
+    public void ASectionsRestoreFromArchivedStaysOnTheWindowsThread()
+    {
+        string body = MethodBody("private async Task RestoreFromTheArchive(");
+        Assert.Contains("Task<CourseRestorer.FromArchived> BringItBack() => CourseRestorer.RestoreFromArchived(item, coursesDirectory, courses);", body);
+        Assert.Contains("await Task.Run(() => BringItBack()) : await BringItBack();", body);
+        Assert.Equal(2, body.Split("Task.Run(").Length);
     }
 
     [Fact]

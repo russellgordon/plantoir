@@ -2870,8 +2870,8 @@ public sealed partial class SidebarPane : UserControl
         CourseRestorer.FromArchived back;
         try
         {
-            // All of it runs off this thread, as RestoreWholeCourse's does, so what it needs of this window is read
-            // first, and the course is marked as being copied meanwhile. Taken inside the try, so it always goes away.
+            // All of a whole course's runs off this thread, as RestoreWholeCourse's does, so what it needs of this window
+            // is read first, and the course is marked as being copied meanwhile. Taken inside the try, so it always goes away.
             IReadOnlyList<Course> courses = [.. Workspace.Courses];
             string coursesDirectory = Workspace.CoursesDirectory();
             try
@@ -2881,7 +2881,10 @@ public sealed partial class SidebarPane : UserControl
                 _window.ApplyMenuEnablement();
                 RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
                 // Writes a whole course's trail line itself, naming the copy made first.
-                back = await Task.Run(() => CourseRestorer.RestoreFromArchived(item, coursesDirectory, courses));
+                Task<CourseRestorer.FromArchived> BringItBack() => CourseRestorer.RestoreFromArchived(item, coursesDirectory, courses);
+                // A section's has no materials, and changes the settings of the course on show, so it stays here, as
+                // its removal does (#1257).
+                back = item.SectionNumber is null ? await Task.Run(() => BringItBack()) : await BringItBack();
             }
             finally
             {

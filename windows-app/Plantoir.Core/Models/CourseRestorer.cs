@@ -1066,8 +1066,9 @@ public static partial class CourseRestorer
             archiveBegan = DateTime.UtcNow;
             // The archive, and only it, off the caller's thread (873-9d1, Russell's ruling 4; the mac's restoreBackup
             // 2905, its one await): the asks before and after, the unpack and the swap continue on the caller's
-            // context (no ConfigureAwait(false)), the window's thread, as the mac's stay on the main actor. The lease
-            // and the hold on the course above are held across the await.
+            // context (no ConfigureAwait(false)). The sidebar calls all of this from a thread of its own (#1257), so
+            // they run off the window's thread there. The lease and the hold on the course above are held across the
+            // await.
             try
             {
                 archivedFirst = await Task.Run(async () =>

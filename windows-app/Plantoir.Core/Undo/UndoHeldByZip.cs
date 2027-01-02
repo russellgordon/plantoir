@@ -115,9 +115,13 @@ internal static class UndoHeldByZip
         return false;
     }
 
+    /// <summary>A test's answer for a zip's identity, or null to read it; nothing in the product sets it.</summary>
+    [ThreadStatic] internal static Func<string, UndoHeldByAnswer?>? IdentityInATest;
+
     /// <summary>One zip judged by its identity alone, never opened.</summary>
     internal static UndoHeldByAnswer IdentityAnswer(string root, string zip, UndoTrashIdentity recorded)
     {
+        if (IdentityInATest?.Invoke(zip) is { } given) return given;
         UndoIdentityReading found = UndoFileIdentity.ReadingAt(UndoDoor.FullPath(root, zip));
         switch (found.Kind)
         {
@@ -459,12 +463,17 @@ internal static class UndoHeldByZip
     /// (#1257, ruling 378). Asked within moments of the Undo, as the next change
     /// lets the archive go. The list is locked here, so no file is read: they
     /// were compared before it was (<paramref name="seen"/>), and here each must
-    /// be as it was then. True for materials nobody compared.
+    /// be as it was then. True for materials nobody compared,
+    /// and for a zip whose identity cannot be read now: it is then not deleted,
+    /// even if it can be read a moment later.
     /// </summary>
     private static bool MayHoldTheOnlyMaterials(string zip, UndoTrashIdentity identity, UndoOp op, string root,
                                                 IReadOnlyDictionary<string, Plantoir.Core.Models.MaterialsSeen>? seen)
     {
-        if (!MayHoldACoursesMaterials(zip, identity, op, root)) return false;
+        if (!IsHeldForACourse(zip, op)) return false;
+        UndoHeldByAnswer isThatZip = IdentityAnswer(root, zip, identity);
+        if (isThatZip == UndoHeldByAnswer.CannotTellNow) return true;
+        if (isThatZip != UndoHeldByAnswer.Available) return false;
         if (seen is not null && seen.TryGetValue(zip, out Plantoir.Core.Models.MaterialsSeen? materials))
             return !materials.AreStillThere(UndoDoor.FullPath(root, op.Path!));
         return Plantoir.Core.Models.MaterialsInAZip.MayHoldAny(UndoDoor.FullPath(root, zip));
@@ -472,8 +481,10 @@ internal static class UndoHeldByZip
 
     /// <summary>Whether <paramref name="zip"/>, in the held place, is still that very archive of a course; the zip is not opened.</summary>
     internal static bool MayHoldACoursesMaterials(string zip, UndoTrashIdentity identity, UndoOp op, string root) =>
-        op.Path is { } path && Plantoir.Core.Models.MaterialsAfterUndo.IsACoursesPlace(path) && IsInTheHeldPlace(zip)
-        && IdentityAnswer(root, zip, identity) == UndoHeldByAnswer.Available;
+        IsHeldForACourse(zip, op) && IdentityAnswer(root, zip, identity) == UndoHeldByAnswer.Available;
+
+    private static bool IsHeldForACourse(string zip, UndoOp op) =>
+        op.Path is { } path && Plantoir.Core.Models.MaterialsAfterUndo.IsACoursesPlace(path) && IsInTheHeldPlace(zip);
 
     /// <summary>
     /// Whether an archive a restore took there, weeks ago perhaps, holds

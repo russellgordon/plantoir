@@ -182,6 +182,25 @@ public sealed class MaterialsAfterUndoTests : MaterialsFixture
         Assert.Contains(archive, InArchived());
     }
 
+    /// <summary>A zip that cannot be told to be that archive, and then can a moment later, is never deleted.</summary>
+    [Fact]
+    public void AnArchiveThatCannotBeReadForAMomentIsNotDeleted()
+    {
+        Write(Handout, "a handout");
+        UndoForThisProcess list = List();
+        string archive = RemoveTheCourse(list);
+        Assert.Null(Move(list, backward: true));
+        UndoStep step = Assert.Single(list.Journal.Read().Folded.Steps.Values).Step;
+        Assert.Single(Held());
+        int asked = 0;
+        UndoHeldByZip.IdentityInATest = zip =>
+            UndoHeldByZip.IsInTheHeldPlace(zip) && ++asked == 1 ? UndoHeldByAnswer.CannotTellNow : default(UndoHeldByAnswer?);
+        try { UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, Folder); }
+        finally { UndoHeldByZip.IdentityInATest = null; }
+        Assert.True(asked > 1, "the zip was not looked at again");
+        Assert.Contains(archive, InArchived());
+    }
+
     /// <summary>A restore's archive, let go with its step: back to Archived when a file it holds is no longer in the folder, and not for one changed since.</summary>
     [Theory]
     [InlineData(false)]
