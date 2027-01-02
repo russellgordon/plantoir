@@ -1,5 +1,5 @@
 // window: a still or a short silent video of ONE window, by its handle, on
-// Windows 10 version 2004 or later. No other window comes into the picture:
+// Windows 10 version 2004 or later. No other window is put into the picture:
 // the only thing it can ask Windows for is a window, and the desktop, the
 // taskbar, a minimised window and a part of a window are refused. A window made
 // of Windows' Acrylic has a blur of what is behind it painted into it, and a
@@ -7,7 +7,9 @@
 // without that material, and, as on a Mac, what is behind is cleared first: the
 // other programs' windows round the window are minimised. Both are put back
 // after it. If another program's window is still behind, or comes there, the
-// take is refused.
+// take is refused. So is a window that Windows' newer way of drawing apps is
+// used in (WinUI, Store apps, Windows Terminal): it can paint such a blur
+// itself. An app that paints one itself in yet another way may not be known.
 //
 // Usage: window windows processID              lists that app's windows
 //        window still out.png handle           a picture of one of them
@@ -119,6 +121,8 @@ public static class OneWindow
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int room);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EachWindow each, IntPtr unused);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr window, EachWindow each, IntPtr unused);
+    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int which);
     [DllImport("user32.dll")] private static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Edges edges, int size);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
@@ -154,11 +158,62 @@ public static class OneWindow
     /// </summary>
     public static bool IsWindowsOwn(IntPtr window)
     {
+        string kind = KindOf(window);
+        return kind == "#32769" || (IsFileExplorers(window) && kind != "CabinetWClass");
+    }
+
+    /// <summary>Whether it is a window of the program that draws the wallpaper, which is File Explorer too.</summary>
+    public static bool IsFileExplorers(IntPtr window)
+    {
+        IntPtr wallpaper = GetShellWindow();
+        return wallpaper != IntPtr.Zero && ProcessOf(window) == ProcessOf(wallpaper);
+    }
+
+    /// <summary>
+    /// The parts of Windows that are always on the screen. They are not counted
+    /// as being behind a window; File Explorer's own dialogs (copying, a file's
+    /// properties) are, like any other program's window.
+    /// </summary>
+    public static bool IsWallpaperOrTaskbar(IntPtr window)
+    {
+        string kind = KindOf(window);
+        return IsFileExplorers(window) && (kind == "Progman" || kind == "WorkerW" || kind == "Shell_TrayWnd" || kind == "Shell_SecondaryTrayWnd");
+    }
+
+    /// <summary>The name its program gave this kind of window.</summary>
+    public static string KindOf(IntPtr window)
+    {
         var name = new StringBuilder(256);
         GetClassName(window, name, name.Capacity);
-        if (name.ToString() == "#32769") return true;
-        IntPtr wallpaper = GetShellWindow();
-        return wallpaper != IntPtr.Zero && ProcessOf(window) == ProcessOf(wallpaper) && name.ToString() != "CabinetWClass";
+        return name.ToString();
+    }
+
+    public static bool HasATitleBar(IntPtr window)
+    {
+        const int style = -16, titleBar = 0xC00000;   // GWL_STYLE, WS_CAPTION
+        return (GetWindowLong(window, style) & titleBar) == titleBar;
+    }
+
+    /// <summary>
+    /// Whether Windows' newer way of drawing apps is used in the window: WinUI, a
+    /// Store app, or a part drawn so inside another app, as in Windows Terminal.
+    /// Such an app can paint a blur of what is behind it itself, its menus too,
+    /// and Windows has no question whose answer says that it does.
+    /// </summary>
+    public static bool IsDrawnTheNewerWay(IntPtr window)
+    {
+        bool isFound = IsOfTheNewerWay(KindOf(window));
+        EachWindow each = delegate(IntPtr part, IntPtr unused) { isFound = isFound || IsOfTheNewerWay(KindOf(part)); return !isFound; };
+        if (!isFound) EnumChildWindows(window, each, IntPtr.Zero);
+        GC.KeepAlive(each);
+        return isFound;
+    }
+
+    private static bool IsOfTheNewerWay(string kind)
+    {
+        foreach (string beginning in new[] { "WinUIDesktop", "Microsoft.UI.", "Windows.UI.", "Xaml", "ApplicationFrame" })
+            if (kind.StartsWith(beginning, StringComparison.Ordinal)) return true;
+        return false;
     }
 
     public static IntPtr RootOf(IntPtr window) { return GetAncestor(window, Root); }
@@ -211,9 +266,7 @@ public static class OneWindow
     /// <summary>The shadow Windows itself draws under a menu: a window of its own to Windows, with nothing in it.</summary>
     public static bool IsAShadow(IntPtr window)
     {
-        var name = new StringBuilder(256);
-        GetClassName(window, name, name.Capacity);
-        return name.ToString() == "SysShadow";
+        return KindOf(window) == "SysShadow";
     }
 
     /// <summary>Whether any of the window is in a part of the screen. One that has just closed is not; one Windows will not place is taken to be.</summary>
@@ -250,7 +303,8 @@ public static class OneWindow
 /// plain window right behind it did not stop that, nor did turning Transparency
 /// effects off; taking the material off the window did. So that is done for the
 /// take. No other program's window is left behind either, in case a window is
-/// see-through in a way it cannot be asked about.
+/// see-through in a way it cannot be asked about; and a window whose app may
+/// paint the blur itself is refused before anything is done.
 /// </summary>
 public sealed class ClearBehind : IDisposable
 {
@@ -267,6 +321,7 @@ public sealed class ClearBehind : IDisposable
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
     [DllImport("dwmapi.dll")] private static extern int DwmFlush();
 
+    private const int HostBackdrop = 17;          // DWMWA_USE_HOSTBACKDROPBRUSH
     private const int Material = 38;              // DWMWA_SYSTEMBACKDROP_TYPE
     private const int Plain = 1, Acrylic = 3;     // DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW
     private const int Reach = 100;   // points past each edge, at the display's own scale: a blur draws on what is just past the edge too
@@ -287,6 +342,7 @@ public sealed class ClearBehind : IDisposable
     public ClearBehind(IntPtr window)
     {
         this.window = window;
+        MustNotPaintABlurItself();
         inUse = GetForegroundWindow();
         frame = OneWindow.FrameOf(window);
         uint across, down;
@@ -309,6 +365,22 @@ public sealed class ClearBehind : IDisposable
         return DwmGetWindowAttribute(window, Material, out material, sizeof(int)) == 0 && material == Acrylic;
     }
 
+    /// <summary>
+    /// Whether the app has asked Windows to let it paint what is behind it. Not
+    /// every Windows answers this; where it does not, such an app is not known.
+    /// </summary>
+    private bool MayPaintWhatIsBehind()
+    {
+        int allowed;
+        return DwmGetWindowAttribute(window, HostBackdrop, out allowed, sizeof(int)) == 0 && allowed != 0;
+    }
+
+    private void MustNotPaintABlurItself()
+    {
+        if (OneWindow.IsDrawnTheNewerWay(window) || MayPaintWhatIsBehind())
+            throw new Refused("What is behind the window " + window.ToInt64() + " may show through it, and there is no way to be sure. No picture was kept.");
+    }
+
     private Refused ShowsThrough()
     {
         return new Refused("What is behind the window " + window.ToInt64() + " shows through it, and Windows would not stop that. No picture was kept.");
@@ -329,7 +401,7 @@ public sealed class ClearBehind : IDisposable
     private bool IsAnothersAndNear(IntPtr other)
     {
         return OneWindow.ProcessOf(other) != OneWindow.ProcessOf(window) && OneWindow.IsShowing(other) && !OneWindow.IsMinimised(other) &&
-               !OneWindow.IsWindowsOwn(other) && !OneWindow.IsAShadow(other) && OneWindow.ReachesInto(other, around);
+               !OneWindow.IsWallpaperOrTaskbar(other) && !OneWindow.IsAShadow(other) && OneWindow.ReachesInto(other, around);
     }
 
     /// <summary>
@@ -345,6 +417,8 @@ public sealed class ClearBehind : IDisposable
         for (int i = 0; i < order.Count; i++)
         {
             if (!IsAnothersAndNear(order[i])) continue;
+            // File Explorer has parts of Windows among its windows: only what a person could minimise is.
+            if (OneWindow.IsFileExplorers(order[i]) && !OneWindow.HasATitleBar(order[i])) continue;
             // A dialog goes, and comes back, with the window it belongs to.
             IntPtr whole = OneWindow.OwnerOf(order[i]);
             if (whole == window || !OneWindow.IsShowing(whole) || OneWindow.IsMinimised(whole)) whole = order[i];
@@ -361,6 +435,7 @@ public sealed class ClearBehind : IDisposable
     public void MustBeClear()
     {
         OneWindow.MustBe(window);
+        MustNotPaintABlurItself();
         if (IsAcrylic()) throw ShowsThrough();   // its app has put it back
         OneWindow.Edges now = OneWindow.FrameOf(window);
         if (now.Right - now.Left != frame.Right - frame.Left || now.Bottom - now.Top != frame.Bottom - frame.Top) throw WindowFrames.ChangedSize();

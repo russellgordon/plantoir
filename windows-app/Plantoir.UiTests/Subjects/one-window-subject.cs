@@ -18,8 +18,9 @@
 // "menu", "minimise", "maximise", "shrink", "grow", "use" (answered once it is the
 // window in use), "stir" (it goes on drawing its block again, so that Windows
 // goes on sending pictures of it), "own x y width height" (a magenta window of
-// this same app, behind) or "under N" (it goes right behind window N). It ends
-// when its input does.
+// this same app, behind), "under N" (it goes right behind window N) or "island"
+// (it gets a part of the kind a WinUI app is drawn in, with nothing in it). It
+// ends when its input does.
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -51,6 +52,18 @@ internal sealed class Subject : Form
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr thing);
     [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr drawing);
     [DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr to, int x, int y, int width, int height, IntPtr from, int fromX, int fromY, int how);
+
+    private delegate IntPtr Answering(IntPtr window, uint message, IntPtr one, IntPtr other);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct Kind { public uint Style; public Answering Answer; public int ExtraOfKind, ExtraOfWindow; public IntPtr Program, Icon, Cursor, Back; public string Menu, Name; }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr DefWindowProc(IntPtr window, uint message, IntPtr one, IntPtr other);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern ushort RegisterClass(ref Kind kind);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr CreateWindowEx(uint extra, string kind, string title, uint style, int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr program, IntPtr data);
+
+    private static readonly Answering AnswerAsUsual = DefWindowProc;   // kept: Windows calls it for as long as there is such a window
 
     private readonly bool isTheApp, isBlurred;
     private Form again;
@@ -213,6 +226,13 @@ internal sealed class Subject : Form
             const uint sameSize = 0x1, samePlace = 0x2, notInUse = 0x10;
             SetWindowPos(Handle, new IntPtr(long.Parse(word.Substring(6))), 0, 0, 0, 0, sameSize | samePlace | notInUse);
             Say("under");
+        }
+        if (word == "island")
+        {
+            var kind = new Kind { Answer = AnswerAsUsual, Name = "Microsoft.UI.Content.DesktopChildSiteBridge" };
+            const uint partShowing = 0x50000000;   // WS_CHILD, WS_VISIBLE
+            bool isMade = RegisterClass(ref kind) != 0 && CreateWindowEx(0, kind.Name, "", partShowing, 0, 0, 40, 40, Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero) != IntPtr.Zero;
+            Say(isMade ? "island" : "no island");
         }
         if (word == "stir")
         {

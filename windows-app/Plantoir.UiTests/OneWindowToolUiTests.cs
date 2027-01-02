@@ -413,6 +413,24 @@ public sealed class OneWindowToolUiTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_folder, "take.mp4")), "the refused video was kept");
     }
 
+    /// <summary>A WinUI app can paint such a blur itself, and nothing tells: refused before anything is done to any window.</summary>
+    [UiFact]
+    public void AWindowWhoseAppMayPaintWhatIsBehindItIsNotTaken()
+    {
+        Build();
+        var behind = Open(Behind);
+        var app = Open(App);
+        app.Tell("island");
+        Assert.Equal("", app.Next("island"));
+        var refused = (1, $"What is behind the window {app.Handle} may show through it, and there is no way to be sure. No picture was kept.");
+        Answers(refused, Tool($"still still.png {app.Handle}"));
+        Answers(refused, Tool($"record take.mp4 1 {app.Handle}"));
+        Assert.Empty(Directory.GetFiles(_folder, "*.png").Concat(Directory.GetFiles(_folder, "*.mp4")));
+        Assert.Equal("", behind.End());
+        // A click takes no picture.
+        Answers((0, "clicked"), Tool($"click {app.Handle} 200 200"));
+    }
+
     /// <summary>In a picture that was made: one that was refused has nothing in it.</summary>
     private void NothingPinkIn(string picture)
     {

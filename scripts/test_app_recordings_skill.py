@@ -208,8 +208,15 @@ class TheWindowsTools(unittest.TestCase):
         self.assertNotIn("newest.Surface", self.window)
         asked = self.window.split("public void MustBeClear()")[1].split("    }\n")[0]
         self.assertIn("if (IsAcrylic()) throw ShowsThrough();", asked)
+        # A window whose app may paint the blur itself is refused, and before any window is changed.
+        self.assertIn("MustNotPaintABlurItself();", asked)
         self.assertIn("IsAnothersAndNear(next)", asked)
+        # File Explorer's dialogs count as being behind: only the wallpaper and the taskbars do not.
+        near = self.window.split("private bool IsAnothersAndNear(")[1].split("    }\n")[0]
+        self.assertIn("!OneWindow.IsWallpaperOrTaskbar(other)", near)
+        self.assertNotIn("IsWindowsOwn", near)
         made = self.window.split("public ClearBehind(IntPtr window)")[1]
+        self.assertRegex(made, r"^\s*\{\s*this\.window = window;\s*MustNotPaintABlurItself\(\);")
         self.assertRegex(made, r"DrawPlain\(\);\s+MinimiseTheOthers\(\);\s+MustBeClear\(\);")
 
     def test_its_refusals_are_the_contracts(self):
