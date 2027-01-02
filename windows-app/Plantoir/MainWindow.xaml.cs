@@ -165,6 +165,7 @@ public sealed partial class MainWindow : Window
                 InFrontAt = App.NextActivation();
                 Workspace.NoteBecameKey();
                 WorkingFolderDrive.LookAt(Workspace.WorkspacePath);   // #1068
+                MaterialsHolds.LookAtAll(Workspace.Courses, Workspace.ArchivedItems);   // #1257
                 // Subscribed before any SectionDetailView exists, so this runs
                 // before that view's own OnWindowActivated on the SAME
                 // activation — a scheduled deploy that finished overnight is
@@ -314,7 +315,9 @@ public sealed partial class MainWindow : Window
         // Settings listen for themselves. Static, so let go on close.
         void LookAtTheFoldersDrive()
         {
-            if (!IsClosed) WorkingFolderDrive.LookAt(Workspace.WorkspacePath);
+            if (IsClosed) return;
+            WorkingFolderDrive.LookAt(Workspace.WorkspacePath);
+            MaterialsHolds.LookAtAll(Workspace.Courses, Workspace.ArchivedItems);   // #1257: a course's materials may be on the drive
         }
         bool folderWasAway = false;
         void FolderDriveLookedAt()
@@ -391,6 +394,11 @@ public sealed partial class MainWindow : Window
         // "Saving a copy" spinners, in every window, as a Rename folder's claim does.
         SidebarPane.CopyMarkChanged += ActivityChanged;
         SidebarPane.CopyMarkChanged += RestorePaneChanged;
+        // #1257: what the last look found of a course's materials greys what would copy them, here and on the two pages.
+        MaterialsHolds.Looks.Changed += ActivityChanged;
+        MaterialsHolds.Looks.Changed += RestorePaneChanged;
+        MaterialsHolds.ReferenceArchives.Changed += ActivityChanged;
+        MaterialsHolds.ReferenceArchives.Changed += RestorePaneChanged;
         SidebarPane.CopyMarkChanged += RowWorkChanged;
         // #1087: a course's plans may still be open, or have been seen closed.
         Plantoir.Core.Models.PlanShareWatcher.Shared.Changed += RowWorkChanged;
@@ -494,6 +502,10 @@ public sealed partial class MainWindow : Window
             CourseActivity.FolderRenameChanged -= RowWorkChanged;
             SidebarPane.CopyMarkChanged -= ActivityChanged;
             SidebarPane.CopyMarkChanged -= RestorePaneChanged;
+            MaterialsHolds.Looks.Changed -= ActivityChanged;
+            MaterialsHolds.Looks.Changed -= RestorePaneChanged;
+            MaterialsHolds.ReferenceArchives.Changed -= ActivityChanged;
+            MaterialsHolds.ReferenceArchives.Changed -= RestorePaneChanged;
             SidebarPane.CopyMarkChanged -= RowWorkChanged;
             Plantoir.Core.Models.PlanShareWatcher.Shared.Changed -= RowWorkChanged;
             CourseActivity.PublishChanged -= RowMarksChanged;
@@ -1937,7 +1949,8 @@ public sealed partial class MainWindow : Window
                 ShowRestorePane("archived:" + item.Id, archivedEnabled, made => EmptyState(item.Title,
                     CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses)
                         ? RestoreWholeCourseWording.SectionNeedsItsCourse(item.CourseCode)
-                        : $"{item.Subtitle}. It is not part of your courses until you restore it.",
+                        : MaterialsHolds.RestoreLine(MaterialsHolds.OnRestoring(item, Workspace.Courses), item.CourseCode)
+                          ?? $"{item.Subtitle}. It is not part of your courses until you restore it.",
                     "Restore", () => Sidebar.RestoreArchived(item),
                     // The SAME delete the sidebar's menu makes: asks nothing,
                     // to the Recycle Bin as one Undo step (#899 W9e).
@@ -1994,6 +2007,8 @@ public sealed partial class MainWindow : Window
     /// ("backup:" or "archived:"), so a backup and an archive never share one.
     /// </summary>
     private Button? _restorePaneButton;
+    /// <summary>What the page on show said of the materials: the drive can come back while something else still greys Restore (#1257).</summary>
+    private MaterialsHold _restorePaneHold;
     private string? _restoreFocusEntryId;
     private FocusState _restoreFocus = FocusState.Unfocused;
 
@@ -2025,7 +2040,8 @@ public sealed partial class MainWindow : Window
             actionEnabled: enabled,
             secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),
             actionMade: made,
-            facts: backup.PaneRowsFor(Workspace.ClassNounOf(backup.CourseCode))));
+            facts: backup.PaneRowsFor(Workspace.ClassNounOf(backup.CourseCode)),
+            lineUnderTheFacts: MaterialsHolds.RestoreLine(Sidebar.MaterialsHoldOf(backup.CourseCode), backup.CourseCode)));
     }
 
     /// <summary>One backup as rows (ruling 200, page nine 6a): each label beside its value, the values lined up.</summary>
@@ -2052,16 +2068,24 @@ public sealed partial class MainWindow : Window
     /// <summary>Whether a backup's pane draws its Restore… enabled: no question or zip, and no Rename folder of its course.</summary>
     private bool BackupRestoreEnabled(BackupItem backup)
     {
-        bool enabled = !Sidebar.RestoreWaits(backup.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Backup, backup.CourseCode);
+        bool enabled = !Sidebar.RestoreWaits(backup.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Backup, backup.CourseCode) && Sidebar.MaterialsHoldOf(backup.CourseCode) == MaterialsHold.None;
         return enabled;
     }
 
     /// <summary>Whether an archive's pane draws its Restore enabled: nothing under way that a restore of its course waits for (#1162).</summary>
     private bool ArchivedRestoreEnabled(ArchivedItem item)
     {
-        bool archivedEnabled = !CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses) && !Sidebar.RestoreWaits(item.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode);
+        bool archivedEnabled = !CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses) && !Sidebar.RestoreWaits(item.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode) && MaterialsHolds.OnRestoring(item, Workspace.Courses) == MaterialsHold.None;
         return archivedEnabled;
     }
+
+    /// <summary>What a backup's or an archived course's page says of the materials (#1257), or null where neither is shown.</summary>
+    private MaterialsHold? MaterialsHoldOfThePane() => Workspace.Selection switch
+    {
+        SidebarSelection.BackupEntry(var id) when Workspace.BackupItems.FirstOrDefault(b => b.Id == id) is { } backup => Sidebar.MaterialsHoldOf(backup.CourseCode),
+        SidebarSelection.ArchivedEntry(var id) when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == id) is { } item => MaterialsHolds.OnRestoring(item, Workspace.Courses),
+        _ => null,
+    };
 
     /// <summary>
     /// Whether the backup or archived pane on show would now draw its
@@ -2072,6 +2096,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private bool RestorePaneIsStale()
     {
+        if (MaterialsHoldOfThePane() is { } hold && hold != _restorePaneHold) return true;
         bool enabled;
         switch (Workspace.Selection)
         {
@@ -2111,6 +2136,7 @@ public sealed partial class MainWindow : Window
             _restoreFocus = old.FocusState;
         }
         _restorePaneButton = null;
+        _restorePaneHold = MaterialsHoldOfThePane() ?? MaterialsHold.None;
         DetailHost.Content = drawn(made => _restorePaneButton = made);
         if (enabled && _restoreFocus != FocusState.Unfocused && _restorePaneButton is { } restore)
         {
@@ -2145,7 +2171,7 @@ public sealed partial class MainWindow : Window
     private UIElement EmptyState(string title, string description, string? actionLabel, Action? action,
                                         string? secondLabel = null, Action? secondAction = null,
                                         bool actionEnabled = true, Action<Button>? actionMade = null, bool secondEnabled = true,
-                                        IReadOnlyList<(string Label, string Value)>? facts = null)
+                                        IReadOnlyList<(string Label, string Value)>? facts = null, string? lineUnderTheFacts = null)
     {
         var panel = new StackPanel
         {
@@ -2164,6 +2190,12 @@ public sealed partial class MainWindow : Window
         if (facts is not null)
         {
             panel.Children.Add(FactRows(facts));
+            if (lineUnderTheFacts is not null)
+            {
+                var line = new TextBlock { Text = lineUnderTheFacts, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Opacity = 0.7 };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(line, "backupMaterialsLine");
+                panel.Children.Add(line);
+            }
         }
         else
         {

@@ -513,6 +513,9 @@ public sealed partial class SidebarPane : UserControl
         // back what was removed (#827). The list keeps the keyboard, as in File Explorer.
         if (!isEnabled && RemoveButton.FocusState != FocusState.Unfocused) GiveTheListTheKeyboard();
         RemoveButton.IsEnabled = isEnabled;
+        string? reason = WhyTheMaterialsKeepTheSelection();
+        ToolTipService.SetToolTip(RemoveFrame, reason ?? "Remove the selected course, section, or group");
+        AutomationProperties.SetHelpText(RemoveButton, reason ?? "");   // read aloud, unlike a tooltip
     }
 
     /// <summary>The keyboard to the list itself, which gives it to the row that last had it.</summary>
@@ -970,7 +973,7 @@ public sealed partial class SidebarPane : UserControl
         ReadsAgainWhileOpen(menu, () =>
         {
             int count = list.SelectedItems.Count;
-            restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);
+            restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode) && MaterialsHoldOf(one.CourseCode) == MaterialsHold.None;
             showItem.IsEnabled = count > 0 && TheFoldersDriveIsThere;
             deleteItem.IsEnabled = count > 0 && TheFoldersDriveIsThere;
         });
@@ -1528,7 +1531,8 @@ public sealed partial class SidebarPane : UserControl
         menu.Items.Add(restoreItem);
         // Read as the menu opens (row 104's lesson): greyed while a Restore… question is being asked or the course is being zipped.
         // And while a Rename folder of the course is under way (#899 W8b-19b1, the mac's restoreOfABackupWaits).
-        ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RestoreWaits(item.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, item.CourseCode));
+        ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RestoreWaits(item.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, item.CourseCode)
+            && MaterialsHoldOf(item.CourseCode) == MaterialsHold.None);
         var import = MenuItem(ReferenceImport.ImportForReferenceMenuItem, Glyphs.Library, Selecting(row, () => _ = ImportFromAZip(item.FilePath)));
         var show = MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath)));
         var delete = MenuItem(BackupDeleteWording.DeleteBackupsCommand(1), Glyphs.Remove, Selecting(row, () => DeleteBackup(item)));
@@ -1941,6 +1945,7 @@ public sealed partial class SidebarPane : UserControl
         // for a section whose course is not in the sidebar (#1162).
         ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode)
             && !RestoreWaits(item.CourseCode)
+            && MaterialsHolds.OnRestoring(item, Workspace.Courses) == MaterialsHold.None
             && !CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses));
         // A section's archive holds no course.
         if (item.SectionNumber is null)
@@ -2302,6 +2307,39 @@ public sealed partial class SidebarPane : UserControl
         // Nor from a drive that is not connected (#1068, ruling 225.5).
         if (!TheFoldersDriveIsThere) return true;
         return WorkLease.IsHeld(folder, courseCode, WorkLease.Copying) || IsZipping(folder, courseCode);
+    }
+
+    /// <summary>Why the course cannot be copied now, as the last look found it (#1257); none for one that is not in the sidebar.</summary>
+    internal MaterialsHold MaterialsHoldOf(string courseCode)
+    {
+        foreach (Course course in Workspace.Courses)
+            if (string.Equals(course.Code, courseCode, StringComparison.OrdinalIgnoreCase)) return MaterialsHolds.Of(course.DirectoryPath);
+        return MaterialsHold.None;
+    }
+
+    /// <summary>
+    /// Why − is greyed when a course's materials are the reason (the mac's
+    /// <c>removeButtonHelp</c>): the selected course, a course whose only
+    /// section is selected, or the first such course of a group. Null otherwise.
+    /// </summary>
+    private string? WhyTheMaterialsKeepTheSelection()
+    {
+        if (ReferenceGroupOnScreen(Workspace.Selection)?.Place is ReferenceShelf.Place.Made made)
+        {
+            foreach (Course held in ReferenceGroupActions.CoursesIn(made.Id, Workspace.Courses, ShelfNow().Arrangement, Today))
+                if (MaterialsHolds.RemoveButtonHelp(MaterialsHoldOf(held.Code), ReferenceCourse.ShownCode(held)) is { } reason) return reason;
+            return null;
+        }
+        (string? code, int? section) = Workspace.Selection switch
+        {
+            SidebarSelection.CourseItem(var c) => (c, (int?)null),
+            SidebarSelection.SectionItem(var c, var number) => (c, number),
+            _ => ((string?)null, (int?)null),
+        };
+        if (code is null || Workspace.Courses.FirstOrDefault(c => c.Code == code) is not { } course) return null;
+        // One of several sections is archived alone, without the materials.
+        if (CourseRemoval.Of(course, section).SectionNumber is not null) return null;
+        return MaterialsHolds.RemoveButtonHelp(MaterialsHolds.Of(course.DirectoryPath), ReferenceCourse.ShownCode(course));
     }
 
     /// <summary>

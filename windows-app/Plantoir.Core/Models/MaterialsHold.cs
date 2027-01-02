@@ -34,6 +34,49 @@ public static class MaterialsHolds
     public static MaterialsHold Of(string courseDirectory, DiskLooks<MaterialsHold> looks) =>
         looks.Answer(courseDirectory) ?? MaterialsHold.None;
 
+    /// <summary>
+    /// Whether an archive is known to hold a course kept for reference, by the
+    /// zip's path: one comes back beside the course that is there, which is not
+    /// copied then. A zip never changes, so each is opened once, and never
+    /// while a page or a menu is drawn.
+    /// </summary>
+    public static DiskLooks<bool> ReferenceArchives { get; } = new(
+        path => CourseRestorer.IsKeptForReference(new ArchivedItem("", null, default, path)), whenItCannotBeAsked: false);
+
+    /// <summary>
+    /// Has the materials of every course looked at again, and returns at once:
+    /// when the courses are read (after every Undo too), when a window comes to
+    /// the front, and when a drive comes or goes (<c>greyed.whenItIsLookedAt</c>).
+    /// </summary>
+    public static void LookAtAll(IReadOnlyList<Course> courses, IReadOnlyList<ArchivedItem> archives)
+    {
+        foreach (Course course in courses) LookAt(course.DirectoryPath);
+        foreach (ArchivedItem item in archives)
+            if (CourseItMayReplace(item, courses) is not null && ReferenceArchives.Answer(item.FilePath) is null)
+                _ = ReferenceArchives.Look(item.FilePath);
+    }
+
+    /// <summary>
+    /// The course a Restore of this archive would take the place of, as far as
+    /// it can be told without the zip (the mac's <c>courseItMayReplace</c>): a
+    /// whole course's, with its code, and not kept for reference.
+    /// </summary>
+    internal static Course? CourseItMayReplace(ArchivedItem item, IReadOnlyList<Course> courses)
+    {
+        if (item.SectionNumber is not null) return null;
+        Course? there = courses.FirstOrDefault(course => string.Equals(course.Code, item.CourseCode, StringComparison.OrdinalIgnoreCase));
+        return there is null || ReferenceCourse.IsKeptForReference(there) ? null : there;
+    }
+
+    /// <summary>Why this archive cannot come back now: the course it replaces is archived first. None for one that comes back beside it, or alone.</summary>
+    public static MaterialsHold OnRestoring(ArchivedItem item, IReadOnlyList<Course> courses) =>
+        OnRestoring(item, courses, Looks, ReferenceArchives);
+
+    internal static MaterialsHold OnRestoring(ArchivedItem item, IReadOnlyList<Course> courses, DiskLooks<MaterialsHold> looks, DiskLooks<bool> referenceArchives) =>
+        CourseItMayReplace(item, courses) is { } replaced && referenceArchives.Answer(item.FilePath) != true
+            ? Of(replaced.DirectoryPath, looks)
+            : MaterialsHold.None;
+
     /// <summary>Has a course's materials looked at again, and returns at once.</summary>
     public static void LookAt(string courseDirectory) => _ = Looks.Look(courseDirectory);
 
@@ -67,6 +110,30 @@ public static class MaterialsHolds
     {
         MaterialsHold.DriveIsNotConnected => CourseSettingsWording.MaterialsFolderDriveAway(course),
         MaterialsHold.HoldsTheCourses => CourseSettingsWording.MaterialsFolderHasTheCourses(course),
+        _ => null,
+    };
+
+    // course-management.json → backups.materials.wording.greyed
+    internal const string RemoveButtonDriveAwayTemplate = "{CODE}’s materials are on a drive that is not connected";
+    internal const string RemoveButtonHoldsTheCoursesTemplate = "{CODE}’s materials folder has your courses in it";
+    internal const string RestoreLineDriveAwayTemplate =
+        "{CODE}’s materials are on a drive that is not connected. Connect it, or choose another folder beside Materials for {CODE}, then restore.";
+    internal const string RestoreLineHoldsTheCoursesTemplate =
+        "{CODE}’s materials folder has your courses in it. Choose another folder beside Materials for {CODE} and move the materials into it, then restore.";
+
+    /// <summary>What the sidebar's greyed remove button says under the pointer, or null.</summary>
+    public static string? RemoveButtonHelp(MaterialsHold hold, string course) => hold switch
+    {
+        MaterialsHold.DriveIsNotConnected => RemoveButtonDriveAwayTemplate.Replace("{CODE}", course),
+        MaterialsHold.HoldsTheCourses => RemoveButtonHoldsTheCoursesTemplate.Replace("{CODE}", course),
+        _ => null,
+    };
+
+    /// <summary>The line on the page of a backup or an archive whose Restore is greyed, or null.</summary>
+    public static string? RestoreLine(MaterialsHold hold, string course) => hold switch
+    {
+        MaterialsHold.DriveIsNotConnected => RestoreLineDriveAwayTemplate.Replace("{CODE}", course),
+        MaterialsHold.HoldsTheCourses => RestoreLineHoldsTheCoursesTemplate.Replace("{CODE}", course),
         _ => null,
     };
 }

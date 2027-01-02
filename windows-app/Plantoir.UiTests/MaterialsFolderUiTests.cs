@@ -70,6 +70,28 @@ public class MaterialsFolderUiTests
         Assert.True(Soon(() => Line(app) is null), "a line is still under a folder that is there");
     }
 
+    /// <summary>A materials folder that holds the courses, as an assistant can have recorded: − is greyed and says why, until another folder is chosen.</summary>
+    [UiFact]
+    public void RemoveIsGreyedWithItsReasonWhileTheMaterialsCannotBeCopied()
+    {
+        using var app = new DrivenApp(courses =>
+        {
+            WriteTheCourse(courses);
+            string record = new JsonObject { ["folder"] = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(courses)) }.ToJsonString();
+            File.WriteAllText(MaterialsFolder.FilePath(Path.Combine(courses, Code)), record);
+        });
+        app.SelectCourse(Code);
+        AutomationElement Minus() => app.Find("removeSelectedButton", "the − button");
+        string Help() => Minus().Properties.HelpText.ValueOrDefault ?? "";
+        string reason = MaterialsHolds.RemoveButtonHelp(MaterialsHold.HoldsTheCourses, Code)!;
+        Assert.True(Soon(() => !Minus().IsEnabled && Help() == reason), "− is not greyed with its reason");
+
+        string chosen = Directory.CreateDirectory(Path.Combine(app.WorkspacePath, "Paper")).FullName;
+        app.Find("materialsFolderChooseButton", "Choose… beside Materials").AsButton().Invoke();
+        EndToEnd.ChooseInFolderPicker(app, chosen);
+        Assert.True(Soon(() => Minus().IsEnabled && Help().Length == 0), "− did not come back with the folder chosen");
+    }
+
     private static void PressSelectFolder(AutomationElement picker, string folder)
     {
         var box = picker.FindFirstDescendant(cf => cf.ByAutomationId("1152").And(cf.ByControlType(ControlType.Edit)))!;

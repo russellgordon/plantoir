@@ -125,7 +125,7 @@ public sealed class FolderRenameButtonsTests : IDisposable
     public void TheBackupPanesRestoreIsDisabledWhileTheCourseIsRenamingAFolder()
     {
         string window = ViewSource("MainWindow.xaml.cs");
-        Assert.Contains("bool enabled = !Sidebar.RestoreWaits(backup.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Backup, backup.CourseCode);", window);
+        Assert.Contains("bool enabled = !Sidebar.RestoreWaits(backup.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Backup, backup.CourseCode) && Sidebar.MaterialsHoldOf(backup.CourseCode) == MaterialsHold.None;", window);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class FolderRenameButtonsTests : IDisposable
     {
         string window = ViewSource("MainWindow.xaml.cs");
         // Drawn through ShowRestorePane since 19b3, so its focus is carried as the backup pane's.
-        Assert.Contains("bool archivedEnabled = !CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses) && !Sidebar.RestoreWaits(item.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode);", window);
+        Assert.Contains("bool archivedEnabled = !CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses) && !Sidebar.RestoreWaits(item.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode) && MaterialsHolds.OnRestoring(item, Workspace.Courses) == MaterialsHold.None;", window);
         Assert.Matches(@"""Restore"", \(\) => Sidebar\.RestoreArchived\(item\),[\s\S]{0,400}?BackupDeleteWording\.DeleteArchiveTitle, \(\) => Sidebar\.DeleteArchive\(item\),\s*actionEnabled: archivedEnabled,", window);
     }
 
@@ -142,7 +142,7 @@ public sealed class FolderRenameButtonsTests : IDisposable
     {
         string sidebar = ViewSource("Views", "SidebarPane.xaml.cs");
         // And while a copy of the course is made or a question asked (RestoreWaits, 873-9b; 873-9d1 scope 3).
-        Assert.Contains("restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);", sidebar);
+        Assert.Contains("restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode) && MaterialsHoldOf(one.CourseCode) == MaterialsHold.None;", sidebar);
         Assert.DoesNotContain("restoreItem.IsEnabled = count == 1;", sidebar);
     }
 

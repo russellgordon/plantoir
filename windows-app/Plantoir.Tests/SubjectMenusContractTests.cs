@@ -193,6 +193,8 @@ public class SubjectMenusContractTests
             StructuralHold = Flag("structuralHold"),
             Busy = Flag("busy"),
             Copying = Flag("copying"),
+            MaterialsHeld = Flag("materialsHeld"),
+            IsTheOnlySection = Flag("isTheOnlySection"),
             Deploying = Flag("deploying"),
             SectionDeploying = Flag("sectionDeploying"),
             FolderRenameUnderWay = Flag("folderRenameUnderWay"),

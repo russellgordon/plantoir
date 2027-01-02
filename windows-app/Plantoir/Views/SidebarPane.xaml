@@ -168,13 +168,18 @@
                     AutomationProperties.AutomationId="addCourseButton">
                 <FontIcon Glyph="&#xE710;" FontSize="14" />
             </Button>
-            <Button x:Name="RemoveButton" Grid.Column="1" MinWidth="30" MinHeight="28" Padding="0"
-                    Background="Transparent" BorderThickness="0" Click="Remove_Click" IsEnabled="False"
-                    ToolTipService.ToolTip="Remove the selected course, section, or group"
-                    AutomationProperties.Name="Remove the selected course, section, or group"
-                    AutomationProperties.AutomationId="removeSelectedButton">
-                <FontIcon Glyph="&#xE738;" FontSize="14" />
-            </Button>
+            <!-- The tooltip is the frame's, as Deploy's is: a greyed button opens
+                 none (#1017), and this one says why when a course's materials
+                 are the reason (#1257). -->
+            <Border x:Name="RemoveFrame" Grid.Column="1" Background="Transparent"
+                    ToolTipService.ToolTip="Remove the selected course, section, or group">
+                <Button x:Name="RemoveButton" MinWidth="30" MinHeight="28" Padding="0"
+                        Background="Transparent" BorderThickness="0" Click="Remove_Click" IsEnabled="False"
+                        AutomationProperties.Name="Remove the selected course, section, or group"
+                        AutomationProperties.AutomationId="removeSelectedButton">
+                    <FontIcon Glyph="&#xE738;" FontSize="14" />
+                </Button>
+            </Border>
             <TextBox x:Name="FilterBox" Grid.Column="2" PlaceholderText="Filter" Margin="6,0,0,0"
                      VerticalAlignment="Center" TextChanged="Filter_TextChanged"
                      AutomationProperties.AutomationId="courseFilterField"

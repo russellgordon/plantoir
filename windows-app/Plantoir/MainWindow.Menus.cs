@@ -713,9 +713,14 @@ public sealed partial class MainWindow
                                  // #1162: a copy of the archived row's course being made in this app.
                                  || (row == Row.Archived && SidebarPane.IsZipping(folder, heldCode))
                                  // Ruling 213 number 1: an archived section with no course in the sidebar to go into.
-                                 || (archived is not null && CourseActivity.ASectionWithoutItsCourse(archived, Workspace.Courses))),
+                                 || (archived is not null && CourseActivity.ASectionWithoutItsCourse(archived, Workspace.Courses))
+                                 // #1257: the course that is there is archived first, and its materials cannot be copied.
+                                 || (backup is not null && Sidebar.MaterialsHoldOf(backup.CourseCode) != MaterialsHold.None)
+                                 || (archived is not null && MaterialsHolds.OnRestoring(archived, Workspace.Courses) != MaterialsHold.None)),
             Busy = folder is not null && course is not null && CourseActivity.IsPreviewingOrPublishing(folder, course.Code),
             Copying = copying,
+            MaterialsHeld = course is not null && MaterialsHolds.Of(course.DirectoryPath) != MaterialsHold.None,
+            IsTheOnlySection = course is not null && sectionNumber is not null && course.SectionNumbers.Count <= 1,
             Deploying = folder is not null && course is not null && CourseActivity.IsBeingDeployed(folder, course.Code),
             // Rebuild Preview waits for what its own section's Preview waits for (ruling 209.19).
             SectionDeploying = folder is not null && course is not null && sectionNumber is int deployedIn

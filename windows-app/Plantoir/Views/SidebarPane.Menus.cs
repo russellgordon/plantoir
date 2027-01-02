@@ -374,6 +374,7 @@ public sealed partial class SidebarPane
             CourseActivity.AssistChanged -= Changed;
             Plantoir.Core.Assist.LeaseWatcher.Changed -= Changed;
             WorkingFolderDrive.Looks.Changed -= Changed;
+            MaterialsHolds.Looks.Changed -= Changed;
             CourseActivity.UndoHoldsChanged -= Changed;
             CopyMarkChanged -= Changed;
             _openMenusStopListening.Remove(menu);
@@ -390,6 +391,7 @@ public sealed partial class SidebarPane
                 CourseActivity.AssistChanged += Changed;
                 Plantoir.Core.Assist.LeaseWatcher.Changed += Changed;
                 WorkingFolderDrive.Looks.Changed += Changed;   // #1068: the folder's drive gone or back
+                MaterialsHolds.Looks.Changed += Changed;   // #1257: a materials folder's
                 // #949 E3: an Undo of this copy beginning or ending (E2b's leftover).
                 CourseActivity.UndoHoldsChanged += Changed;
                 CopyMarkChanged += Changed;   // a copy of a course beginning or ending: Back Up Now waits for it

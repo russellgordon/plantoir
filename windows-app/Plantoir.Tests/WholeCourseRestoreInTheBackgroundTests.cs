@@ -257,7 +257,7 @@ public sealed class WholeCourseRestoreInTheBackgroundTests : IDisposable
     [Fact]
     public void AllBackupsRestoreReadsRestoreWaits()
     {
-        Assert.Contains("restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode);", Sidebar());
+        Assert.Contains("restoreItem.IsEnabled = Chosen() is [var one] && !RestoreWaits(one.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, one.CourseCode) && MaterialsHoldOf(one.CourseCode) == MaterialsHold.None;", Sidebar());
     }
 
     /// <summary>

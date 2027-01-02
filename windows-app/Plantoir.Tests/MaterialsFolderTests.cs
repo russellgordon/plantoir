@@ -222,6 +222,57 @@ public sealed class MaterialsFolderTests : IDisposable
         Assert.Equal(MaterialsHold.None, MaterialsHolds.Of(directory, looks));
     }
 
+    // ---- What is greyed, and why ------------------------------------------------------------
+
+    private static JsonNode GreyedWords => ContractLoader.LoadJson("course-management.json")["backups"]!["materials"]!["wording"]!["greyed"]!;
+
+    [Fact]
+    public void TheReasonsInPlaceAreTheContracts()
+    {
+        foreach (var (hold, key) in new[] { (MaterialsHold.DriveIsNotConnected, "driveIsNotConnected"), (MaterialsHold.HoldsTheCourses, "holdsTheCourses") })
+        {
+            Assert.Equal(GreyedWords["removeButton"]![key]!.ToString().Replace("{CODE}", "ICS3U"), MaterialsHolds.RemoveButtonHelp(hold, "ICS3U"));
+            Assert.Equal(GreyedWords["restoreLine"]![key]!.ToString().Replace("{CODE}", "ICS3U"), MaterialsHolds.RestoreLine(hold, "ICS3U"));
+        }
+        Assert.Equal(2, GreyedWords["removeButton"]!.AsObject().Count);
+        Assert.Equal(2, GreyedWords["restoreLine"]!.AsObject().Count);
+        Assert.Null(MaterialsHolds.RemoveButtonHelp(MaterialsHold.None, "ICS3U"));
+        Assert.Null(MaterialsHolds.RestoreLine(MaterialsHold.None, "ICS3U"));
+    }
+
+    [Fact]
+    public async Task ARestoreWaitsOnlyForTheMaterialsOfTheCourseItReplaces()
+    {
+        Course there = CourseAt(CourseDirectory());
+        var looks = new DiskLooks<MaterialsHold>(_ => MaterialsHold.DriveIsNotConnected, whenItCannotBeAsked: MaterialsHold.None);
+        var kept = new DiskLooks<bool>(path => path.EndsWith("kept.zip", StringComparison.Ordinal), whenItCannotBeAsked: false);
+        await looks.Look(there.DirectoryPath);
+        await kept.Look("kept.zip");
+        MaterialsHold On(string code, int? section, string zip) =>
+            MaterialsHolds.OnRestoring(new ArchivedItem(code, section, default, zip), [there], looks, kept);
+        Assert.Equal(MaterialsHold.DriveIsNotConnected, On("ICS3U", null, "a.zip"));
+        Assert.Equal(MaterialsHold.DriveIsNotConnected, On("ics3u", null, "a.zip"));
+        Assert.Equal(MaterialsHold.None, On("ICS3U", 1, "a.zip"));       // a section's archive holds no materials
+        Assert.Equal(MaterialsHold.None, On("ICS4U", null, "a.zip"));    // nothing is replaced
+        Assert.Equal(MaterialsHold.None, On("ICS3U", null, "kept.zip")); // it comes back beside the course
+    }
+
+    /// <summary>Every moment <c>greyed.whenItIsLookedAt</c> names that is not the row's own, and what hears the answer.</summary>
+    [Fact]
+    public void TheMaterialsAreLookedAtWhenTheContractSaysAndTheWindowHearsIt()
+    {
+        string app = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir");
+        string window = File.ReadAllText(Path.Combine(app, "MainWindow.xaml.cs"));
+        Assert.Equal(2, window.Split("MaterialsHolds.LookAtAll(Workspace.Courses, Workspace.ArchivedItems);").Length - 1);   // in front; a drive
+        Assert.Contains("MaterialsHolds.LookAtAll(Courses, ArchivedItems);", File.ReadAllText(Path.Combine(app, "ViewModels", "WorkspaceViewModel.cs")));
+        foreach (string heard in new[] { "Looks", "ReferenceArchives" })
+            foreach (string hearer in new[] { "ActivityChanged", "RestorePaneChanged" })
+            {
+                Assert.Contains($"MaterialsHolds.{heard}.Changed += {hearer};", window);
+                Assert.Contains($"MaterialsHolds.{heard}.Changed -= {hearer};", window);
+            }
+    }
+
     // ---- The chooser -------------------------------------------------------------------------
 
     [Fact]
