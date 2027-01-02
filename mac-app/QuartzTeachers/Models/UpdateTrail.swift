@@ -144,6 +144,9 @@ nonisolated enum UpdateTrail {
     /// nil. Reads and then REWRITES the two keys, so a second call on the
     /// same launch says nothing.
     static func appUpdatedLine(current: String, defaults: UserDefaults) -> String? {
+        if !PlantoirDefaults.mayChange(defaults) {
+            return nil
+        }
         let previous: String? = defaults.string(forKey: lastLaunchedVersionKey)
         let installing: String? = defaults.string(forKey: installingVersionKey)
         defaults.set(current, forKey: lastLaunchedVersionKey)

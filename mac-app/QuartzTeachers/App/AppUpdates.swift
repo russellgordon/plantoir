@@ -606,6 +606,9 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
             return
         }
         skippedVersionsToRestore = nil
+        if !PlantoirDefaults.mayChange(defaults) {
+            return
+        }
         for (key, value) in saved {
             if let value {
                 defaults.set(value, forKey: key)
@@ -642,6 +645,9 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
             .updateInstalling,
             UpdateTrail.installingLine(from: AppUpdates.runningVersion, to: version, moment: moment)
         )
+        if !PlantoirDefaults.mayChange(defaults) {
+            return
+        }
         if let versionInHand {
             defaults.set(versionInHand, forKey: UpdateTrail.installingVersionKey)
         }

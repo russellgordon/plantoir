@@ -85,6 +85,9 @@ nonisolated enum DeployedFolderAddress {
 
     /// Remembers the port a folder is shown at.
     static func remember(port: Int, forCanonicalPath path: String, defaults: UserDefaults) {
+        if !PlantoirDefaults.mayChange(defaults) {
+            return
+        }
         var ports: [String: Any] = defaults.dictionary(forKey: preferenceKey) ?? [:]
         ports[path] = port
         defaults.set(ports, forKey: preferenceKey)

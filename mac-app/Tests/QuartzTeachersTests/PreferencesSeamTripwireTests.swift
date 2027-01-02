@@ -67,6 +67,10 @@ final class PreferencesSeamTripwireTests: XCTestCase {
         "AppSettings()",
         "AppSettings.shared",
         "UndoAppPreferences()",
+        // Two views that keep a setting in an `@AppStorage`, which nothing
+        // can refuse, so no test may draw them as they are.
+        "AssistWindowView(",
+        "AssistPromptShelfView(",
     ]
 
     /// Where a test may, by file and needle. None of them writes to the
@@ -209,6 +213,12 @@ final class PreferencesSeamTripwireTests: XCTestCase {
             "Models/AssistWindowPlacement.swift": 1,
             "Models/LockedPagesNote.swift": 2,
             "Models/Undo/UndoOpKinds.swift": 2,
+            "App/AppUpdates.swift": 3,
+            "App/UpdateReminders.swift": 2,
+            "Models/UpdateTrail.swift": 2,
+            "Models/Tips/TipsModel.swift": 7,
+            "Models/DeployedFolder/DeployedFolderAddress.swift": 1,
+            "Views/Settings/DeployingSettingsView.swift": 1,
         ]
         for (path, expectedCount) in files {
             let contents: String = try String(contentsOf: productFolder.appendingPathComponent(path), encoding: .utf8)
@@ -249,6 +259,33 @@ final class PreferencesSeamTripwireTests: XCTestCase {
         XCTAssertEqual(lookups(in: "AppSettings(store: .theApps)"), [".theApps"])
         XCTAssertEqual(lookups(in: "AppSettings(store: TestDefaults.makeStore())"), [])
         XCTAssertEqual(lookups(in: "let s = makeAppSettings()"), [])
+    }
+
+    func testTheScanSeesAViewThatStoresASettingItself() {
+        XCTAssertEqual(lookups(in: "ScreenUnderTest(showing: AssistWindowView(session: session))"), ["AssistWindowView("])
+        XCTAssertEqual(lookups(in: "let shelf = AssistPromptShelfView(\n    course: course\n)"), ["AssistPromptShelfView("])
+    }
+
+    /// The reader itself: a change with no refusal before it in its own
+    /// function is named, whichever name the store has.
+    func testAChangeWithNoRefusalIsNamed() {
+        let source: String = """
+        static func select(_ pane: Pane, in store: UserDefaults) {
+            store.set(pane.rawValue, forKey: key)
+        }
+        static func remember(_ port: Int, defaults: UserDefaults) {
+            if !PlantoirDefaults.mayChange(defaults) {
+                return
+            }
+            defaults.set(port, forKey: key)
+        }
+        static func forget(defaults: UserDefaults) {
+            defaults.removeObject(forKey: key)
+        }
+        """
+        let changes: (count: Int, unguarded: [Int]) = PreferencesSeamTripwireTests.changesToAStore(in: source)
+        XCTAssertEqual(changes.count, 3)
+        XCTAssertEqual(changes.unguarded, [2, 11])
     }
 
     func testTheScanSeesAStoreMadeWithNoName() {
@@ -524,7 +561,18 @@ final class PreferencesSeamTripwireTests: XCTestCase {
         return wasGivenOne
     }
 
-    /// Every line that changes a `defaults` store, counted, and those with no
+    /// Whether a line changes a store held as `defaults` or `store`, the two
+    /// names these files give one.
+    private static func makesAChange(_ code: String) -> Bool {
+        for change in ["defaults.set(", "defaults.removeObject(", "store.set(", "store.removeObject("] {
+            if code.contains(change) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Every line that changes a store, counted, and those with no
     /// refusal between them and the start of their function.
     static func changesToAStore(in contents: String) -> (count: Int, unguarded: [Int]) {
         var isGuarded: Bool = false
@@ -537,10 +585,10 @@ final class PreferencesSeamTripwireTests: XCTestCase {
             if code.contains("func ") || code.contains("didSet {") || code.contains("init(") {
                 isGuarded = false
             }
-            if code.contains("PlantoirDefaults.mayChange(defaults)") || code.contains("canRemember {") {
+            if code.contains("PlantoirDefaults.mayChange(") || code.contains("canRemember {") {
                 isGuarded = true
             }
-            if code.contains("defaults.set(") || code.contains("defaults.removeObject(") {
+            if makesAChange(code) {
                 count += 1
                 if !isGuarded {
                     unguarded.append(lineNumber)

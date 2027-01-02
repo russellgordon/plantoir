@@ -20654,8 +20654,11 @@ Three more things hold it. `AppUpdates(defaults:)` has no default store, because
 every run, and nothing in the test said so. A store named any other way than by
 `TestDefaults` stops the run where it is opened
 (`PlantoirDefaults.isKeptApart(suiteName:)`, `TestDefaults.isOneOfThisRuns(_:)`).
-And the models a test can reach while they hold the app's own store refuse to
-change it under the suite (`PlantoirDefaults.mayChange(_:)`).
+And the app's own code refuses to change the app's own store under the suite
+(`PlantoirDefaults.mayChange(_:)`, or a model's own `canRemember`) in every file
+`testEveryChangeToTheAppsStoreIsRefusedUnderTheSuite` lists. Two views cannot
+refuse, because they keep a setting in an `@AppStorage`: `AssistWindowView` and
+`AssistPromptShelfView`. The scan is red for a test that makes either.
 
 What is left: some tests still READ the app's store (the `.shared` rows of
 `testAllowances`, and a `WorkspaceModel()` given no store), and AppKit still

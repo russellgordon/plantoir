@@ -56,6 +56,9 @@ final class UpdateReminders {
     func noteOffered(version: String, shownAtOnce: Bool) {
         pendingVersion = version
         pendingOfferWasHeld = !shownAtOnce
+        if !PlantoirDefaults.mayChange(defaults) {
+            return
+        }
         defaults.set(version, forKey: UpdateReminders.pendingOfferKey)
     }
 
@@ -157,6 +160,9 @@ final class UpdateReminders {
     private func clear() {
         pendingVersion = nil
         pendingOfferWasHeld = false
+        if !PlantoirDefaults.mayChange(defaults) {
+            return
+        }
         defaults.removeObject(forKey: UpdateReminders.pendingOfferKey)
     }
 }

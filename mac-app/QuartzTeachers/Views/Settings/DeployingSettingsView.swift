@@ -343,6 +343,9 @@ nonisolated enum SettingsPane: String, CaseIterable, Sendable {
     /// — and at once, if it is already open (it reads the same key).
     /// A test hands in a store of its own (#1270).
     @MainActor static func select(_ pane: SettingsPane, in store: UserDefaults = PlantoirDefaults.shared) {
+        if !PlantoirDefaults.mayChange(store) {
+            return
+        }
         store.set(pane.rawValue, forKey: SettingsPane.storageKey)
     }
 }
