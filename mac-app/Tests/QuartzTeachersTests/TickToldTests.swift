@@ -46,22 +46,16 @@ final class TickToldTests: XCTestCase {
 
     /// Each row's box is named for its row: the kind and the page, and where
     /// another row has both the same, the whole place and what is wrong, as
-    /// Windows' boxes are (`RowsWithTheSameShortNameAreToldApart`).
+    /// Windows' boxes are: the contract's first case (`spokenNames`), drawn.
     func testEachProblemsBoxIsNamedForItsRow() throws {
         try showProblems()
-        let expected: [String: [String]] = [
-            "problemTick-a": ["Include: GeoGebra sketch, Unit 1/Circles, sketch 1, Did not open on the website"],
-            "problemTick-b": ["Include: GeoGebra sketch, Unit 1/Circles, sketch 2, Did not open on the website"],
-            "problemTick-c": ["Include: Self-check question, Unit 1/Quiz"],
-            // Two kinds with one label, on one page.
-            "problemTick-d": ["Include: Self-check question, Unit 2/Quiz, line 3, No right answer marked, line 3"],
-            "problemTick-e": ["Include: Self-check question, Unit 2/Quiz, line 9, Reads differently, line 9"],
-            // On no page, and called the same: what went wrong names the file.
-            "problemTick-f": ["Include: File too large, Whole section, Too large for Cloudflare Pages, “one.mp4” is too large."],
-            "problemTick-g": ["Include: File too large, Whole section, Too large for Cloudflare Pages, “two.mp4” is too large."],
-            "problemTick-h": ["Include: Video, Unit 1/Lesson, video 1, Did not load on the website"],
-            "problemTick-i": ["Include: Video, Unit 1/Lesson, video 2, Did not load on the website"],
-        ]
+        var expected: [String: [String]] = [:]
+        for row in try TickToldTests.rowsOfTheContract() {
+            let id: String = try XCTUnwrap(row["id"] as? String)
+            let boxName: String = try XCTUnwrap(row["boxName"] as? String)
+            expected["problemTick-\(id)"] = ["Include: \(boxName)"]
+        }
+        XCTAssertEqual(expected.count, 9)
         let window: NSWindow = try XCTUnwrap(host?.window)
         let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: window.title)
         for (identifier, names) in expected {
@@ -263,28 +257,26 @@ final class TickToldTests: XCTestCase {
         show(view, size: NSSize(width: 1100, height: 700))
     }
 
+    /// The rows of the contract's first case of `sectionProblems.spokenNames`,
+    /// called a to i in its order.
+    static func rowsOfTheContract() throws -> [[String: Any]] {
+        let problems: [String: Any] = try SharedRulesContractTests.section("sectionProblems")
+        let rule: [String: Any] = try XCTUnwrap(problems["spokenNames"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        var rows: [[String: Any]] = try XCTUnwrap(cases.first?["rows"] as? [[String: Any]])
+        let ids: [String] = ["a", "b", "c", "d", "e", "f", "g", "h", "i"]
+        XCTAssertEqual(rows.count, ids.count)
+        for index in rows.indices where index < ids.count {
+            rows[index]["id"] = ids[index]
+            rows[index]["whatToDo"] = "Do \(ids[index])."
+            rows[index]["firstSeen"] = "2026-11-01T13:00:00Z"
+        }
+        return rows
+    }
+
     /// Two rows of one kind on one page with one short name, and one alone.
     static func record() throws -> SectionProblemsRecord {
-        let rows: [[String: Any]] = [
-            ["id": "a", "kind": "sketchNotOpenOnTheWebsite", "page": "Unit 1/Circles", "name": "Did not open on the website",
-             "place": "Unit 1/Circles, sketch 1", "whatWentWrong": "Wrong a.", "whatToDo": "Do a.", "firstSeen": "2026-11-01T13:00:00Z"],
-            ["id": "b", "kind": "sketchNotOpenOnTheWebsite", "page": "Unit 1/Circles", "name": "Did not open on the website",
-             "place": "Unit 1/Circles, sketch 2", "whatWentWrong": "Wrong b.", "whatToDo": "Do b.", "firstSeen": "2026-11-01T13:00:00Z"],
-            ["id": "c", "kind": "quizzesNotReady", "page": "Unit 1/Quiz", "name": "No right answer marked, line 2",
-             "place": "Unit 1/Quiz, line 2", "whatWentWrong": "Wrong c.", "whatToDo": "Do c.", "firstSeen": "2026-11-01T13:00:00Z"],
-            ["id": "d", "kind": "quizzesNotReady", "page": "Unit 2/Quiz", "name": "No right answer marked, line 3",
-             "place": "Unit 2/Quiz, line 3", "whatWentWrong": "Wrong d.", "whatToDo": "Do d.", "firstSeen": "2026-11-01T13:00:00Z"],
-            ["id": "e", "kind": "quizzesReadDifferently", "page": "Unit 2/Quiz", "name": "Reads differently, line 9",
-             "place": "Unit 2/Quiz, line 9", "whatWentWrong": "Wrong e.", "whatToDo": "Do e.", "firstSeen": "2026-11-01T13:00:00Z"],
-            ["id": "f", "kind": "filesTooLargeForCloudflare", "page": "", "name": "Too large for Cloudflare Pages",
-             "place": "Whole section", "whatWentWrong": "“one.mp4” is too large.", "whatToDo": "Do f.", "firstSeen": "2026-11-01T13:00:00Z"],
-            ["id": "g", "kind": "filesTooLargeForCloudflare", "page": "", "name": "Too large for Cloudflare Pages",
-             "place": "Whole section", "whatWentWrong": "“two.mp4” is too large.", "whatToDo": "Do g.", "firstSeen": "2026-11-01T13:00:00Z"],
-            ["id": "h", "kind": "videoNotLoadedOnTheWebsite", "page": "Unit 1/Lesson", "name": "Did not load on the website",
-             "place": "Unit 1/Lesson, video 1", "whatWentWrong": "A YouTube video did not load.", "whatToDo": "Do h.", "firstSeen": "2026-11-01T13:00:00Z"],
-            ["id": "i", "kind": "videoNotLoadedOnTheWebsite", "page": "Unit 1/Lesson", "name": "Did not load on the website",
-             "place": "Unit 1/Lesson, video 2", "whatWentWrong": "A YouTube video did not load.", "whatToDo": "Do i.", "firstSeen": "2026-11-01T13:00:00Z"],
-        ]
+        let rows: [[String: Any]] = try rowsOfTheContract()
         let written: [String: Any] = [
             "version": 1, "course": "ICS3U", "section": 1, "buildId": "B", "builtAt": "2026-11-01T13:00:00Z",
             "occasion": "preview", "rows": rows,

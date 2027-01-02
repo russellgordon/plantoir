@@ -406,6 +406,44 @@ final class SectionProblemsTests: XCTestCase {
         }
     }
 
+    /// `sectionProblems.spokenNames.cases`: what each row's tick box is
+    /// called, and that no two rows of one list are called the same.
+    func testNoTwoRowsOfAListShareASpokenName() throws {
+        let rule: [String: Any] = try XCTUnwrap(try section()["spokenNames"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 2)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let number: Int = try XCTUnwrap(testCase["section"] as? Int)
+            var rows: [[String: Any]] = try XCTUnwrap(testCase["rows"] as? [[String: Any]])
+            var expected: [String: String] = [:]
+            for index in rows.indices {
+                rows[index]["id"] = "row \(index)"
+                expected["row \(index)"] = "Include: " + (try XCTUnwrap(rows[index]["boxName"] as? String))
+            }
+            let written: [String: Any] = [
+                "version": 1, "course": "MPM2D", "section": number, "buildId": "B", "builtAt": "2026-11-01T13:00:00Z",
+                "occasion": "preview", "rows": rows,
+            ]
+            let read: SectionProblemsRecord = try XCTUnwrap(
+                SectionProblemsRecord.parse(JSONSerialization.data(withJSONObject: written))
+            )
+            let (workingFolder, course): (URL, Course) = try makeCourse(sections: [number])
+            let table: ProblemsTableView = ProblemsTableView(
+                course: course, sectionNumber: number, folder: workingFolder, record: read, others: [],
+                repair: { (_: SiteHealthFinding) in }
+            )
+            var said: [String: String] = [:]
+            var names: Set<String> = []
+            for tableRow in table.tableRows {
+                said[tableRow.id] = tableRow.tickName
+                names.insert(tableRow.tickName)
+            }
+            XCTAssertEqual(said, expected, name)
+            XCTAssertEqual(names.count, rows.count, "two rows are called the same: \(name)")
+        }
+    }
+
     /// Every row `problemParts` has (each kind's reasons, a plot's, the
     /// models', the circuits' and the website check's) goes from the record
     /// to the list as its short name, and to the explanation as its parts,

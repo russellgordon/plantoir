@@ -1210,7 +1210,11 @@ the row back to its table, which that alone does not do: without it Shift+Tab
 stayed in the row. `KeyboardLeavesTheRowTests` walks each list; a new list with
 a control in its rows needs the same line and a walk. **Space** ticks the chosen
 row, as in the Publish sheet and on a PC (Russell, 2027-01-01, ruling 365.4);
-on the row's box or its repair button Space is that control's own. **No two
+on the row's box or its repair button Space is that control's own. Without the
+list's own Space (`spaceTicksTheChosenRow`) AppKit answers it: a table's
+`keyDown` presses the first button in the chosen row that can take the keyboard,
+as buttons do with VoiceOver on, so Space on a row pressed its repair button
+(#1277). **No two
 boxes share a spoken name** (`ProblemsTableRow.tickName`, as on a PC): kind and
 page, then the whole place and the problem where another row has both the same,
 then what went wrong where rows are still alike, as two files too large for
@@ -1218,7 +1222,9 @@ Cloudflare Pages are (#1271).
 **Sizes:** the columns fit the smallest window with the widest sidebar, and the
 problem's own column has most of any more room (`columnWidths`). Nothing is cut
 with dots: words that do not fit go on to another line, Kind is never narrower
-than its longest word, and the repair button goes under the problem's words
+than its longest word, nor Page while the problem keeps 160 points (a window
+made narrower takes any column towards its least, so the problem's own least is
+160 too where there is room), and the repair button goes under the problem's words
 where there is no room beside them. First found is as wide as the
 longest date of a year, because a date cut short says nothing. The two panes
 take 130 and 180 points at least, but never more than the tab has
@@ -22384,7 +22390,7 @@ checked before it is saved (#696)"; the words are
 - **The trail** has five events: `deploy token changed in Settings`,
   `deploy token removed in Settings`, `deploy token change refused in
   Settings` (with the problem key), `old deploy token kept in Settings`
-  (with a count) and `Cloudflare token end date learned` (the date and what
+  (with a count) and `deploy token end date learned` (the date and what
   read it, review I4). None carries the token, the Account ID, a site's name
   or an address. **Every line reaches the disk as it was written**
   (`DeployTokenTests.testEveryTrailLineReachesTheDiskUnchanged`): the trail

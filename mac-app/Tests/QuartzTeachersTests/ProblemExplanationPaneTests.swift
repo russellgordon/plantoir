@@ -357,6 +357,36 @@ final class ProblemExplanationPaneTests: XCTestCase {
         }
     }
 
+    /// The window made narrower while the tab shows: the Page column keeps
+    /// room for its longest word, as it has when the tab opens at that width.
+    /// It was narrowed with the others, and broke "Photosynthesis" in two.
+    /// The room does not come out of the problem's own column, which keeps
+    /// 160 points for its repair button: made wider and narrower again, the
+    /// table shared the loss out and left it 140.
+    func testNoWordOfAPageIsBrokenWhenTheWindowIsMadeNarrower() throws {
+        let sidebar: CGFloat = WindowChrome.sidebarIdealWidth + WindowChrome.splitViewGutter
+        let table: NSTableView = try showTheTab(
+            size: NSSize(width: 972, height: 560), withARepair: true, pages: ["Concepts/Photosynthesis", "Concepts/Biodiversity"]
+        )
+        let needed: CGFloat = size(of: "Photosynthesis").width
+        let smallestWindow: CGFloat = WindowChrome.minimumWindowWidth - sidebar
+        for width in [972, 800, smallestWindow, WindowChrome.narrowestDetailColumn, 700, 972, smallestWindow] {
+            shownRecord?.width = width
+            host?.pump()
+            if width < smallestWindow {
+                // The widest sidebar in the smallest window: no room for both.
+                continue
+            }
+            XCTAssertLessThanOrEqual(table.frame.width, width, "the list is wider than the tab at \(width)")
+            XCTAssertGreaterThanOrEqual(table.tableColumns[2].width, needed, "“Photosynthesis” is broken at \(width)")
+            var widths: [CGFloat] = []
+            for column in table.tableColumns {
+                widths.append(column.width)
+            }
+            XCTAssertGreaterThanOrEqual(widths[3], 160, "the problem's column at \(width), of \(widths)")
+        }
+    }
+
     /// How much room `words` take in a column `width` wide.
     func size(of words: String, in width: CGFloat = 10_000, points: CGFloat = NSFont.systemFontSize) -> NSSize {
         return (words as NSString).boundingRect(
@@ -538,6 +568,31 @@ final class ProblemExplanationPaneTests: XCTestCase {
         XCTAssertTrue(host?.window.firstResponder === table, "and then to the list")
     }
 
+    /// Space on a row that has a repair button ticks the row, and never
+    /// presses the button (#1277): beside the problem's name, and where the
+    /// button is words alone. AppKit's own list answers Space by pressing the
+    /// first button it finds in the chosen row, once the row's buttons take
+    /// the keyboard, as they do with VoiceOver on.
+    func testSpaceOnARowNeverPressesItsRepairButton() throws {
+        try XCTSkipUnless(NSApp.isFullKeyboardAccessEnabled, "Keyboard navigation is off on this Mac")
+        for width in [972, WindowChrome.narrowestDetailColumn] {
+            let table: NSTableView = try showTheTab(size: NSSize(width: width, height: 560), withARepair: true)
+            let window: NSWindow = try XCTUnwrap(host?.window)
+            try AccessibilityInspector.skipUnlessTheWindowCanBeRead(window)
+            // Kind sorts Media folder between Circuit and Self-check question.
+            host?.select(row: 1, in: table)
+            for expected in ["0", "1"] {
+                host?.pressSpace()
+                XCTAssertEqual(shownRecord?.repairs, 0, "Space on the row pressed its repair button at \(width)")
+                XCTAssertTrue(window.firstResponder === table, "the keyboard left the list at \(width)")
+                let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: window.title)
+                let box: AccessibilityTree.Element = try XCTUnwrap(tree.element(identifiedAs: "problemTick-m"))
+                XCTAssertEqual(box.value, expected, "at \(width)")
+            }
+            host?.close()
+        }
+    }
+
     /// The rows change while the chosen row's box has the keyboard, as when
     /// a preview finishes, and the box is ticked from the keyboard: Tab still
     /// goes on, and Shift+Tab still goes back.
@@ -659,7 +714,7 @@ final class ProblemExplanationPaneTests: XCTestCase {
 
     func showTheTab(
         longWords: Bool = false, size: NSSize = NSSize(width: 900, height: 560), underATabBar: Bool = false,
-        withARepair: Bool = false, longNames: Bool = false
+        withARepair: Bool = false, longNames: Bool = false, pages: [String] = []
     ) throws -> NSTableView {
         let made = try AssistFixture.makeRunner(surface: .menu)
         SectionProblems.shared.acknowledgementFolder = made.root.appendingPathComponent("answers", isDirectory: true)
@@ -671,6 +726,9 @@ final class ProblemExplanationPaneTests: XCTestCase {
             shownRows[1]["kind"] = "linksIntoHiddenPages"
             shownRows[1]["page"] = "Portfolios/Semester 1/What I learned about moving charges"
             shownRows[1]["name"] = "Leads to Portfolios/Semester 1/What I learned about moving charges and magnetic fields"
+        }
+        for (index, page) in pages.enumerated() {
+            shownRows[index]["page"] = page
         }
         let written: [String: Any] = written(rows: shownRows)
         let record: SectionProblemsRecord = try XCTUnwrap(
@@ -773,6 +831,9 @@ final class ShownRecord {
     var record: SectionProblemsRecord
     var repairs: Int = 0
 
+    /// How wide the tab is made, or as wide as the window.
+    var width: CGFloat? = nil
+
     // MARK: - Initializer
 
     init(_ record: SectionProblemsRecord) {
@@ -798,5 +859,6 @@ struct ProblemsOfAShownRecord: View {
                 shown.repairs += 1
             }
         )
+        .frame(width: shown.width)
     }
 }

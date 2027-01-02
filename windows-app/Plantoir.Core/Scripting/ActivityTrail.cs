@@ -687,11 +687,11 @@ public static class ActivityTrail
         /// <summary>A build stopped because Plantoir could not open one of the course's folders (#870, <c>PLANTOIR_FOLDER_NOT_OPENED:</c>). Never the folder's name.</summary>
         FolderCouldNotBeOpenedForABuild,
         /// <summary>
-        /// The end date of the teacher's Cloudflare token the app keeps has
+        /// The end date of the teacher's Cloudflare or GitHub token the app keeps has
         /// changed (#921, mac #696): the date, or that there is none, and what
         /// read it (<c>deployTokens.trail</c>). Never the token.
         /// </summary>
-        CloudflareTokenEndDateLearned,
+        DeployTokenEndDateLearned,
         /// <summary>A deploy token was added or changed in Settings (#921): the service, and how many class websites it cannot reach. Never the token.</summary>
         DeployTokenChangedInSettings,
         /// <summary>A deploy token was removed in Settings (#921): the service.</summary>
@@ -1357,7 +1357,7 @@ public static class ActivityTrail
         Event.OldWebsiteDeleted => "old website deleted",
         Event.SiteLeavesOffFilesNoPublishedPageUses => "site leaves off files no published page uses",
         Event.FolderCouldNotBeOpenedForABuild => "folder could not be opened for a build",
-        Event.CloudflareTokenEndDateLearned => "Cloudflare token end date learned",
+        Event.DeployTokenEndDateLearned => "deploy token end date learned",
         Event.DeployTokenChangedInSettings => "deploy token changed in Settings",
         Event.DeployTokenRemovedInSettings => "deploy token removed in Settings",
         Event.DeployTokenChangeRefusedInSettings => "deploy token change refused in Settings",

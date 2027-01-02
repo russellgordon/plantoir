@@ -142,7 +142,7 @@ nonisolated enum ActivityTrail {
         /// review I4): the date (not a secret) or that there is none, and
         /// what read it (Settings, a deploy, a scheduled deploy). Written
         /// only on a change. NEVER the token.
-        case deployTokenEndDateLearned = "Cloudflare token end date learned"
+        case deployTokenEndDateLearned = "deploy token end date learned"
         case assistantOpened = "assistant opened"
         /// A Claude, Codex or GitHub Copilot session opened from Plantoir's door is holding the course
         /// it was opened from (#458): written by `Plantoir --mcp-stdio` when

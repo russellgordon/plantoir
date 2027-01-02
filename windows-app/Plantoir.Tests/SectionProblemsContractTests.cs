@@ -512,6 +512,35 @@ public class SectionProblemsContractTests
         Assert.Equal("Video, Unit 1/Lesson, video 2, Did not load on the website", names[8].Controls);
         Assert.Equal("Self-check question, Quiz, No right answer marked, Unit 1/Quiz", names[9].Row);
         Assert.Equal("Self-check question, Unit 1/Quiz", names[9].Controls);
+        EveryBoxIsCalledWhatTheContractSays();
+    }
+
+    /// <summary>
+    /// <c>sectionProblems.spokenNames.cases</c>: a row's box and its repair
+    /// button have the contract's <c>boxName</c>, with nothing before it (the
+    /// Mac adds its column's name). A row's OWN name is Windows' alone, so it
+    /// is only held to be unlike the others'.
+    /// </summary>
+    private static void EveryBoxIsCalledWhatTheContractSays()
+    {
+        var cases = Section()["spokenNames"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 2, $"only {cases.Count} cases");
+        foreach (var testCase in cases)
+        {
+            string name = testCase!["name"]!.ToString();
+            var given = testCase["rows"]!.AsArray();
+            var rows = given.Select(row => RowSaying(row!["kind"]!.ToString(), row["page"]!.ToString(), new JsonObject
+            {
+                ["name"] = row["name"]!.ToString(), ["place"] = row["place"]!.ToString(),
+                ["whatWentWrong"] = row["whatWentWrong"]!.ToString(), ["whatToDo"] = "d",
+            })).ToList();
+            var states = rows.Select(_ => SectionProblemsRules.RowState.Current).ToList();
+            var names = SectionProblemsWording.NamesOfTheRows(rows, states, testCase["section"]!.GetValue<int>());
+
+            Assert.Equal(given.Select(row => row!["boxName"]!.ToString()), names.Select(one => one.Controls));
+            Assert.True(names.Select(one => one.Controls).Distinct().Count() == rows.Count, "two boxes are called the same: " + name);
+            Assert.True(names.Select(one => one.Row).Distinct().Count() == rows.Count, "two rows are called the same: " + name);
+        }
     }
 
     /// <summary>

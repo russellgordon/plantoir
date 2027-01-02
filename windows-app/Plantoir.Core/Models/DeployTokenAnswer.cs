@@ -232,7 +232,7 @@ public sealed record DeployTokenEndReport(DeployTokenDestination Destination, st
         }
         settings.Save();
         if (isTheSame || said.Cleared) return;
-        ActivityTrail.Note(ActivityTrail.Event.CloudflareTokenEndDateLearned, TrailLine(said.Destination, said.EndsOn, source), moment: moment);
+        ActivityTrail.Note(ActivityTrail.Event.DeployTokenEndDateLearned, TrailLine(said.Destination, said.EndsOn, source), moment: moment);
     }
 
     /// <summary>The trail line for a newly kept end date.</summary>

@@ -1831,8 +1831,8 @@ Settings… above its site; Course Settings' Cloudflare part shows the same
 sentence. Nothing is asked of Cloudflare when the screen opens. Nothing is
 printed when Cloudflare could not be asked, so a dropped connection never
 erases a date. Netlify gives no date, so it gets no warning. When the kept
-date changes the app writes one trail line, "Cloudflare token end date
-learned", carrying the date and what read it (Settings, a deploy or a
+date changes the app writes one trail line,
+"deploy token end date learned", carrying the date and what read it (Settings, a deploy or a
 scheduled deploy), so "it says my token ended" can be answered (review I4).
 
 **Checked against the class websites before it is saved (second ruling).**
