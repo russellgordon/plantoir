@@ -489,21 +489,23 @@ public sealed class BeforeTheTake
     /// </summary>
     public List<Refused> PutBack()
     {
-        const int asItWas = 9, asItWasAndNotInUse = 4;                         // SW_RESTORE, SW_SHOWNOACTIVATE
+        // "In its most recent size and position": a maximised window comes back maximised, and is not put in use,
+        // as SW_RESTORE (9) would put it, after which Windows does not let the tool put the earlier one in use again.
+        const int asItWasAndNotInUse = 4;                                      // SW_SHOWNOACTIVATE
         var wrong = new List<Refused>();
         var back = new List<WindowBefore>();
         foreach (WindowBefore one in order)
         {
             // One that the person at the computer has brought back already, or that has closed, is left.
             if (!one.IsPutAside || !one.IsStillThere || !OneWindow.IsMinimised(one.Window)) continue;
-            // Only the first of the two brings a maximised window back maximised; but it puts it in use.
-            if (!IsHungAppWindow(one.Window)) ShowWindow(one.Window, one.WasMaximised ? asItWas : asItWasAndNotInUse);
+            if (!IsHungAppWindow(one.Window)) ShowWindow(one.Window, asItWasAndNotInUse);
             if (OneWindow.IsMinimised(one.Window)) wrong.Add(NotAsItWas(one));
             else back.Add(one);
         }
-        // Before the order is put right: a window that is put in use comes forward. Asked for, not promised: Windows
-        // lets a program do this only in a few cases (it is in use itself, or the one in use started it), and a tool
-        // that an assistant runs is seldom in one of them. The windows are in their places all the same.
+        // Needed only if the window in use was itself one of those minimised. Before the order is put right: a window
+        // that is put in use comes forward. Asked for, not promised: Windows lets a program do this only in a few cases
+        // (it is in use itself, or the one in use started it), and a tool that an assistant runs is seldom in one of
+        // them. The windows are in their places all the same.
         if (back.Count > 0 && inUse != IntPtr.Zero && GetForegroundWindow() != inUse) SetForegroundWindow(inUse);
         foreach (WindowBefore one in PutInOrder(back)) wrong.Add(NotAsItWas(one));
         // If its app has chosen another material meanwhile, that one stays.
@@ -540,7 +542,8 @@ public sealed class BeforeTheTake
         {
             int place = now.IndexOf(back[i].Window);
             if (place < 0) continue;   // it has closed
-            bool isRight = place > last && place > now.IndexOf(infront[i]) && OneWindow.IsAlwaysInFront(back[i].Window) == back[i].IsAlwaysInFront;
+            bool isRight = place > last && place > now.IndexOf(infront[i]) && OneWindow.IsAlwaysInFront(back[i].Window) == back[i].IsAlwaysInFront &&
+                           (!back[i].WasMaximised || IsZoomed(back[i].Window));
             if (!isRight && !wrong.Contains(back[i])) wrong.Add(back[i]);
             last = Math.Max(last, place);
         }

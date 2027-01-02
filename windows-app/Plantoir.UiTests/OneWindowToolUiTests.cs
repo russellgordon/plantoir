@@ -96,6 +96,9 @@ public sealed class OneWindowToolUiTests : IDisposable
     private static extern bool IsZoomed(IntPtr window);
 
     [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr window);
+
+    [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
@@ -129,6 +132,7 @@ public sealed class OneWindowToolUiTests : IDisposable
     private static extern bool EnumWindows(EachWindow each, IntPtr unused);
 
     private const int Material = 38, Plain = 1, Acrylic = 3;   // DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW
+    private const int Cloaked = 14;   // DWMWA_CLOAKED
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
@@ -172,6 +176,37 @@ public sealed class OneWindowToolUiTests : IDisposable
             return $"{window} {kind} process {ProcessOf(window)} owner {GetWindow(new IntPtr(window), 4)}{((GetWindowLong(new IntPtr(window), -20) & 0x8) != 0 ? " kept in front" : "")}{(window == GetForegroundWindow().ToInt64() ? " in use" : "")}";
         });
         Assert.Fail($"{when} they do not lie as {string.Join(", ", expected)} but: {string.Join("; ", lie)}");
+    }
+
+    /// <summary>
+    /// That it is in front of every window on the screen that is not kept in
+    /// front: without that, what is tried is not the case it is meant to be.
+    /// </summary>
+    private static void IsFirstOfTheOrdinary(string when, Subject subject)
+    {
+        foreach (long window in FrontToBack())
+        {
+            if (window == subject.Handle) return;
+            var one = new IntPtr(window);
+            if (DwmGetWindowAttribute(one, Cloaked, out int cloaked, sizeof(int)) != 0) cloaked = 0;
+            bool isOrdinary = IsWindowVisible(one) && cloaked == 0 && !IsIconic(one) && (GetWindowLong(one, -20) & 0x8) == 0;
+            Assert.False(isOrdinary, $"{when} window {window} of process {ProcessOf(window)} is in front of {subject.Handle}");
+        }
+        Assert.Fail($"{when} {subject.Handle} is not among the windows");
+    }
+
+    /// <summary>A click is the one way to put a window in use that Windows always allows.</summary>
+    private void PutInUse(Subject app)
+    {
+        Answers((0, "clicked"), Tool($"click {app.Handle} 200 200"));
+        app.Tell("use");
+        app.Next("in use");
+    }
+
+    private static void IsStillInUse(Subject app)
+    {
+        long inUse = GetForegroundWindow().ToInt64();
+        Assert.True(inUse == app.Handle, $"the app, {app.Handle}, was in use before the take and now {inUse} is");
     }
 
     private static uint ProcessOf(long window)
@@ -525,8 +560,11 @@ public sealed class OneWindowToolUiTests : IDisposable
         var nearer = Open("behind 140 120 300 200");
         Assert.True(IsOver(nearer.Handle, behind.Handle), "the two behind are not in the order they were opened in, so there is nothing to try");
         var app = Open(App);
+        // Before the one over it is there: that one would be at the place.
+        PutInUse(app);
         var over = Open(OverACorner);
         var far = Open("other 1000 700 80 60");
+        IsStillInUse(app);
         Edges behindWas = PlaceOf(behind), overWas = PlaceOf(over);
 
         var (code, said) = Tool($"still still.png {app.Handle}");
@@ -536,6 +574,7 @@ public sealed class OneWindowToolUiTests : IDisposable
             Assert.False(IsIconic(new IntPtr(other.Handle)), "a window was left minimised");
             Assert.Equal(was, PlaceOf(other));
         }
+        IsStillInUse(app);
         Assert.True(IsOver(over.Handle, app.Handle), "the window that was over the app is not over it again");
         Assert.True(IsOver(app.Handle, behind.Handle), "the window that was behind the app is not behind it again");
         Assert.True(IsOver(nearer.Handle, behind.Handle), "the two behind have changed places");
@@ -604,31 +643,31 @@ public sealed class OneWindowToolUiTests : IDisposable
     }
 
     /// <summary>
-    /// Windows can bring such a window back only by putting it in use, and may not
-    /// let the tool put the earlier one in use again: that is not promised. It
-    /// must still be behind, and not be kept in front of other windows from then on.
+    /// The ordinary case: an app that nothing keeps in front, with a window that
+    /// fills the screen behind it. Windows has one way to bring such a window back
+    /// that puts it in use, and it would then lie over the app and get what is typed next.
     /// </summary>
     [UiFact]
     public void AMaximisedWindowComesBackMaximisedAndBehind()
     {
         Build();
-        // The app is in use before the other fills the screen: opened after it, the app was found under it.
-        var app = Open(App);
-        Answers((0, "clicked"), Tool($"click {app.Handle} 200 200"));
-        app.Tell("use");
-        app.Next("in use");
+        var app = Open("plain 200 160 480 320");
+        app.Tell("first");
+        app.Next("first");
         var behind = Open(Behind);
         behind.Tell("maximise");
         behind.Next("maximised");
+        behind.Tell($"under {app.Handle}");
+        behind.Next("under");
+        PutInUse(app);
         LieInThisOrder("before the take, so that there is nothing to try,", app, behind);
-        Assert.False(IsAlwaysInFront(behind), "the window behind is kept in front before the take, so there is nothing to try");
-        Answers((0, "clicked"), Tool($"click {app.Handle} 200 200"));
-        app.Tell("use");
-        app.Next("in use");
+        Assert.False(IsAlwaysInFront(app) || IsAlwaysInFront(behind), "one of the two is kept in front before the take, so there is nothing to try");
+        Assert.True(IsZoomed(new IntPtr(behind.Handle)), "the window behind is not maximised before the take, so there is nothing to try");
         var (code, said) = Tool($"still still.png {app.Handle}");
+        Assert.True(IsZoomed(new IntPtr(behind.Handle)), $"the window that was maximised is not maximised again, and the tool said \"{said}\"");
         Assert.True(code == 0, said);
-        Assert.True(IsZoomed(new IntPtr(behind.Handle)), "the window that was maximised is not maximised again");
-        Assert.True(IsOver(app.Handle, behind.Handle), "the window that was behind the app is not behind it again");
+        IsStillInUse(app);
+        LieInThisOrder("after the take", app, behind);
         Assert.False(IsAlwaysInFront(behind), "the window that was behind is now kept in front of all others");
         Assert.Equal("put away|put back", Lines(behind.End()));
     }

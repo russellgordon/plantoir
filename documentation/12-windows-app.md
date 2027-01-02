@@ -4332,9 +4332,12 @@ managed section in `AGENTS.md` and `CLAUDE.md`. Where it runs and why:
   its kind, the only sign there is (Windows would not answer the question about
   it, attribute 17). An app that paints such a blur in a window of a kind the
   tool does not know is pictured, and the wallpaper and the desktop's icons can
-  show in it; the top of `window.cs` says so. A window that was maximised can only be brought back by
-  putting it in use, and Windows seldom lets the tool put the earlier one in use
-  again: it asks, and says nothing if it may not. What a take will change is
+  show in it; the top of `window.cs` says so. The windows are brought
+  back with `SW_SHOWNOACTIVATE`, a maximised one too: it comes back maximised and
+  is not put in use. (`SW_RESTORE` puts it in use, and Windows then did not let
+  the tool put the earlier one in use again.) If the window in use was itself
+  minimised for the take, the tool asks for it again, and says nothing if it may
+  not. What a take will change is
   first written beside the program (`window-take-*.txt`, numbers only), and held
   open while the take goes on; the next command puts it back if the take was cut
   off. A video is at most 90 seconds, because an assistant's command is ended

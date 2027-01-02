@@ -3,6 +3,7 @@
 // the C# compiler in Windows; not part of the test project.
 //
 //   subject app x y width height     a blue window with a red square; a click on the square turns it green
+//   subject plain x y width height   the same, not kept in front, as an ordinary app is
 //   subject other x y width height   a bright magenta window with no edge, kept in front
 //   subject behind x y width height  the same, not kept in front
 //   subject stays x y width height   the same as behind, but minimised it shows another just like it in its place: "again N"
@@ -19,7 +20,8 @@
 // window in use), "stir" (it goes on drawing its block again, so that Windows
 // goes on sending pictures of it), "own x y width height" (a magenta window of
 // this same app, right behind), "palette x y width height" (a small magenta window that
-// belongs to it), "under N" (it goes right behind window N) or "island KIND"
+// belongs to it), "under N" (it goes right behind window N), "first" (it goes in
+// front of every window that is not kept in front, and is not kept there) or "island KIND"
 // (it gets a part of that kind, with nothing in it, as a WinUI app has). It ends
 // when its input does.
 using System;
@@ -77,14 +79,14 @@ internal sealed class Subject : Form
 
     private Subject(string kind, Rectangle place)
     {
-        isTheApp = kind == "app";
+        isTheApp = kind == "app" || kind == "plain";
         isBlurred = kind == "acrylic" || kind == "accent";
         material = kind == "mica" ? 2 : kind == "acrylic" ? 3 : kind == "accent" ? -1 : 0;   // DWMSBT_MAINWINDOW, DWMSBT_TRANSIENTWINDOW
         Text = "Subject";
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
         Bounds = place;
-        TopMost = kind != "behind" && kind != "stays";
+        TopMost = kind != "behind" && kind != "stays" && kind != "plain";
         ShowInTaskbar = false;
         if (isTheApp)
         {
@@ -235,6 +237,13 @@ internal sealed class Subject : Form
         {
             GoUnder(Handle, new IntPtr(long.Parse(word.Substring(6))));
             Say("under");
+        }
+        if (word == "first")
+        {
+            const uint sameSize = 0x1, samePlace = 0x2, notInUse = 0x10;
+            ToTheFront(Handle);
+            SetWindowPos(Handle, new IntPtr(-2), 0, 0, 0, 0, sameSize | samePlace | notInUse);   // HWND_NOTOPMOST
+            Say("first");
         }
         if (word.StartsWith("island "))
         {
