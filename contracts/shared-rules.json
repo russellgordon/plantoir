@@ -20196,7 +20196,7 @@
           "quitReason": "theTeacherAskedToQuit"
         },
         "expectAsk": true,
-        "why": "#909: a whole-course restore makes its archive first, and the archive's copy record makes quitting ask, as any copy does. What follows the archive (the unpack, the check and the swap) runs without yielding on the mac, so no quit lands between it and the commit; a Force Quit, a crash or a power cut there is settled at the next reading of the folder instead (course-management.json -> backups.restoreWholeCourse.recoveryCases), which leaves the course as it was. The restore also holds a course-wide build lease from the click to the commit (workLeases.declining)."
+        "why": "#909: a whole-course restore makes its archive first, and the archive's copy record makes quitting ask, as any copy does. What follows the archive (the unpack, the check and the swap) is waited for on the mac, asking nothing, as a Rename folder's swap is, and no restore begins once a quit has gone ahead (#1257: it runs off the main thread, so a quit could land in the middle of it); a Force Quit, a crash or a power cut there is settled at the next reading of the folder instead (course-management.json -> backups.restoreWholeCourse.recoveryCases), which leaves the course as it was. The restore also holds a course-wide build lease from the click to the commit (workLeases.declining)."
       },
       {
         "name": "a deployed folder is open in the browser",
@@ -25228,7 +25228,7 @@
           { "name": "settings with only a count, as the sidebar reads them", "settings": { "num_sections": 2 }, "expect": [1, 2] },
           { "name": "no settings to read: no sections", "settings": null, "expect": [] }
         ],
-        "theGroupsRow": "It can be selected (subjectMenus and sidebarDeleteKey, row archivedGroup). It has two commands: Restore, in its right-click menu, on its page, and as File > Restore from Archive; and Delete {count} Archives (delete, below; ruling 269.2). Its page is an archived course's page with the group's name and picture, the same line under it and the same two buttons: a group has no Show in Finder, since it is no file. Restore waits, grey, while any one of its courses' own Restore waits (course-management.json -> backups.restoreWholeCourse.fromArchivedWaitsCases), and while the groups cannot be changed (wording.arrangedByANewerPlantoir). Meanwhile a right-click leaves it out, as of an archived course's menu, and Delete stays.",
+        "theGroupsRow": "It can be selected (subjectMenus and sidebarDeleteKey, row archivedGroup). It has two commands: Restore, in its right-click menu, on its page, and as File > Restore from Archive; and Delete {count} Archives (delete, below; ruling 269.2). Its page is an archived course's page with the group's name and picture, the same line under it and the same two buttons: a group has no Show in Finder, since it is no file. Restore waits, grey, while any one of its courses' own Restore waits (course-management.json -> backups.restoreWholeCourse.fromArchivedWaitsCases), and while the groups cannot be changed (wording.arrangedByANewerPlantoir). Meanwhile a right-click leaves it out, as of an archived course's menu, and Delete stays, but while one of its courses is being restored (#1257, subjectMenus restoring).",
         "delete": "Ruling 269.2 (Russell, 2026-12-27, page thirty, 2a). Delete {count} Archives, naming how many archives the group holds now (Delete Archive for one): on the group's page after Restore, in its right-click menu after Restore and a separator, as the Course menu's Delete Archive item, whose title it becomes while such a group is selected, and by the Delete key, which runs that item (course-management.json -> deleteArchive.title and .titleSeveral). Nothing is asked: every archive goes to the Trash (the Recycle Bin on Windows) as ONE Undo step, action deleteArchive, one trash op for each archive, with the course named only when all of them are of one course. Edit says Undo Delete Archive whatever the number. Undo puts every archive back, and with them the group, since its archivedGroups entries were left as they are: nothing is written in the shelf's file. Redo sends them all to the Trash again. An archive that cannot be moved never stops the rest, as with several backups: it stays in the group, and one alert says how many are left and why (deleteArchive.severalNotDeleted); one already gone from the disk leaves the list and nothing is said. The questions already approved come first, asked ONCE for the group and before anything goes: where the drive has no Trash (on Windows, also an archive too big for the Recycle Bin), course-management.json -> deletingForGood, which says how many, names the group and says why Undo cannot bring them back (rulings 272, 274.3 and 277), or, when only one archive is asked about, names it by its file name with the reason for one; Delete then removes those for good with no step and sends any others to the Trash as one step, Cancel leaves every one. On Windows an archive kept online only is asked about in deleteArchive's onlineOnlySeveral words. It does not wait while Restore waits, as an archived course's own Delete Archive does not; it is grey only while the working folder's drive is not connected (subjectMenus.whileTheFolderIsAway) and under a sheet. The trail writes 'archive deleted' once for each archive that went. Afterwards nothing is selected, unless part of the group is still there.",
         "restore": "Nothing is asked. ONE step with no course, action restoreFromArchive (Undo Restore from Archive): for each course the createTree and the archive's move to the held place that the restore of one course makes, then the shelf file's groups, placements and archivedGroups, planned as ONE change. The group comes back with its own id and name and every course that is still in it, never to a school year, and its entries go. Every archive is unpacked and checked BEFORE anything moves; all or none, so a failure on the way, a shelf file that cannot be changed included, leaves Archived and the shelf as they were. The courses are held until it ends, as Remove Group holds them. A course whose folder's name is taken comes back in the next free folder, as fromArchivedReferenceCases says; its name is judged in its group, where no other course can have it. A deploy that Remove Group turned off stays off, as when one course is restored. Undo takes every course out again and puts the archives and the group back in Archived; Redo does it again. The trail writes 'course restored from a backup' once for each course. Afterwards the group is open on the shelf and is the selected row. Refused because another change is under way: undo.wording's restoreCourse sentences with the group's name, as ruling 57 has it for Remove Group; every other failure says what the restore of the one course it happened to says.",
         "shownNote": "archives are in Archived's own order, newest first; a section number makes it a section's archive. archivedGroups is by the archive's folder, for the file name it stands for. expect is Archived's rows from the top: a string is an archive on its own, an object a group and what it holds.",
@@ -34616,6 +34616,7 @@
       "busy": false,
       "copying": false,
       "materialsHeld": false,
+      "restoring": false,
       "isTheOnlySection": false,
       "deploying": false,
       "sectionDeploying": false,
@@ -34650,6 +34651,7 @@
       "busy": "The course is previewing or deploying.",
       "copying": "A copy of the course is being zipped — a backup, or the archive before a restore or removal (#351).",
       "materialsHeld": "Row course or section: the course's materials folder is on a drive that is not connected, or holds the courses, as the last look found it (#1257, ruling 384; course-management.json -> backups.materials.greyed), so no whole copy of the course can be made. Back Up Now and Remove Course are greyed, and Remove Section where isTheOnlySection. Remove Group has groupHeld for it, and the two Restore items structuralHold.",
+      "restoring": "Row archived or archivedGroup: the archive's course (any one of the group's) is being restored now, in any window (#1257). The restore reads the archive, so Delete Archive is greyed at every door until it ends: the page's button and the menu bar's item dimmed, the right-click menu's left out.",
       "isTheOnlySection": "Row section: the course has no other section, so Remove Section removes the course.",
       "deploying": "A deploy of the course is running, any section of it, by this app or by another program (#1152).",
       "sectionDeploying": "A deploy of the SELECTED SECTION is running, by this app or by another program, or another program's deploy that names no section. A deploy of a sibling section leaves it false (#835): the section's Preview button is greyed by the same question.",
@@ -35459,6 +35461,41 @@
         },
         "enabled": [
           "deleteArchive",
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "An archived row whose course is being restored (#1257): the archive is being read, so Delete Archive is greyed with Restore from Archive until the restore ends.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "archived",
+          "structuralHold": true,
+          "restoring": true
+        },
+        "enabled": [
+          "courseShowInFinder",
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "A group in Archived, one of whose courses is being restored (#1257): the same, for the whole group.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "archivedGroup",
+          "structuralHold": true,
+          "restoring": true
+        },
+        "enabled": [
           "importCoursesForReference",
           "newCourse",
           "openRecent",

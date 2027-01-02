@@ -1111,7 +1111,7 @@ final class StartOfYearTests: XCTestCase {
         seen.copies += 1
         seen.quitWouldWait = AppDelegate.quitWaitsForWorkUnderWay(
             toolchainCopying: false, renamingAFolder: false,
-            gettingReadyForTheYear: CourseActivity.anyStartOfYearRunIsUnderWay
+            gettingReadyForTheYear: CourseActivity.anyStartOfYearRunIsUnderWay, restoringACourse: false
         )
         seen.quitWouldAsk = QuitConfirmation.workUnderWay()
         CourseActivity.beginCopy(folderPath: folderPath, courseCode: "HIST2O", displayCode: "HIST2O")

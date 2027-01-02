@@ -730,13 +730,19 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
             ("App/WindowRootView.swift", "workspace.lookAtTheFoldersDrive()", 2),
             ("App/WindowRootView.swift", "workspace.theFoldersDriveWentOrCameBack()", 1),
             ("Views/SidebarView.swift", ".disabled(workspace.folderIsGettingReady || workspace.folderIsAway)", 1),
-            // A course, a backup, an archive, an archived group (#1002), and a
-            // reference course's two rows.
-            ("Views/SidebarView.swift", "if !workspace.folderIsAway {", 6),
+            // A course, a backup, an archive, and a reference course's two rows.
+            ("Views/SidebarView.swift", "if !workspace.folderIsAway {", 5),
+            // Delete for an archive and an archived group (#1002), which waits
+            // for a restore too (#1257): in the menus and on the pages.
+            ("Views/SidebarView.swift", "if !workspace.deleteArchiveWaits(item) {", 1),
+            ("Views/SidebarView.swift", "if !workspace.deleteArchivedGroupWaits(group) {", 1),
+            ("Views/SidebarView.swift", "situation.restoring = workspace.deleteArchiveWaits(item)", 1),
+            ("Views/MainWindowView.swift", ".disabled(workspace.deleteArchiveWaits(item))", 1),
+            ("Views/MainWindowView.swift", ".disabled(workspace.deleteArchivedGroupWaits(group))", 1),
             ("Views/SidebarView.swift", "if workspace.folderIsAway {", 1),
             ("Views/SidebarView.swift", "situation.folderIsAway = workspace.folderIsAway", 1),
-            // Delete, on the page of an archive, an archived group and a backup.
-            ("Views/MainWindowView.swift", ".disabled(workspace.folderIsAway)", 3),
+            // Delete, on the page of a backup.
+            ("Views/MainWindowView.swift", ".disabled(workspace.folderIsAway)", 1),
             ("Views/MainWindowView.swift", ".prominentButton(isEnabled: !workspace.folderIsAway)", 1),
             ("Views/Section/SectionDetailView.swift", "|| workspace.folderIsGettingReady || workspace.folderIsAway)", 1),
             ("Views/Section/SectionDetailView.swift", ".disabled(!FolderActions.obsidianIsInstalled || workspace.folderIsAway)", 1),

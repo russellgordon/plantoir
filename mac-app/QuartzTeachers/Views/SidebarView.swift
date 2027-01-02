@@ -1486,11 +1486,14 @@ struct SidebarView: View {
                             NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
                         }
                     }
-                    Divider()
-                    Button("Delete Archive", systemImage: "trash", role: .destructive) {
-                        select(SidebarSelection.archived(item.id))
-                        workspace.whenTheFolderIsThere {
-                            workspace.deleteArchive(item)
+                    // Left out while the archive is being restored (#1257).
+                    if !workspace.deleteArchiveWaits(item) {
+                        Divider()
+                        Button("Delete Archive", systemImage: "trash", role: .destructive) {
+                            select(SidebarSelection.archived(item.id))
+                            workspace.whenTheFolderIsThere {
+                                workspace.deleteArchive(item)
+                            }
                         }
                     }
                 }
@@ -1526,8 +1529,9 @@ struct SidebarView: View {
                         Divider()
                     }
                     // Nothing here can be used while the folder's drive is
-                    // not connected (#1068, ruling 225.5).
-                    if !workspace.folderIsAway {
+                    // not connected (#1068, ruling 225.5), nor Delete while
+                    // one of its courses is being restored (#1257).
+                    if !workspace.deleteArchivedGroupWaits(group) {
                         Button(group.deleteCommand, systemImage: "trash", role: .destructive) {
                             select(SidebarSelection.archivedGroup(group.id))
                             workspace.whenTheFolderIsThere {
@@ -2379,6 +2383,7 @@ struct SidebarView: View {
             situation.row = .archived
             if let item = workspace.selectedArchivedItem {
                 situation.structuralHold = workspace.restoreFromArchivedWaits(item)
+                situation.restoring = workspace.deleteArchiveWaits(item)
             }
         case .allBackups:
             situation.row = .allBackups

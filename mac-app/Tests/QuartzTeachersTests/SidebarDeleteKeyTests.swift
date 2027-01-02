@@ -94,7 +94,10 @@ final class SidebarMinusButtonTests: XCTestCase {
         let sidebar: String = try String(
             contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("SidebarView.swift"), encoding: .utf8
         )
-        XCTAssertTrue(sidebar.contains(".help(\"\(help)\")"))
+        // The button's own words, but for a course whose materials cannot be
+        // copied (#1257, `MaterialsHoldTests`).
+        XCTAssertTrue(sidebar.contains(".help(workspace.removeButtonHelp)"))
+        XCTAssertEqual(WorkspaceModel(defaults: TestDefaults.make()).removeButtonHelp, help)
     }
 
     /// Return, by the contract: a course is renamed, a group opens Rename

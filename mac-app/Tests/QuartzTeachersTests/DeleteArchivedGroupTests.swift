@@ -383,6 +383,21 @@ final class DeleteArchivedGroupTests: XCTestCase {
         XCTAssertFalse(SubjectMenuRules.enabledItems(situation).contains(.deleteArchive))
     }
 
+    /// But it waits while one of the group's courses is being restored, which
+    /// reads that course's archive (#1257).
+    func testDeleteWaitsWhileACourseOfTheGroupIsBeingRestored() async throws {
+        let workspace: WorkspaceModel = try await workspaceWithTheGroupSelected()
+        var situation: SubjectMenuRules.Situation = SubjectMenuRules.Situation()
+        situation.hasFolder = true
+        CourseActivity.beginRestore(folderPath: removal.root.path, courseCode: RemoveGroupTests.firstFolder)
+        workspace.putTheSelectedArchivedGroup(into: &situation)
+        XCTAssertTrue(workspace.deleteArchivedGroupWaits(try group(in: workspace)))
+        XCTAssertFalse(SubjectMenuRules.enabledItems(situation).contains(.deleteArchive))
+        CourseActivity.endRestore(folderPath: removal.root.path, courseCode: RemoveGroupTests.firstFolder)
+        workspace.putTheSelectedArchivedGroup(into: &situation)
+        XCTAssertTrue(SubjectMenuRules.enabledItems(situation).contains(.deleteArchive))
+    }
+
     /// The Course menu's one item is titled for the group, and the menu bar
     /// and the Delete key both reach the group's delete.
     func testTheCourseMenuNamesTheNumberAndRunsTheGroupsDelete() throws {

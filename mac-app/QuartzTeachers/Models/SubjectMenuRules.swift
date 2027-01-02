@@ -194,6 +194,9 @@ nonisolated enum SubjectMenuRules {
         /// (#1257, `backups.materials.greyed`), so no whole copy of it can be
         /// made: not a backup, and not the archive a removal makes.
         var materialsHeld: Bool = false
+        /// The course of the selected archive, or one of the selected group's,
+        /// is being restored, so its archive cannot be deleted (#1257).
+        var restoring: Bool = false
         /// The selected section is the course's only one: removing it removes
         /// the course.
         var isTheOnlySection: Bool = false
@@ -434,7 +437,8 @@ nonisolated enum SubjectMenuRules {
             enabled.insert(.deleteBackup)
         }
         // A group in Archived is deleted whole (#1002, ruling 269.2).
-        if situation.row == .archived || situation.row == .archivedGroup {
+        // Not while the course is being restored: its archive is being read.
+        if (situation.row == .archived || situation.row == .archivedGroup) && !situation.restoring {
             enabled.insert(.deleteArchive)
         }
         if isCourse && !situation.copying && !situation.materialsHeld {
