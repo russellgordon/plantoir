@@ -205,10 +205,11 @@ final class PreferencesSeamTripwireTests: XCTestCase {
     /// The models a test can reach while they hold the app's own store: each
     /// change they make is behind the refusal (#1270). Read from the source,
     /// because a broken one could only be seen by changing the real settings.
+    /// The fifth change in `AppSettings` is `githubTokenEndsOn` (#1275).
     func testEveryChangeToTheAppsStoreIsRefusedUnderTheSuite() throws {
         let productFolder: URL = ActivityTrailWiringTests.productSourceFolderURL()
         let files: [String: Int] = [
-            "Models/AppSettings.swift": 4,
+            "Models/AppSettings.swift": 5,
             "Models/AgentGuidance.swift": 2,
             "Models/AssistWindowPlacement.swift": 1,
             "Models/LockedPagesNote.swift": 2,
