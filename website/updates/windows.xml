@@ -8,38 +8,38 @@
       <title>Plantoir 1.9.3</title>
       <description>New in Plantoir 1.9.3
 
-This update brings Windows up to date with what the Mac got in 1.9.1, 1.9.2 and 1.9.3, and adds fixes of its own. Windows goes straight from 1.9.0 to 1.9.3.
+Plantoir 1.9.3 is for the Mac and Windows. On the Mac it is two fixes to class sites. Windows moves from 1.9.0 to 1.9.3 and gets what the Mac got in 1.9.1 and 1.9.2 as well. The Mac download came out on 10 November 2026 and the Windows download on 12 November.
 
 BEFORE YOU UPDATE
 
-- Please update. A problem in how a course's name was passed to Claude and Codex is fixed in this version. A course named with symbols such as &amp; or % now reaches the assistant exactly as you wrote it. This affects Revise With and the new Fix with buttons.
-- Deploy again each section that has a GeoGebra sketch written as typed commands (sliders, functions, points), or a text block that wraps its long lines. A site already online keeps the fault until you do. Before, such a sketch showed as a dark box whose sliders could not be dragged, and the copy button on a wrapping text block copied nothing. A sketch that only opens a GeoGebra file was not affected.
-- If you have a deploy set to run on its own in the next few minutes, wait until it has run before you update.
+- If you have a deploy set to run on its own in the next few minutes, wait until it has run before you update. A scheduled deploy that starts while this update is being installed can stop the install part way and leave Plantoir broken. Updates after 1.9.3 are protected from this.
+- Security: please update. A fault in how a course's name was passed to Claude Code and Codex is fixed. It affected Revise With.
+- The first deploy after updating may ask "Deploy classes dated later?" with every class ticked. The tick has changed its meaning: a ticked class is now deployed, where before it was hidden. Untick any class you want kept hidden.
+- Security: the software that makes the secure connection for every deploy to Netlify or Cloudflare dated from January 2024 and could no longer be given fixes. It is replaced with a current version, and the part that deploys to Cloudflare is brought up to date.
+- The two fixes to class sites are in the sites themselves. After updating, deploy again each section that has a GeoGebra sketch written as typed commands, or a text block that wraps. A site already online keeps the fault until you do.
 
 NEW
 
-- A Problems tab for each section. Every problem a preview or a deploy finds, such as a problem in the course folder or a diagram that could not be drawn, is listed in one table on the section's Problems tab: tick, kind, page, what is wrong, and when it was first and last found, sortable, with the repair in the row. The section shows a warning in the sidebar until its own next build is clean, and after a build that found something new, one message offers to show the list. This replaces the box that listed every folder problem after every build.
-- Fix with Claude... and Fix with Codex... Tick problems on the Problems tab and hand them to Claude Code or Codex, which opens on the course with each page named and what to read first. Each button appears only when that assistant is installed on this PC.
-- New courses deploy to Cloudflare Pages unless you choose otherwise, listed first as the usual choice. Courses you already have keep deploying where they do now. Choosing Netlify shows a short note: accounts made since September 2025 have a monthly allowance that every deploy uses, and running out pauses every site on the account. A course can now be made and previewed before you have entered its Cloudflare Account ID; Plantoir asks for it at the first deploy, with an Open Settings... button.
+- A Problems tab on each section. It lists every problem a preview or deploy found in one table that can be ticked and sorted, with the repair in the row where there is one. A section with problems shows a warning in the sidebar until its next build with none. An alert appears only when a build finds something new. The tab replaces the window that listed every folder problem after every build.
+- Fix with Claude… and Fix with Codex… under the Problems table hand the ticked problems to Claude Code or Codex.
+- New courses deploy to Cloudflare Pages unless you choose otherwise, and Cloudflare is listed first. Courses you already have keep deploying where they do now. Choosing Netlify shows a note about its free plan, in the New Course window and in Schedule a deploy. A course can be created before the Cloudflare Account ID is in Settings; the first deploy stops and offers Open Settings….
 
-IMPROVED
+CHANGED
 
-- At Deploy, a ticked class means deployed. Every class dated after the next class starts ticked, and what is ticked goes out; a class you untick is not deployed and is hidden first, with a backup and Undo Last Change as for any hiding. Publish Pages no longer asks about classes dated later.
-- Coming back to a section part way through its deploy shows that deploy still running, with Deploy unavailable, instead of a blank console and a Deploy button that could start a second one.
-- A saved Netlify or Cloudflare key is no longer thrown away just because the PC could not reach the service. It is cleared only when the service itself refuses it, and a key that Cloudflare refuses is now explained in plain words.
-- Deploying to a folder after an update builds the site again first, so the new version's look reaches it. Netlify and Cloudflare already did.
-- Typing deploy.bat with no destination now deploys where the course's settings say, every destination in turn.
-- A tick box beside a task sits level with its words, on screen and on paper.
-- The assistant can no longer go round in circles: if it keeps looking things up without answering, it stops after a few tries, changes nothing, and says so. When Obsidian is not on this PC, or could not be opened, Open in Obsidian says so plainly.
-- When Claude or Codex is installed as a program, its window now closes by itself when the session ends instead of leaving a prompt behind, and if it cannot start, Plantoir says so instead of a window flashing away.
-- Security and reliability. Several of the parts Plantoir carries to build and deploy your sites were brought up to date, past known weaknesses in the older versions. Your sites look the same.
-- Updating with a preview open no longer breaks the install. When Plantoir updates itself, it closes the preview and waits up to ten minutes for a build or a deploy to finish; if one is still running after that, it leaves the old version exactly as it was and offers the update again later. An install you run by hand closes a preview too, and if a build or a deploy is still running it asks you to try again or cancel.
+- At Deploy, a ticked class is deployed and an unticked class is hidden first. Publish Pages… no longer asks about classes dated later.
+- Coming back to a section while it is deploying shows that deploy. It used to show an empty console and a Deploy button that could be pressed.
+- Deploying to a folder after an update builds the site again first.
+- A saved Netlify or Cloudflare token is kept when the service could not be reached. It used to be cleared on any error. A token that Cloudflare refuses is explained.
+- The assistant stops after six tries at one request, and Open in Obsidian says so when Obsidian did not open.
+- Updating with a preview open no longer breaks the install. The installer closes the preview, waits up to ten minutes for a build or deploy to finish, and otherwise leaves the old version as it was and offers the update again. An installer you run by hand closes a preview too, and asks you to try again or cancel while a build or deploy is still running.
+- A course name with symbols such as &amp; or % reaches Claude Code or Codex exactly as you wrote it, from Revise With and from the new Fix buttons. When the assistant is installed as a program, its window closes when the session ends. If the assistant cannot start, Plantoir says so.
+- At the command line, deploy.bat with no destination deploys where the course's settings say.
 
 FIXED
 
-- GeoGebra sketches written as typed commands now draw and respond as they should (see Before you update).
-- The copy button now works on a text block that wraps its long lines (see Before you update).
-- The assistant on this PC is back. The 1.9.0 installer left out a part the small and larger assistants need, so a PC that first got Plantoir at 1.9.0 had no assistant to use.
+- A GeoGebra sketch written as typed commands showed as a black box on a class site and could not be dragged. This had been so since 1.9.0. It now draws and responds.
+- The copy button on a text block that wraps could not be pressed, so nothing was copied. It now works. Blocks that do not wrap were never affected.
+- The 1.9.0 installer left out a part that the assistant in Plantoir's own window needs, so on a PC that first got Plantoir at 1.9.0 that assistant did not work. 1.9.3 includes it.
 
 DOWNLOADS
 
@@ -56,35 +56,34 @@ The SHA-256 lets your IT department verify the download is genuine.</description
       <title>Plantoir 1.9.0</title>
       <description>New in Plantoir 1.9.0
 
-This update brings Windows up to date with what the Mac got in 1.9.0, and adds a few fixes of its own.
+Plantoir 1.9.0 is for the Mac and Windows. It adds GeoGebra sketches and text blocks that wrap to class sites, and Open in Obsidian now opens the page you are previewing. The Mac download came out on 24 October 2026 and the Windows download on 31 October.
 
 BEFORE YOU UPDATE
 
-- Close any preview you have open, and let a scheduled deploy finish, before you install this version by hand. The installer clears out the old website builder as it upgrades, and a preview or a deploy still running will leave you facing a "file in use" message halfway through.
-- Deploy each section again to bring the changes to your class websites. A site you deployed earlier keeps working exactly as it did; GeoGebra sketches and the other site changes reach it the next time you deploy it.
+- Before you install this version by hand, close any preview you have open and let a scheduled deploy finish. The installer replaces the website builder as it upgrades. A preview or deploy that is still running leaves the builder half replaced and stops the install with a "file in use" message.
+- The 1.9.0 installer left out a part that the assistant in Plantoir's own window needs. On a PC that first got Plantoir at 1.9.0, that assistant does not work. Claude Code and Codex are not affected. Windows 1.9.3 puts the part back.
+- Security: the website builder now runs on a version of its underlying software that still receives security fixes. The version it used stopped receiving them in April 2026. The newer version also stops trusting the two root certificates described in the 1.8.7 notes when a site is deployed to Cloudflare Pages. Your sites look the same. On the Mac, the first preview after updating takes a few minutes longer, once.
 
 NEW
 
-- GeoGebra sketches on your pages. Put a GeoGebra file beside a page, type GeoGebra commands in a block, or name a sketch from geogebra.org, and students get a sketch they can drag and explore, on a page or inside a quiz question, opened with a tap and served from your own class site. The ready-made MPM2D course has one: The Slope-Angle Conjecture. The sketch's credit line appears on screen and in print.
-- Text blocks that wrap. Start a block with ```text wrap and long lines wrap at the window's width instead of scrolling sideways; each line keeps its number and continuation lines show a small ellipsis in the margin. Code blocks never wrap.
-- Open in Obsidian goes to the page you are looking at. From a section's window, menu or row, Open in Obsidian opens the Markdown file behind the page the preview is showing, and falls back to the vault when it cannot tell. You can also ask the assistant: "open this page in Obsidian".
+- GeoGebra sketches. A geogebra block puts a working sketch on a page. Write it one of three ways: file: and the name of a .ggb file saved beside the page or in Media; GeoGebra commands, one a line; or material_id: and the ID of a public sketch on geogebra.org, which Plantoir copies when the site is built. Students see a picture of the sketch and tap "Open the sketch" to use it. The sketch is served by your class site, and students' browsers never visit geogebra.org. A sketch can sit in a self-check question or in its explanation. It cannot sit in a choice. To copy a geogebra.org sketch again after it changes there, change the block, for example by adding version: 2. The ready-made MPM2D course has a sketch in "Explorations/The Slope-Angle Conjecture".
+- Text blocks that wrap. Write text wrap after the three backticks that open a code block, and its long lines wrap at the window's width. Each continued row shows "…" where a line number would be. Other code blocks still scroll sideways, and printing is unchanged.
+- Open in Obsidian opens the page the preview is showing. A section's Open in Obsidian, in the toolbar, the Section menu and the section's own menu in the sidebar, opens the Markdown file behind the page you are previewing, hidden pages included. Course ▸ Open in Obsidian is unchanged.
+- Typing "open this in Obsidian" to the assistant does the same.
 
-IMPROVED
+CHANGED
 
-- The website builder runs on a newer engine. Your sites look exactly the same. Plantoir also keeps a record of the known weaknesses in the parts it carries, and they were checked for this version.
-- A quiz the website reads differently from the way Plantoir read it is now listed among your folder's problems, naming the page and the quiz, instead of appearing only in the build's console.
-- When Plantoir runs out of room part way through getting Swift ready for a course's runnable programs, it now says so plainly, instead of showing a blank where the number of gigabytes should be. (Windows)
-- Very long lists in the activity record, such as many dated pages at once, are shortened to fit, and the line still says the true number. (Windows)
+- A quiz that the site reads differently from the way it was written is now reported as a folder problem.
 
 FIXED
 
-- Lines in Plantoir's console no longer run together. A line that follows a blank line near the start of a run used to be glued to the one before it, in the console, in a saved problem report, and in the box that asks you a question. A question now appears on its own. (Windows)
-- The activity record is now complete for a publish made by an outside assistant such as Claude Code or Codex: the pages dated, the pages kept off, the coverage maps and the other things Plantoir normally notes are all recorded, as they already were for a publish made in the window. (Windows)
+- When the disk filled while Swift was being made ready, the message showed a blank where the number of gigabytes belonged. It now gives the number.
+- Messages in the window ran two lines together, and a question such as "Continue anyway?" appeared on the end of the line before it. Each now starts on its own line.
 
 DOWNLOADS
 
-File: PlantoirSetup.exe   Size: 246.0 MB (257,969,808 bytes)   SHA-256: a19f1502ccea8281649122526280b94885435bb7165b116fa6d35cafdca9c7dc
-File: Plantoir-win-x64.zip   Size: 397.7 MB (417,045,680 bytes)   SHA-256: 0c4c29801fd185ef1e979df3c8915a5000db49a2d1d88f075122ad12ba52bfb5
+File: PlantoirSetup.exe   Size: 246.0 MB   SHA-256: a19f1502ccea8281649122526280b94885435bb7165b116fa6d35cafdca9c7dc
+File: Plantoir-win-x64.zip   Size: 397.7 MB   SHA-256: 0c4c29801fd185ef1e979df3c8915a5000db49a2d1d88f075122ad12ba52bfb5
 
 The SHA-256 lets your IT department verify the download is genuine.</description>
       <pubDate>Sat, 31 Oct 2026 17:39:13 -04:00</pubDate>
@@ -96,31 +95,32 @@ The SHA-256 lets your IT department verify the download is genuine.</description
       <title>Plantoir 1.8.7</title>
       <description>New in Plantoir 1.8.7
 
-This update brings Windows up to date with what the Mac got in 1.8.7, and makes the first start after an update quicker.
+Plantoir 1.8.7 is for the Mac and Windows. It is mostly fixes, to class sites and to the app, with one security update on the Mac.
 
 BEFORE YOU UPDATE
 
-- Deploy each section again to bring the fixes to your class websites. A site you deployed earlier keeps working exactly as it did. Faster links on Netlify, the page that no longer jumps as it opens, and the better print behaviour all reach a site the next time you deploy it.
+- Nothing in this release changes which certificates Plantoir trusts on Windows. Deploys to Netlify there use Windows' own list, which Windows Update keeps current.
+- The fixes to class sites below reach a site already online when you preview its section and then deploy it.
 
 NEW
 
-- Printed handouts in your school's style, from an outside assistant. When you ask Claude Code or Codex for a worksheet, quiz or handout to print, in a course folder, it now offers a house style: a PDF made from one file that holds the questions and the answer key together, with the same corners as a page printed from your class website.
+- Ask Claude Code or Codex, in a working folder, for a printed handout, and it offers a house style: the handout and its answer key from one source, with the school's header and footer in the corners. A starting handout and a starting quiz come with it.
 
-IMPROVED
+CHANGED
 
-- Publish Pages and Hide Pages are tidier. "Show the 16 pages already visible" is now a checkbox that adds those pages to the table, rather than a triangle that seemed to open something below. While Plantoir works, the window keeps its size instead of shrinking to the spinner and growing again; once it has an answer, the window fits that one sentence.
-- Links on a site deployed to Netlify open faster. Every link between pages used to take a detour through a redirect; now it goes straight to the page.
-- A runnable code block the website can only show as plain code, because of an unfinished code block above it, say, is now listed among your folder's problems in Plantoir, naming the page and the line, so you can fix it before students see it.
-- Getting a folder ready after an update is quicker. The first time Plantoir opens a working folder after installing a new version, it used to read every one of its own files to check them, which took about two minutes on some PCs. It now knows what it brought with it and checks in a few seconds. The line in the activity record says how many files were compared.
-- The font choice that read "Helvetica, Arial" is now called "System fonts (each device's own)", which is what it has always shown. Pages look the same.
-- The offer to add Obsidian's diagram and graph add-ons says again that Obsidian opens its settings in a window of its own after you choose Trust, so you know to close it.
+- In the plans for publishing and hiding, "Show the 16 pages already visible" is now a checkbox that adds those pages to the table above it. It was a triangle. After you choose Publish or Hide, the sheet shrinks to its answer, such as "Published 5 pages."
+- Links between pages on a site deployed to Netlify go straight to the page. A click used to pass through up to three redirects, each costing 80 to 250 milliseconds. Sites on Cloudflare, sites deployed to a folder, and Preview are unchanged.
+- A runnable code block that the site can show only as plain code, for example because a code block above it was never closed, is now reported as a folder problem that names the page and the line.
+- The font choice that read "Helvetica, Arial" is now labelled "System fonts (each device's own)", which is what it has always shown. Sites look the same.
+- The offer of Obsidian's add-ons for diagrams and graphs says again that Obsidian opens its settings in a window of its own after you click "Trust author and enable plugins".
+- A curriculum folder renamed without the word "curriculum", to "Expectations" for example, is still treated as curriculum. Its pages are not put into draft at the start of the year, not hidden with a class, and not listed as already visible.
+- Getting a working folder ready after an update takes a few seconds. It took about two minutes.
 
 FIXED
 
-- A page no longer jumps down by itself as it opens. The sidebar used to scroll the whole page by several hundred pixels while it found the current entry; now it scrolls only its own list.
-- Print on a long page is put back properly. When the printable layout cannot be used and the browser lays the page out itself, the page now waits for its pictures before printing and returns to normal once the print is done.
-- A curriculum folder you renamed, to "Expectations", say, is still treated as curriculum: its pages are not hidden at the start of the year, not taken down when a class is hidden, and not listed as "already visible" when you publish.
-- A course made before 1.8.1 whose name has a colon in it (such as "Physics: Mechanics") gets its website back on its next preview or deploy, with no need for the hand fix described in the 1.8.1 notes. The repair is noted in the activity record.
+- On a long printable page, Print could show its progress and never open the print window. This was seen in Safari on a page with 18 code blocks. The print window now opens. If the page cannot be prepared in 30 seconds, it says so and goes back to normal.
+- A page on a class site could jump down by several hundred pixels as its sidebar was drawn. The sidebar now scrolls only its own list.
+- A course made before 1.8.1 whose name contains a colon, such as "Physics: Mechanics", gets its website back at its next preview or deploy. Plantoir repairs the title on the course's front page and says so in the console. For a reference course, or a front page that is linked or locked, your file is left alone and only the website's copy is repaired. The hand fix described for 1.8.1 is no longer needed.
 
 DOWNLOADS
 
@@ -137,32 +137,31 @@ The SHA-256 lets your IT department verify the download is genuine.</description
       <title>Plantoir 1.8.6</title>
       <description>New in Plantoir 1.8.6
 
-This update brings Windows up to date with what the Mac got in 1.8.6, and finishes two things Windows owed from 1.8.5.
+Plantoir 1.8.6 is for the Mac and Windows. The sheets for publishing and hiding pages now use tables and can be resized. On Windows, Swift code blocks can be run, and the update offer that appears by itself now installs.
 
 BEFORE YOU UPDATE
 
-- If you updated to 1.8.5 by accepting the offer Plantoir made on its own (the daily check) and nothing happened, close Plantoir, open it again, then choose File, Check for Updates and install from there. That fault is fixed in this version, so the next update will install either way.
-- Swift programs need a large one-time download. The first time you preview a course that has a Swift program in it, Plantoir downloads about 2.3 GB to get Swift ready and needs about 6 GB of free space while it does. The preview waits for it: a few minutes, longer on a slow connection. This happens once; about 0.9 GB stays on the PC afterwards. If there is not enough room, Plantoir says so and the rest of the page builds as usual.
+- If you choose Install and Reopen on the update offer that appears by itself and Plantoir stays open, the update was not installed. If that happened to you, close Plantoir, open it again, and choose File ▸ Check for Updates…. The fix is in 1.8.6, so a copy at 1.8.5 or earlier can meet this once more on the way here.
+- The first preview of a course with a Swift program downloads about 2.3 GB once and needs about 6 GB free while it does. The preview waits for the download: a few minutes, longer on a slow connection. About 0.9 GB stays on the PC.
 
 NEW
 
-- Swift programs that students can run, on Windows. A Swift code block marked to run is built into the page, with Run, Stop and Reset, exactly as on the Mac. Deploy each section again to bring it to your sites.
+- Swift code blocks on a class site can be run by students, as on sites built on the Mac. After the first preview, only the Swift blocks you change are prepared again, a few seconds each.
 
-IMPROVED
+CHANGED
 
-- Publish Pages and Hide Pages pick from a table. The list of pages you choose from is now a table with Page, Folder and Date columns, banded like the plan that follows it, with a checkbox on each row. Type in the search field to narrow it; press Space to tick the selected row. The list of later classes offered after a plan is a table too.
-- The plan lists only the pages you need to read. Pages that are already visible (or already hidden) sit behind "Show the N pages already visible" under the table, closed to start with. Opening it never makes the window grow.
-- The page sheets follow the window. Make the Plantoir window wider and the Page column takes the extra width, so long page titles are no longer cut off; make it taller and more rows show.
+- Publish Pages… and Hide Pages… pick pages from a table with Page, Folder and Date columns. Tick a page's checkbox, or press Space to tick the selected row. Typing in the search field narrows the table, and the sheet keeps its height. The question about classes dated after the next class, at Publish and at Deploy, uses the same kind of table.
+- Publish Pages, Hide Pages, Publish Class for a Date and Start of Year can be made larger. The Page column takes the extra width, and a title that is cut off shows in full when you rest the pointer on it. Each sheet opens at the size it had before and cannot be made smaller than that. On Windows these sheets have no edge to drag: they grow as you make Plantoir's window larger.
+- The plans for publishing and hiding list only the pages you need to read: every page that will change, and every page that stays as it is for a reason. Pages already visible, or already hidden, sit behind a line under the table such as "Show the 16 pages already visible". Opening it adds them to the same table, and the window stays the same size.
 
 FIXED
 
-- Accepting the update offer Plantoir makes on its own (the daily check) now closes Plantoir and installs, as choosing File, Check for Updates always did.
-- The sentence above the page picker was centred; it now sits at the left like the rest.
+- Choosing Install and Reopen on the update offer that appears by itself left the old Plantoir running and installed nothing. It now closes Plantoir, installs the update and reopens it.
 
 DOWNLOADS
 
-File: PlantoirSetup.exe   Size: 248.3 MB (260,350,896 bytes)   SHA-256: 0c1280e4bc6331d6f859f45d15ef8d6acc6189d15940efe2562b107f4005bea2
-File: Plantoir-win-x64.zip   Size: 414.5 MB (434,683,545 bytes)   SHA-256: f6bd48d6561d3421e9c0910cd3dd9f11897fea9aceeb674c45d6690e0d98a010
+File: PlantoirSetup.exe   Size: 248.3 MB   SHA-256: 0c1280e4bc6331d6f859f45d15ef8d6acc6189d15940efe2562b107f4005bea2
+File: Plantoir-win-x64.zip   Size: 414.5 MB   SHA-256: f6bd48d6561d3421e9c0910cd3dd9f11897fea9aceeb674c45d6690e0d98a010
 
 The SHA-256 lets your IT department verify the download is genuine.</description>
       <pubDate>Thu, 22 Oct 2026 23:00:56 -04:00</pubDate>
@@ -174,50 +173,45 @@ The SHA-256 lets your IT department verify the download is genuine.</description
       <title>Plantoir 1.8.5</title>
       <description>New in Plantoir 1.8.5
 
-This update brings Windows from 1.7.2 up to date with everything the Mac got in 1.8.0 to 1.8.5.
+Plantoir 1.8.5 is for the Mac and Windows. On the Mac it is one change to how class sites lay out pictures. Windows moves from 1.7.2 to 1.8.5 and gets what the Mac got in 1.8.0 to 1.8.4 as well.
 
 BEFORE YOU UPDATE
 
-- Deploy each section again to bring the new features to your sites. A site you deployed earlier keeps working exactly as it did. Runnable programs, quizzes, tickable checklists, My Progress, redrawn diagrams and pictures that no longer make the text jump all reach a site the next time you preview and deploy it.
-- Deploy each section again to bring diagrams back. Since late August, a site deployed to Netlify has shown each Mermaid diagram as the text it was written in, instead of drawing it. Deploying again draws them. Sites on Cloudflare or deployed to a folder were never affected, and neither was Preview.
-- Obsidian will ask whether you trust the author. When Plantoir offers to add Obsidian's add-ons for diagrams and graphs and you say yes, Obsidian asks, the first time each course opens with them, whether you trust the author of its pages. That is you. Click "Trust author and enable plugins". Pressing Enter chooses Restricted Mode, and the drawings then stay as text.
-- Rebuild and deploy your sites to size pictures. Every picture's size is now written into the page when the site is built, so the text stops jumping as pictures arrive on a slow first visit. A picture you gave a size yourself in your notes is drawn exactly as before.
-- The ready-made ICS3U course has changed. If you already created an ICS3U course from it, your copy stays as it is; the new version, with programs students can run, is what you get when you create one after updating. The ready-made courses' "What This Site Can Do" pages were also rewritten.
-- A course with a colon in its name that you started empty may not build. If you made it with an earlier version (for example "Physics: Mechanics") and the build says a section's front page cannot be read, open sectionN\index.md in Obsidian and put double quotes around the title on line 2. Courses made from now on are written that way already.
-
-NOT YET ON WINDOWS
-
-- Swift programs that students can run. A Swift code block still shows as code on the page, read-only; it is not run. The Mac can run them.
+- Privacy: preview and deploy each section again. Sites built on Windows and deployed to Cloudflare Pages or to a folder, and Preview, asked each visitor's browser to load a page-view counter from plausible.io on every page, so a student's browser contacted plausible.io. Plantoir never set up an account with Plausible. Sites deployed to Netlify with 1.4.2 or later did not load the counter. A site built with 1.8.5 no longer loads it; a site you do not deploy again keeps loading it.
+- A site already online gets runnable programs, quizzes, task boxes, My Progress, Mermaid diagrams on Netlify and the other changes to class sites only when its section is previewed and deployed again.
+- When Plantoir offers Obsidian's add-ons for diagrams and graphs, Obsidian asks whether you trust the author. Click "Trust author and enable plugins". Pressing Enter chooses Restricted Mode, which leaves the add-ons off.
+- A course you started empty whose name has a colon and a space (for example "Physics: Mechanics") may build no front page for a section. To fix one, open the section's index.md in Obsidian and put double quotes around the title on line 2. Courses and sections made from now on are written that way, and 1.8.7 makes the repair itself.
 
 NEW
 
-- Python programs students can run on the page (on Netlify or Cloudflare, programs that ask for input wait for a typed answer; on a folder or school web space, students type input before pressing Run). Add one line to a page's settings and the word "run" to a Python code block, and students get the program in an editor with Run, Stop and Reset, with nothing to install and no account.
-- Self-check quizzes. Write multiple choice, select all that apply, short answer and fill-in-the-blank questions in your notes; students check their own answers, with your explanation. It is practice, never a grade, and nothing leaves their browser.
-- Students can tick the checklists on your pages, and their ticks are remembered in their own browser.
-- My Progress: a page for each student's own progress, listing each page with a checklist under "Test of success", "Tests of success" or "Success criteria", with how many items are ticked. Units, classes and pages open to show their items.
-- Obsidian shows your diagrams and graphs. Once, before Obsidian opens, Plantoir offers to add the add-ons that draw them. Your answer applies to every course that has them, and Plantoir never changes add-ons you installed yourself. File, Settings, Obsidian holds the switch.
-- Claude Code and Codex know the new features, and every way a page can be written.
+- Python code blocks on a class site can be run by students. Swift blocks cannot be run on a site built on Windows.
+- A running program can ask for input as it runs, in Preview and on sites deployed to Netlify or Cloudflare. On a site deployed to a folder, students type their input before pressing Run. The code editor is coloured and shows line numbers.
+- Self-check quizzes, task boxes students can tick, and a My Progress page on each class site.
+- Plantoir offers Obsidian's add-ons for diagrams and graphs once, at Open in Obsidian, and adds them on one yes. File ▸ Settings ▸ Obsidian holds the setting. Backups leave the add-ons out.
+- A folder added in Course Settings gets its index page and a page to duplicate.
+- The ready-made ICS3U course uses runnable Python throughout. A course you already created is not changed.
+- Claude Code and Codex get Plantoir's guidance for writing course pages.
 
-IMPROVED
+CHANGED
 
-- Get Ready for the Start of the Year shows the pages going into draft as a table (page, folder and why), with the warnings first.
-- Publish Pages and the assistant's plan no longer list curriculum expectation pages as "already visible".
-- Each overall expectation lists "When did we do this?". Maths on your sites no longer depends on another website.
-- Plantoir's activity record (used in problem reports) opens with your version number and says why Plantoir closed.
+- Every picture's width and height are written into the page when a site is built. The browser keeps the right space for a picture before it loads, so text no longer jumps on a slow first visit, in any browser. A picture you sized in your notes is drawn as before.
+- The Start of Year sheet lists the pages going into draft in a table.
+- Publish Pages… and the assistant's plan no longer list a curriculum expectation page as "already visible" because a class links to it.
+- Hiding a class no longer leaves a page visible because its name resembles "Curriculum Coverage". Only pages inside a curriculum folder stay visible.
+- In a club, the plans for publishing and hiding say "meeting".
+- Class sites serve their own maths fonts, and Mermaid diagrams draw again on sites deployed to Netlify.
+- Quitting Obsidian from Plantoir closes every Obsidian window.
 
 FIXED
 
-- A folder you add in Course Settings appears on the site, with its own page in the sidebar and a page to copy.
-- Undo, pressed again once a page you edited is set back, takes the change off the list instead of getting stuck.
-- Hiding a class no longer keeps a page visible just because it is called "Curriculum Coverage"; only pages inside a curriculum folder stay visible.
-- In a club, the publish plan says "meeting" for a linked meeting it leaves alone.
-- A window remembered on a screen that has since been unplugged now reopens on a screen you can see.
-- No site loads a page-view counter nobody set up.
+- Pressing Undo again after an undo that took back only part of a change now takes back the rest.
+- Adding a section to a course whose name contains a colon, or putting its front page back, wrote a front page the site could not be built from. The front page is now written correctly.
+- A window last used on a screen that is no longer connected reopened out of sight. It now reopens on the nearest screen.
 
 DOWNLOADS
 
-File: PlantoirSetup.exe   Size: 248.3 MB (260,328,160 bytes)   SHA-256: 3718cbc3d217bd0601c7d2dd0a726f880fd7a4d13aeee8e6dcecca5eb65080aa
-File: Plantoir-win-x64.zip   Size: 414.5 MB (434,632,904 bytes)   SHA-256: 61bd101590a3a04bcb4ffb19d23a453789614f1617b128611933a59d5f197821
+File: PlantoirSetup.exe   Size: 248.3 MB   SHA-256: 3718cbc3d217bd0601c7d2dd0a726f880fd7a4d13aeee8e6dcecca5eb65080aa
+File: Plantoir-win-x64.zip   Size: 414.5 MB   SHA-256: 61bd101590a3a04bcb4ffb19d23a453789614f1617b128611933a59d5f197821
 
 The SHA-256 lets your IT department verify the download is genuine.</description>
       <pubDate>Thu, 22 Oct 2026 15:41:27 -04:00</pubDate>
@@ -229,22 +223,30 @@ The SHA-256 lets your IT department verify the download is genuine.</description
       <title>Plantoir 1.7.2</title>
       <description>New in Plantoir 1.7.2
 
-This update brings Windows up to date with what the Mac got in 1.7.2.
+Plantoir 1.7.2 is for the Mac and Windows. It shows the pages you are about to publish or hide in a table, and makes smaller corrections on both platforms.
 
-Publish Pages, Hide Pages and Publish Class for a Date, in the Section menu, now show the pages in a table: each page, its folder and what will happen to it, with a one-line summary above. Every page is listed, the table scrolls, and you can sort it by any column. Press Enter to go ahead or Escape to cancel, as before.
+BEFORE YOU UPDATE
 
-On your class sites, each page inside an open folder of "Navigate this site" has a small dot before it, and a long title that wraps onto a second line now lines up under its first word, so it no longer looks like two pages. The dot stays visible in a High Contrast theme. Your sites pick this up the next time you preview or deploy.
+- Preview and deploy each section again to bring the sidebar change below to its site.
 
-Schedule a deploy no longer asks you to keep a laptop plugged in. It says what matters: the PC must be on and awake then, with the lid open. On battery a PC goes to sleep sooner, so keep it awake until then.
+NEW
 
-When you make room for classes and other classes have to move, the assistant now tells you before you press Go that Undo will not take it back. Your backup is the way out.
+- Publish Pages…, Hide Pages… and Publish Class for a Date… show their pages in a table. A one-line summary sits above it ("17 pages would change, 1 already visible."). The table lists every page with its folder and what changes, sorts by any column, and scrolls, so Cancel and Publish stay on screen. Before, the list stopped at 15 pages.
 
-When you ask Claude or Codex to write your How I Teach page for a course you keep only for reference, the plan now says the course stays as it is, instead of promising a change that would then be refused.
+CHANGED
 
-Plantoir now opens no narrower than its smallest size, so at 150% display scaling the Preview, Deploy and Browser buttons are all there from the first launch.
+- Class sites: each page inside an open sidebar folder has a small dot before it, so a long title that wraps reads as one page.
+- Scheduling a deploy no longer asks you to keep a laptop plugged in. It says what matters: the computer must be on and awake when the deploy runs, and on battery it sleeps sooner.
+- When Make Room for Classes has to move other classes, the assistant's plan says that Undo will not take it back.
+- When an assistant such as Claude Code or Codex plans a How I Teach page for a course kept for reference, the plan is refused, as the change itself always was.
 
-Fixed: after Re-date Classes stops part way, the answer now names the pages that were already re-dated. If the very first change cannot be saved, it says nothing was changed.
-Fixed: Plantoir's activity record (used in problem reports) now says "took part of the last change back" after a partial Undo, and says what happened after a Make Room, or a publish or hide that stopped part way, instead of "changed nothing".</description>
+FIXED
+
+- At 150% display scaling the window opened too narrow, cutting the section title short and pushing Deploy and Browser off the toolbar. It now opens at its full minimum width.
+
+DOWNLOADS
+
+The SHA-256 lets your IT department verify the download is genuine.</description>
       <pubDate>Fri, 16 Oct 2026 21:54:13 -04:00</pubDate>
       <sparkle:version>1.7.2</sparkle:version>
       <sparkle:shortVersionString>1.7.2</sparkle:shortVersionString>
@@ -254,21 +256,44 @@ Fixed: Plantoir's activity record (used in problem reports) now says "took part 
       <title>Plantoir 1.7.1</title>
       <description>New in Plantoir 1.7.1
 
-This update is for Windows only, and brings Windows up to date with everything the Mac got in 1.5.0, 1.6.0, 1.7.0 and 1.7.1.
+Plantoir 1.7.1 is for the Mac and Windows. It lets you choose where Preview opens. Windows moves from 1.4.5 to 1.7.1 and gets what the Mac got in 1.5.0, 1.6.0 and 1.7.0 as well: menus, printable handouts, and diagrams and graphs. The Windows download was added on 16 October 2026.
 
-A menu bar now runs across the top of the window. Everything you can do to a course or section is in it, greyed out when it cannot be done right now, with keyboard shortcuts shown beside the items. File &gt; Open Recent lists the working folders you have opened. The things you used to ask the assistant for are in the Section menu too: Publish Pages, Hide Pages, Publish Class for a Date, Rebuild Preview, Undo Last Change, Add Next Class, Re-date Classes, Make Room for Classes and Class Dates. Each shows you what it will do before it does it.
+BEFORE YOU UPDATE
 
-File &gt; Settings is now one window, with Assistant, Deploying and Preview. Your Cloudflare Account ID lives in Deploying and nowhere else; course settings and the New Course panel show it, with a button to open Settings. Help &gt; Plantoir Help (F1) opens plantoir.app.
+- This is a large update. A menu bar, a Settings window, printing, diagrams and a new question at Deploy all arrive together.
+- Your Cloudflare Account ID is now set in one place only: File ▸ Settings… ▸ Deploying.
+- Your first deploy may ask about many classes. Deploy lists the classes dated after your next class, all ticked, and a course made from example content may have dozens. Enter chooses "Hide Ticked and Deploy", which hides every ticked class. To leave them visible, choose "Keep All and Deploy". Section ▸ Undo Last Change brings back classes hidden by mistake.
 
-When you deploy, Plantoir asks about class pages students can already see that are dated after your next class. You can hide the ones you tick, or keep them all. Tomorrow's class, published the evening before, is never asked about.
+NEW
 
-Preview can pick up where you left off. In File &gt; Settings &gt; Preview, choose whether Preview opens your site's front page or the page you were last reading in that section. Hold Alt to get the other choice for one press. The Preview button and Section menu always say what will happen. Nothing changes unless you ask for it.
+- Choose where Preview opens: the front page, or the page you last viewed in that section's preview. Set it in Plantoir ▸ Settings ▸ Preview (File ▸ Settings… ▸ Preview on Windows). Hold Option (Alt on Windows) for the other choice, one time. The Preview button and Section ▸ Preview read "Preview" or "Preview at Last Viewed", so you know which you will get. Plantoir remembers the last page for each section, even after you quit. If that page is gone, Preview opens the front page.
+- A menu bar: File, Course, Section, View and Help hold every course and section action, with keyboard shortcuts on the items. File has Open Recent.
+- The Section menu does what you used to ask the assistant for: Publish Pages…, Hide Pages…, Rebuild Preview, Undo Last Change, Add Next Class, Class Dates… and more.
+- Deploy asks about class pages published with a date after your next class.
+- Printable handouts. A page marked printable: true gets a Print button, and Print in the preview opens the page in your web browser. Course Settings has a Printing section.
+- Diagrams and function graphs in class notes, from code blocks marked tikz and functionplot.
+- One Settings window, at File ▸ Settings…, with Assistant, Preview and Deploying.
+- Help ▸ Plantoir Help (F1).
+- Guidance for Claude Code and Codex on writing pages that print.
 
-A page can now print as a handout. Course Settings has a Printing section, and Print in the preview opens the page in your web browser, ready to print. You can draw diagrams in your notes and add graphs of functions that students can drag and zoom. Both print whole, in black on white. Claude and Codex are told how to write these pages: on request, Plantoir writes a short guide into your working folder, and asks before adding to a CLAUDE.md or AGENTS.md you already keep there.
+CHANGED
 
-Windows also follows its own conventions more closely. Escape closes every window and is never trapped, a button that cannot be pressed never looks like the main one, and the Delete key (or the minus button) removes the course, section or backup you have selected, after asking. All Backups can be sorted and has a right-click menu. Dialog titles are clearer, and the smallest text is a little bigger. Right-click a course or section for Revise With, then Claude, Codex or the local assistant.
+- A deploy refused for a missing Cloudflare Account ID says where to add it.
+- Escape closes a sheet even from a field with a list. Delete and the − button remove the selected course or section, after asking. All Backups sorts by column and takes the Delete key. Revise With ▸ is on the right-click menus.
+- Hiding a page rebuilds the preview, as publishing one does.
+- A preview rebuild that stops to ask you a question says so.
+- When an assistant such as Claude Code or Codex cannot build a preview, it is told why in a sentence.
 
-Fixed: if you set a scheduled deploy again while an earlier run is still working, the new one now waits its turn instead of being lost. A scheduled deploy also brings the folder's tools up to date by itself first. Closing Plantoir while a folder is being got ready now waits for it to finish, then quits. When you hide a page, the preview now rebuilds, as it does when you publish one. When Claude or Codex's preview cannot be built, the answer now says why in a sentence. A failed build is no longer blamed on Netlify just because the number 429 appeared in its output.</description>
+FIXED
+
+- A deploy scheduled again while its earlier run was still working never ran. It now waits its turn and deploys.
+- After an update, a scheduled deploy could build with the old version's tools until you opened Plantoir on that folder. It now brings the folder up to date first.
+- Closing Plantoir while it was getting a folder ready could leave the job half done. Plantoir now finishes, then quits.
+- A failure could be blamed on Netlify limiting deploys when Netlify had not. Plantoir now says so only when Netlify did.
+
+DOWNLOADS
+
+The SHA-256 lets your IT department verify the download is genuine.</description>
       <pubDate>Fri, 16 Oct 2026 00:17:02 -04:00</pubDate>
       <sparkle:version>1.7.1</sparkle:version>
       <sparkle:shortVersionString>1.7.1</sparkle:shortVersionString>
@@ -278,13 +303,23 @@ Fixed: if you set a scheduled deploy again while an earlier run is still working
       <title>Plantoir 1.4.5</title>
       <description>New in Plantoir 1.4.5
 
-This update is for Windows only.
+Plantoir 1.4.5 is a small release for the Mac and Windows. Plantoir's window now appears at once after an update, and a few answers and details are corrected.
 
-The first window after an update used to be missing for about two minutes while Plantoir got your folder ready. Now the window appears at once, with a notice that says the folder is being got ready and that Preview and Deploy wait for it. They come back on their own the moment it finishes: about 15 to 20 seconds on a typical laptop, longer on a slow disk.
+CHANGED
 
-When Claude or Codex schedules a deploy and names classes like "Unit 2, Day 3", the title is no longer cut in half. Class titles are separated by semicolons, so a comma inside a title stays where you put it.
+- The first window after an update appears at once. Plantoir gets your working folder ready in the background and says so. Preview and Deploy are unavailable until it finishes. On Windows the window used to be missing for about two minutes.
 
-When Claude or Codex rebuilds a preview or publishes a page while that section is being deployed, the answer now says the section is being deployed, so the preview cannot be built until that finishes. Before, it only said the preview could not be built.</description>
+FIXED
+
+- When Claude Code or Codex asks for a rebuild while that section is being deployed, the answer says the section is being deployed. Before, it read like a broken build.
+- When Claude Code or Codex scheduled a deploy and named classes such as "Unit 2, Day 3", the name was split at the comma.
+
+DOWNLOADS
+
+File: PlantoirSetup.exe   Size: 237,451,288 bytes (226.4 MB)   SHA-256: 17d3bd17ff4865e7872832f0766fab469ef62e02ad8b31c60b716f218da3f212
+File: Plantoir-win-x64.zip   Size: 402,001,151 bytes (383.4 MB)   SHA-256: ce15e31009de620193cba582dc750fd4f0930e4a932b518eee85c9df98666e8c
+
+The SHA-256 lets your IT department verify the download is genuine.</description>
       <pubDate>Thu, 08 Oct 2026 13:14:02 -04:00</pubDate>
       <sparkle:version>1.4.5</sparkle:version>
       <sparkle:shortVersionString>1.4.5</sparkle:shortVersionString>
@@ -294,21 +329,32 @@ When Claude or Codex rebuilds a preview or publishes a page while that section i
       <title>Plantoir 1.4.4</title>
       <description>New in Plantoir 1.4.4
 
-Plantoir now says "deploy" for putting your website online and "publish" only for marking a page to be included. The words are kept apart everywhere you read them: in the app, in what the assistant says, in the starter pages a new course comes with, and on plantoir.app.
+Plantoir 1.4.4 is for the Mac and Windows. Its widest change is to words: "deploy" now always means sending a site to where students read it, and "publish" only means marking a page for students to see. Many buttons and sentences you know now read differently.
 
-Type "schedule a deploy for tomorrow at 6:30 am" to the assistant and it sets that up for you to agree to; "schedule a deploy" with no time asks you for one and never deploys right away; "cancel that scheduled deploy" or the shelf's "Cancel scheduled deploy" cancels it.
+NEW
 
-"Start a new unit with the next class" and "Add three more days to Unit 2" are answered by the assistant exactly as you say them. A request it cannot be sure about is pointed at the wording that does it, rather than adding a page you did not ask for.
+- Add units and several classes by typing. "Start a new unit with the next class", "Add three days to Unit 2" and "Add another day to Unit 4" are understood straight away. A request about a new unit or several pages that the assistant cannot place adds nothing, and the assistant names the sentences that work. Before, such a request could add one page to the current unit.
 
-A Claude or Codex session opened from Plantoir keeps hold of the course it was opened from, the way the built-in assistant does: its backup is kept, a second session on the same course is refused, and renaming or restoring the course waits until the session ends.
+CHANGED
 
-A deploy no longer starts while that section is still being deployed, including by a deploy that was set for later: it tells you to try again when that has finished. A scheduled deploy's notification now reads "deployed on its own to ...", and says that your website has the new pages. Dismissing that notice in Plantoir also takes it out of Windows' notification centre.
+- "Deploy" and "publish" are kept apart everywhere: in Course Settings (for example "Also deploy to, for redundancy"), the New Course window, the assistant, notifications and the console. The coverage-map switch reads "Include the curriculum coverage map". The starter pages of new courses say "your class website".
+- A course open in Claude Code or Codex is held for that session. Opening a second session on the course is refused, with a message that the course is already being revised. Rename Course, Restore and Add Section… are unavailable until the session ends, and the course's backup is kept.
+- A section that is still being deployed is not deployed again. A deploy from the window, the assistant or the command line is refused while that section's scheduled deploy is still working.
+- The title bar follows dark and light mode.
+- Dismissing a scheduled deploy's notice in the app takes its Windows notification down too.
+- An important update can no longer be skipped. A daily check that ran before the window was open is no longer counted as you saying "not now".
+- "Cancel scheduled deploy", the card in the assistant's window, is understood.
 
-The title bar follows your Windows light or dark setting.
+FIXED
 
-An update marked important offers Install and Reopen only, and is offered even if you had skipped that version. An update offer that could not be shown, because Plantoir was still starting or another dialog was in front, is no longer counted as you saying "not now"; it is offered again a little later.
+- In new courses, the _DUPLICATE ME template pages had lost the ## and ### marks from their sentence about headings. New courses get the marks; existing courses keep the pages they have.
 
-The About window says "Grow a class website."</description>
+DOWNLOADS
+
+File: PlantoirSetup.exe   Size: 237,432,904 bytes (226 MB)   SHA-256: ecfa66c5e8615a1bb36827e5c2848182b9d98a207edfb20541b23cb184b4f8cf
+File: Plantoir-win-x64.zip   Size: 401,982,843 bytes (383 MB)   SHA-256: cf1ec0bab26bfbf364803c7fd5baa7325db594b8d35b128a4cf7568da4e6501a
+
+The SHA-256 lets your IT department verify the download is genuine.</description>
       <pubDate>Thu, 08 Oct 2026 05:22:05 -04:00</pubDate>
       <sparkle:version>1.4.4</sparkle:version>
       <sparkle:shortVersionString>1.4.4</sparkle:shortVersionString>
@@ -318,25 +364,33 @@ The About window says "Grow a class website."</description>
       <title>Plantoir 1.4.3</title>
       <description>New in Plantoir 1.4.3
 
-Type "publish unit 4, day 3", "schedule a deploy at 6:30 am" or "cancel that scheduled deploy" to the assistant and it is answered straight away. "Schedule a deploy" without a time asks you for the time, and never deploys right away.
+Plantoir 1.4.3 is for the Mac and Windows. An assistant such as Claude Code or Codex can now change a course while its preview is open, and on Windows the assistant schedules and cancels deploys reliably.
 
-Claude and Codex can change a course while its preview is open. They are asked to wait only while Plantoir is actually building that course's website. A change made while a preview is open is saved straight away: press Stop Preview, then Preview, to see it. If a deploy closes a preview, the section says "Closed for a deploy" instead of telling you something went wrong.
+NEW
 
-"Revise with Claude" can now work on every course in your working folder.
+- Claude Code and Codex can change a course while its preview is open. The change is saved and the preview stays as it was; the assistant tells you to press Stop Preview, then Preview, to see it. An outside assistant is held back only while Plantoir is building the course, and is told to ask again once that has finished.
+- "Schedule a deploy at …" and "cancel the scheduled deploy" are understood straight away, without the assistant guessing. In 1.4.2 the small assistant could offer to deploy at once, or decline to cancel.
+- A scheduled deploy tells you how it went in a notification. In 1.4.2 the notification never appeared.
 
-A scheduled deploy now tells you how it went, in a notification, every time.
+CHANGED
 
-When two pages have the same name, asking the assistant to publish one asks which you meant, naming each with its folder. When a change to several pages stops part way, the assistant says plainly that only part of it was made. When making room for extra classes cannot finish every page, Plantoir names the pages to look over.
+- "Publish Unit 4, Day 3", typed in that form, is understood straight away.
+- Publishing a page by a name that fits two pages asks which one, and names each with its folder.
+- Making room for extra classes names any pages it could not finish, so you can look them over before they go on the website.
+- A serving preview that a deploy had to close reads "Closed for a deploy".
+- A deploy that rebuilds a site made for a preview says it "adds live updating", and a failed deploy to a folder says "deploy" where it said "publish".
+- Revise with Claude… opens on your whole working folder and names the course you started from.
+- When Plantoir offers an update, it shows what is new in every version since yours, newest first.
+- The small assistant stops a long answer sooner and reports it as cut off, though some requests can still take over a minute. Nothing it started is carried out.
+- Course Settings no longer protects a folder from removal because Plantoir guessed it held your class pages.
+- A screen reader names Preview, Deploy, every icon-only button in the main window, and every switch in Course Settings and the New Course window. Reference courses are announced as reference courses.
 
-The smaller assistant now stops a long answer sooner, but on some requests it can still take up to about 80 seconds before saying its answer was cut off. Nothing it started is carried out when that happens.
+DOWNLOADS
 
-A screen reader now names every button that shows only an icon, and tells a course kept for reference from the course you are teaching.
+File: PlantoirSetup.exe   Size: 237,396,952 bytes (226 MB)   SHA-256: 7f27a476692e36fd547f13e2457f40157422217e9932d85333e8339b96e3bbff
+File: Plantoir-win-x64.zip   Size: 401,898,400 bytes (383 MB)   SHA-256: 922c2571567ce36666ca2728b0fb995092f3f97248e66c48029e43f73356f355
 
-Course Settings no longer protects a folder from removal just because Plantoir guessed it held your class pages.
-
-Class dates remembered with an impossible year are asked for again instead of being believed.
-
-From this version on, when Plantoir offers an update it shows what is new in every version since yours.</description>
+The SHA-256 lets your IT department verify the download is genuine.</description>
       <pubDate>Wed, 07 Oct 2026 18:23:35 -04:00</pubDate>
       <sparkle:version>1.4.3</sparkle:version>
       <sparkle:shortVersionString>1.4.3</sparkle:shortVersionString>
