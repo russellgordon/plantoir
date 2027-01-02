@@ -46690,7 +46690,7 @@
   },
   "folderPageAddresses": {
     "note": "GitHub issue #849, ruling 355 (Russell, 2027-01-01): \"just go to option a. I want maximum compatibility\", and the same day \"We if can avoid having unnecessary page endings like .HTML show to end users that would be good\". Quartz writes a page link without `.html`, which a plain web host answers with 404: measured 2027-01-01 on the example course, 4,193 of 4,193 page links failed on nginx as installed, Apache with MultiViews off, a bucket website (a local stand-in) and Python's http.server. Measured the same day on those four: every one serves a folder's index.html at the folder's address, and redirects the address without its slash, so the folder form needs nothing from the host and shows no `.html`. One implementation, scripts/folder_site.py, run by every build for deploying (build_site.py -> _check_mirror_and_mark) because the Mac's folder deploy runs on the host with no Python; deploy.sh and deploy.ps1 copy what it made. Run by scripts/test_folder_site.py. documentation/07-deployment.md -> 'A folder deploy's links name real files (#849)'.",
-    "rule": "In a site deployed to a folder, every link names a file that is in the folder, with no help from the web host, and a page's address shows no `.html`. Each page X.html of the site is X/index.html, and a link to it is X/. The pages that keep their file: every index.html, 404.html, and a page whose folder cannot be made because X/index.html or a file X is there already or X ends with a dot; a link to that last kind says X.html. Every address in a page is written again from where the page now is: href, src, srcset, poster and their like, the refresh and canonical of an alias page, the roots and addresses kept in the data- attributes addressesInData names and in no other, and the search list the page's own script fetches. The addresses the site's scripts make (sidebar, search and its previews, My Progress, and the site's root, which quizzes, tasks, runnable code, maths, diagrams and drawings use) are made the same way, by editing prescript.js and postscript.js in the folder's copy only. sitemap.xml's <loc> and index.xml's <link> take the slash; <guid> never changes. data-slug, and so every name the site keeps a student's ticks and answers under, is unchanged. public/ is never written: Netlify, Cloudflare Pages, GitHub Pages and the preview have the bytes the build made.",
+    "rule": "In a site deployed to a folder, every link names a file that is in the folder, with no help from the web host, and a page's address shows no `.html`. Each page X.html of the site is X/index.html, and a link to it is X/. The pages that keep their file: every index.html, 404.html, and a page whose folder cannot be made because X/index.html or a file X is there already or X ends with a dot; a link to that last kind says X.html. Every address in a page is written again from where the page now is: href, src, srcset, poster and their like, the refresh and canonical of an alias page, the roots and addresses kept in the data- attributes addressesInData names and in no other, a url(...) in the page's own styles (addressesInStyles), and the search list the page's own script fetches. The addresses the site's scripts make (sidebar, search and its previews, My Progress, and the site's root, which quizzes, tasks, runnable code, maths, diagrams and drawings use) are made the same way, by editing prescript.js and postscript.js in the folder's copy only. sitemap.xml's <loc> and index.xml's <link> take the slash; <guid> never changes. data-slug, and so every name the site keeps a student's ticks and answers under, is unchanged. public/ is never written: Netlify, Cloudflare Pages, GitHub Pages and the preview have the bytes the build made.",
     "made": {
       "folder": "folder-site",
       "idFile": ".folder-site-build-id",
@@ -46708,6 +46708,48 @@
         "data-music": ["engine", "sounds"],
         "data-phet": ["url"]
       }
+    },
+    "addressesInStyles": {
+      "note": "GitHub issue #1276. A page that hands out its own PDF (print_pdf) declares the typefaces it prints in inside its own <style>; in a folder deploy they named no file, so it printed in another typeface.",
+      "rule": "A url(...) in a page's own <style>, or in a style attribute, is written again when it names a file of the site, in double quotes, single quotes or none. Every other byte of the style is kept. A <style> written inside a program or a quiz is a teacher's words and is never read.",
+      "cases": [
+        {
+          "name": "a typeface of the page's own",
+          "page": "Concepts/Functions.html",
+          "css": "@font-face { src: url(\"../Media/circuit.png\") format(\"woff2\"); }",
+          "expected": "@font-face { src: url(\"../../Media/circuit.png\") format(\"woff2\"); }"
+        },
+        {
+          "name": "single quotes",
+          "page": "Key-Links.html",
+          "css": "background: url('./Media/circuit.png')",
+          "expected": "background: url('../Media/circuit.png')"
+        },
+        {
+          "name": "no quotes, and two in one style",
+          "page": "Concepts/Functions.html",
+          "css": "background: url( ../Media/circuit.png ), URL(/Media/circuit.png)",
+          "expected": "background: url( ../../Media/circuit.png ), URL(../../Media/circuit.png)"
+        },
+        {
+          "name": "a page that does not move",
+          "page": "index.html",
+          "css": "background: url(./Media/circuit.png)",
+          "expected": "background: url(./Media/circuit.png)"
+        },
+        {
+          "name": "a picture written into the style, another website, and a place on the page",
+          "page": "Concepts/Functions.html",
+          "css": "a { background: url(\"data:image/png;base64,AA==\") } b { background: url(https://example.org/Media/circuit.png) } c { fill: url(#shade) }",
+          "expected": "a { background: url(\"data:image/png;base64,AA==\") } b { background: url(https://example.org/Media/circuit.png) } c { fill: url(#shade) }"
+        },
+        {
+          "name": "a file that is not in the site",
+          "page": "Concepts/Functions.html",
+          "css": "background: url(../Media/missing.png)",
+          "expected": "background: url(../Media/missing.png)"
+        }
+      ]
     },
     "siteForCases": {
       "pages": [

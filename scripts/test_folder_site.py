@@ -35,6 +35,8 @@ import folder_site  # noqa: E402
 
 ADDRESSES = {"href", "src", "poster"}
 INLINE = re.compile(r"(?is)<script(?![^>]*\ssrc)[^>]*>(.*?)</script>")
+STYLES = re.compile(r"(?is)<style\b[^>]*>(.*?)</style>")
+STYLE_URL = re.compile(r"""(?i)\burl\(\s*["']?([^"')]+?)["']?\s*\)""")
 
 
 def the_rule() -> dict:
@@ -86,6 +88,21 @@ def own(link: str) -> bool:
         ("http:", "https:", "mailto:", "javascript:", "data:", "tel:", "#", "//"))
 
 
+def style_addresses(text: str) -> list:
+    """Every url(...) of the site's own in a page's <style> and style="" (#1276)."""
+    sheets = STYLES.findall(text)
+    for _, attributes in tags_of(text):
+        for attribute, value in attributes:
+            if attribute == "style" and value is not None:
+                sheets.append(value)
+    found = []
+    for sheet in sheets:
+        for address in STYLE_URL.findall(sheet):
+            if own(address):
+                found.append(address)
+    return found
+
+
 def links_that_name_no_file(root: Path) -> tuple:
     """(how many links were looked up, the ones that name no file)."""
     looked_up, missing = 0, []
@@ -101,6 +118,9 @@ def links_that_name_no_file(root: Path) -> tuple:
                     wanted.append(value)
         for body in INLINE.findall(text):
             wanted.extend(re.findall(r'fetch\("([^"]+)"\)', body))
+        # Only in a page of the site: a tool it carries keeps its own pages.
+        if 'data-slug="' in text:
+            wanted.extend(style_addresses(text))
         for link in wanted:
             looked_up += 1
             if file_at(root, urljoin(base, link)) is None:
@@ -163,6 +183,10 @@ def check_site(public: Path) -> tuple:
         known = set()
         for name in sorted(site.pages):
             text = (public / name).read_text(encoding="utf-8")
+            for address in style_addresses(text):
+                place = unquote(urlparse(urljoin("http://site/" + name, address)).path).strip("/")
+                if place not in site.files:
+                    known.add((site.new_name(name), address))
             for tag, attributes in tags_of(text):
                 for attribute, value in attributes:
                     if attribute in ADDRESSES and value is not None and own(value):
@@ -309,6 +333,14 @@ class TheContract(unittest.TestCase):
         for case in cases:
             with self.subTest(case["name"]):
                 self.assertEqual(folder_site.served_address(case["href"], case["page"], site), case["expected"])
+
+    def test_every_style_case(self):
+        cases = the_rule()["addressesInStyles"]["cases"]
+        self.assertGreaterEqual(len(cases), 6)
+        site = self.site()
+        for case in cases:
+            with self.subTest(case["name"]):
+                self.assertEqual(folder_site.served_styles(case["css"], case["page"], site), case["expected"])
 
     def test_which_pages_keep_their_file(self):
         self.assertEqual(self.site().kept, ["Tasks", "Vocab-etc."])
@@ -461,6 +493,25 @@ class AWholeSite(unittest.TestCase):
         text = self.written(figure)[1]
         self.assertIn(figure.replace('root&quot;:&quot;..&quot;,', 'root&quot;:&quot;../..&quot;,')
                       .replace("../index.css", "../../index.css"), text)
+
+    def test_a_page_that_hands_out_its_own_pdf_finds_its_typefaces(self):
+        """#1276: the faces PlantoirMetaLine declares in the page's own
+        <style>, one folder deeper in the folder's copy."""
+        self.write({"static/pagedjs/fonts/lora-400.woff2": "face"})
+        sheet = ('<style id="plantoir-print-page">@font-face { font-family: "Lora"; '
+                 'src: url("../static/pagedjs/fonts/lora-400.woff2") format("woff2"); }\n@page { margin: 2cm }</style>')
+        text = self.written(sheet)[1]
+        self.assertIn(sheet.replace('url("../static', 'url("../../static'), text)
+        self.assertEqual(links_that_name_no_file(self.section / folder_site.FOLDER_SITE_NAME)[1], [])
+
+    def test_a_teachers_own_style_attribute_finds_its_picture(self):
+        given = '<div style="color: red; background: url(&quot;../Media/p.png&quot;)">x</div>'
+        self.assertIn(given.replace("../Media", "../../Media"), self.written(given)[1])
+
+    def test_a_style_written_in_a_program_is_the_teachers_words(self):
+        for block in ('<div data-original="<style>a { background: url(../Media/p.png) }</style>"></div>',
+                      '<pre>&lt;style&gt;a { background: url(../Media/p.png) }&lt;/style&gt;</pre>'):
+            self.assertIn(block, self.written(block)[1])
 
     def test_a_pages_description_is_the_teachers_words(self):
         meta = '<meta name="description" content="../">'

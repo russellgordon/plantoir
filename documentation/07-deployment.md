@@ -3025,6 +3025,11 @@ address without its slash is redirected. The rule and its cases are
   (`addressesInData`). The rest may be a teacher's words: a quiz whose right
   answer is `..` must still mark `..` right. The check over the built site
   fails when any other value moved, and when one not named leads into `static/`.
+- **A page's own styles hold addresses too** (#1276, `addressesInStyles`). A page
+  that hands out its own PDF (`print_pdf`) declares its paper typefaces in a
+  `<style>` of its own, and a teacher may write `style="...url(...)"`. Each
+  `url(...)` that names a file of the site is written again. Without it such a
+  page printed in another typeface, with no word said.
 - **The site's scripts make addresses too** (sidebar, search and its previews,
   My Progress, and the site's root for quizzes, tasks, runnable code, KaTeX,
   diagrams and drawings). The folder's copy of `postscript.js` is edited. An
