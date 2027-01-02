@@ -442,7 +442,10 @@ function Get-TokenCheckAnswer([int]$Status, [string]$Body, [string]$AcceptPatter
 # (unheard), not as the portal's 200 page. The system proxy is used, as
 # Invoke-WebRequest uses it; a proxy that asks for its own sign-in answers
 # 407, which is "unheard" and keeps the token (reasoned, not measured: no
-# such proxy here). The token goes in the Authorization header only.
+# such proxy here). The token goes in the Authorization header only. The
+# request names Plantoir, as curl names itself: HttpClient names nothing unless
+# told to, and GitHub answers a request that names no program 403, whatever its
+# token, which was heard as "unheard" and stopped every GitHub deploy (#669).
 function Invoke-TokenCheck([string]$Url, [string]$Token) {
   $client = $null; $handler = $null; $request = $null; $response = $null
   try {
@@ -453,6 +456,7 @@ function Invoke-TokenCheck([string]$Url, [string]$Token) {
     $client.Timeout = [TimeSpan]::FromSeconds(20)
     $request = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, $Url)
     $request.Headers.Authorization = New-Object System.Net.Http.Headers.AuthenticationHeaderValue('Bearer', $Token)
+    [void]$request.Headers.TryAddWithoutValidation('User-Agent', 'Plantoir')
     $response = $client.SendAsync($request).GetAwaiter().GetResult()
     $body = ''
     try { $body = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() } catch { $body = '' }

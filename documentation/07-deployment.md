@@ -1592,7 +1592,12 @@ and the Netlify-refused pair — that last only because the old probe relied on
 Windows PowerShell 5.1 THROWS on a 4xx, and a refusal is read from the body.
 Redirects are not followed (`AllowAutoRedirect = $false`), so a portal's 302
 is heard as itself; the timeout is 20 s, as curl's `--max-time`; the token
-goes in the Authorization header only. The handler uses the system proxy, as
+goes in the Authorization header only. The request carries
+`User-Agent: Plantoir`: `HttpClient` sends none unless told to, where curl names
+itself, and GitHub answers a request without one 403, "Request forbidden by
+administrative rules", whatever its token. That is `unheard`, so until #669's
+mend every GitHub Pages deploy from Windows stopped there (measured on the PC,
+2027-01-01). The handler uses the system proxy, as
 `Invoke-WebRequest` does; a proxy that wants its own sign-in answers 407,
 which is `unheard` and keeps the token — reasoned, NOT measured, because
 there is no such proxy here. Matching is case-sensitive (`[regex]::IsMatch`,
@@ -1623,7 +1628,8 @@ a real tab reads the same in both. `windows-app/test_launcher_rules.ps1`
 runs every case through `Get-TokenCheckAnswer` with the patterns
 `deploy.ps1` carries (and checks they are the contract's), runs
 `Invoke-TokenCheck` against a listener on 127.0.0.1 (a 401 body read, a 302
-not followed, the Bearer header sent) and a closed port, and runs the real
+not followed, the Bearer header and the program's name sent, and a stand-in for
+GitHub that judges no token without the name) and a closed port, and runs the real
 `deploy.ps1` with its credential functions stubbed and its check pointed at a
 closed port: the token is kept, the two lines are said, exit 1. The app's
 `FailureExplainer` lifts all four cases (`TokenRefusedMarker`,

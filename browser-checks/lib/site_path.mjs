@@ -29,6 +29,17 @@ export function pathAsked(address, root) {
   return pathInSite(address, root) ?? new URL(address).pathname
 }
 
+// Whether an address asked for is this page's, both whole addresses. Netlify
+// serves every page at a lower-case address, and a website published there asks
+// for its pages so (build_site.py, plantoirServedCase), so the case is not
+// compared; nor is ".html", which some hosts leave off.
+export function isThePage(asked, page) {
+  const one = new URL(asked)
+  const other = new URL(page)
+  const named = (address) => address.pathname.replace(/\.html$/i, "").toLowerCase()
+  return one.origin === other.origin && named(one) === named(other)
+}
+
 // Listens to a page's answers and keeps those from one folder of the site
 // ("/static/abcjs/"), each with its place in the site and its status.
 export function answersFrom(folder, root) {

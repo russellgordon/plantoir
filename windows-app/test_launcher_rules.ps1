@@ -59,7 +59,8 @@
        which must be the contract's.
 
     8. Invoke-TokenCheck against a listener on 127.0.0.1 (a 401 is read, a
-       302 is not followed, the token goes in the Bearer header) and a closed
+       302 is not followed, the token goes in the Bearer header, the request
+       names Plantoir, without which GitHub judges no token) and a closed
        port (status 0).
 
     9. app-rules.json -> savedDestinations.cases (#739 / mac #668), through
@@ -604,6 +605,8 @@ foreach ($case in @($tokenRules.cases)) {
 # Invoke-TokenCheck against a listener on this PC: a 401 or 403 is READ
 # (Invoke-WebRequest would have thrown), a 302 is not followed, the token is
 # sent as a Bearer header and nowhere else, and a closed port is status 0.
+# /github answers as GitHub was measured to (#669): a request that names no
+# program is turned down whatever its token, so the token is never judged.
 # Plain HTTP on 127.0.0.1, which needs no administrator rights here.
 $probe = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
 $probe.Start(); $port = ([System.Net.IPEndPoint]$probe.LocalEndpoint).Port; $probe.Stop()
@@ -611,9 +614,10 @@ $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://127.0.0.1:$port/")
 $listener.Start()
 $served = [hashtable]::Synchronized(@{})
+$named = [hashtable]::Synchronized(@{})
 $server = [powershell]::Create()
 $null = $server.AddScript({
-    param($listener, $served)
+    param($listener, $served, $named)
     $answers = @{
         '/refused401' = @(401, '{"success":false,"errors":[{"code":1000,"message":"Invalid API Token"}]}')
         '/filter403'  = @(403, "<html><body>Blocked by the school's web filter</body></html>")
@@ -625,14 +629,19 @@ $null = $server.AddScript({
         try { $context = $listener.GetContext() } catch { break }
         $path = $context.Request.Url.AbsolutePath
         $served[$path] = [string]$context.Request.Headers['Authorization']
+        $named[$path] = [string]$context.Request.Headers['User-Agent']
         $answer = $answers[$path]; if (-not $answer) { $answer = @(404, 'none') }
+        if ($path -eq '/github') {
+            $answer = @(401, '{"message":"Bad credentials","documentation_url":"https://docs.github.com/rest","status":"401"}')
+            if (-not $named[$path]) { $answer = @(403, 'Request forbidden by administrative rules. Please make sure your request has a User-Agent header') }
+        }
         $context.Response.StatusCode = [int]$answer[0]
         if ($answer[0] -eq 302) { $context.Response.RedirectLocation = 'http://127.0.0.1:' + $context.Request.Url.Port + '/portal' }
         $bytes = [Text.Encoding]::UTF8.GetBytes([string]$answer[1])
         $context.Response.OutputStream.Write($bytes, 0, $bytes.Length)
         $context.Response.Close()
     }
-}).AddArgument($listener).AddArgument($served)
+}).AddArgument($listener).AddArgument($served).AddArgument($named)
 $serving = $server.BeginInvoke()
 try {
     $base = "http://127.0.0.1:$port"
@@ -646,7 +655,12 @@ try {
         $word = Get-TokenCheckAnswer $heard.Status $heard.Body $cf.Accepted $cf.Refused
         Report 'tokenCheckOverHttp' $c.path (($heard.Status -eq $c.status) -and ($word -eq $c.word)) "expected $($c.status)/$($c.word), got $($heard.Status)/$word"
         Report 'tokenCheckOverHttp' ($c.path + ' sends the token as a Bearer header') ($served[$c.path] -ceq 'Bearer stub-token-never-leaves-this-test') "the server saw '$($served[$c.path])'"
+        Report 'tokenCheckOverHttp' ($c.path + ' names Plantoir') ($named[$c.path] -ceq 'Plantoir') "the server saw the name '$($named[$c.path])'"
     }
+    $gh = Get-TokenCheckPatterns 'github'
+    $heard = Invoke-TokenCheck ($base + '/github') 'stub-token-never-leaves-this-test'
+    $word = Get-TokenCheckAnswer $heard.Status $heard.Body $gh.Accepted $gh.Refused
+    Report 'tokenCheckOverHttp' 'GitHub judges the token' (($heard.Status -eq 401) -and ($word -eq 'refused')) "expected 401/refused, got $($heard.Status)/$word"
     Report 'tokenCheckOverHttp' 'a redirect is not followed' (-not $served.ContainsKey('/portal')) 'the portal page behind the 302 was fetched'
     # Port 9 (discard) is closed on this PC: nothing answers, and that is 0.
     $nothing = Invoke-TokenCheck 'http://127.0.0.1:9/' 'stub-token-never-leaves-this-test'
