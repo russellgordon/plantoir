@@ -568,6 +568,9 @@ public sealed partial class SidebarPane
     /// </summary>
     internal static event Action? CopyMarkChanged;
 
+    /// <summary>A quit has gone ahead, or was taken back: every window greys or ungreys its Restores, which wait for it as for a copy (<see cref="RestoreWaits"/>, #1257).</summary>
+    internal static void TheQuitChanged() => CopyMarkChanged?.Invoke();
+
     private static string ZipKey(string folder, string code) => WorkingFolder.Resolved(folder) + "|" + code;
 
     /// <summary>Whether this app is zipping a copy of the course — another program's copy is the work lease's to say.</summary>
@@ -591,6 +594,8 @@ public sealed partial class SidebarPane
         {
             // ZipKey: the folder, a bar (which no path may hold), the course's folder name.
             string code = mark[(mark.LastIndexOf('|') + 1)..];
+            // Its copy is made, or none was needed: the quit waits for the rest of the restore and asks nothing (#1257).
+            if (CourseActivity.ARestoreHoldsAQuit(mark[..mark.LastIndexOf('|')], code)) continue;
             Course? course = shown.FirstOrDefault(one => one.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
             codes.Add(course is null ? code : ReferenceCourse.ShownCode(course));
         }

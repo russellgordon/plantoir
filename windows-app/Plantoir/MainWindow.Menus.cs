@@ -720,6 +720,8 @@ public sealed partial class MainWindow
             Busy = folder is not null && course is not null && CourseActivity.IsPreviewingOrPublishing(folder, course.Code),
             Copying = copying,
             MaterialsHeld = course is not null && MaterialsHolds.Of(course.DirectoryPath) != MaterialsHold.None,
+            Restoring = (archived is not null && Sidebar.DeleteArchiveWaits(archived))
+                        || (archivedGroup is not null && Sidebar.DeleteArchivedGroupWaits(archivedGroup)),
             IsTheOnlySection = course is not null && sectionNumber is not null && course.SectionNumbers.Count <= 1,
             Deploying = folder is not null && course is not null && CourseActivity.IsBeingDeployed(folder, course.Code),
             // Rebuild Preview waits for what its own section's Preview waits for (ruling 209.19).

@@ -206,6 +206,39 @@ public sealed class WholeCourseRestoreInTheBackgroundTests : IDisposable
         }
     }
 
+    // MARK: - Functions: a quit meanwhile
+
+    /// <summary>
+    /// #1257: while the course is zipped first, a quit asks about that copy and
+    /// does not wait; once it is made, the quit waits for the rest of the
+    /// restore, and the restore's end wakes it.
+    /// </summary>
+    [Fact]
+    public async Task AQuitAsksAboutTheCopyAndWaitsForTheRestOfTheRestore()
+    {
+        HoldTheArchive(out TaskCompletionSource entered, out TaskCompletionSource gate);
+        bool heldAfterTheCopy = false;
+        bool endedAtOnce = true;
+        Task? theQuitsWait = null;
+        CourseRestorer.JustAfterTheArchive = () =>
+        {
+            heldAfterTheCopy = CourseActivity.ARestoreHoldsAQuit(Folder, Code) && CourseActivity.AnyRestoreHoldsAQuit();
+            theQuitsWait = CourseActivity.WhenNoRestoreHoldsAQuit();
+            endedAtOnce = theQuitsWait.IsCompleted;
+        };
+        Task<RestoreSwap.Restored> restore = Task.Run(RestoreAsync);
+        await entered.Task.WaitAsync(Deadline);
+        bool heldWhileZipping = CourseActivity.AnyRestoreHoldsAQuit() || CourseActivity.ARestoreHoldsAQuit(Folder, Code);
+        gate.SetResult();
+        await restore.WaitAsync(Deadline);
+
+        Assert.False(heldWhileZipping, "the quit waits for a copy it has just asked about");
+        Assert.True(heldAfterTheCopy, "a quit would land between the copy and the end of the restore");
+        Assert.False(endedAtOnce, "the quit's wait does not wait");
+        await theQuitsWait!.WaitAsync(Deadline);
+        Assert.False(CourseActivity.AnyRestoreHoldsAQuit());
+    }
+
     // MARK: - Functions: the door, read from its source (the views are not in this project)
 
     private static string Sidebar() =>

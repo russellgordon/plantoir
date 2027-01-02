@@ -20196,7 +20196,7 @@
           "quitReason": "theTeacherAskedToQuit"
         },
         "expectAsk": true,
-        "why": "#909: a whole-course restore makes its archive first, and the archive's copy record makes quitting ask, as any copy does. What follows the archive (the unpack, the check and the swap) is waited for on the mac, asking nothing, as a Rename folder's swap is, and no restore begins once a quit has gone ahead (#1257: it runs off the main thread, so a quit could land in the middle of it); a Force Quit, a crash or a power cut there is settled at the next reading of the folder instead (course-management.json -> backups.restoreWholeCourse.recoveryCases), which leaves the course as it was. The restore also holds a course-wide build lease from the click to the commit (workLeases.declining)."
+        "why": "#909: a whole-course restore makes its archive first, and the archive's copy record makes quitting ask, as any copy does. What follows the archive (the unpack, the check and the swap) is waited for, asking nothing, as a Rename folder's swap is, and no restore begins once a quit has gone ahead (#1257: it runs off the main thread, and on Windows off the window's, so a quit could land in the middle of it); a Force Quit, a crash or a power cut there is settled at the next reading of the folder instead (course-management.json -> backups.restoreWholeCourse.recoveryCases), which leaves the course as it was. The restore also holds a course-wide build lease from the click to the commit (workLeases.declining)."
       },
       {
         "name": "a deployed folder is open in the browser",

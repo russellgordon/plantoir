@@ -336,9 +336,14 @@ public static partial class CourseRestorer
             // Laid out as the course is: the swap reads the section's folder by its name.
             string payload = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(unpacked))!;
             if (!Directory.Exists(Path.Combine(payload, folderName))) Directory.Move(unpacked, Path.Combine(payload, folderName));
-            string copy = theArchiveOffThisThread
-                ? await Task.Run(() => CourseArchiver.SafetyCopyOfASection(course, section, coursesDirectory))
-                : CourseArchiver.SafetyCopyOfASection(course, section, coursesDirectory);
+            string copy;
+            // A quit asks about this copy while it is zipped, as for a whole course's (#1257).
+            using (CourseActivity.BeginCopy(workingFolder, code))
+            {
+                copy = theArchiveOffThisThread
+                    ? await Task.Run(() => CourseArchiver.SafetyCopyOfASection(course, section, coursesDirectory))
+                    : CourseArchiver.SafetyCopyOfASection(course, section, coursesDirectory);
+            }
             RefuseIfAnyApplies(workingFolder, code, staging.Folder, lease.Claim, WholeCourseRestoreTrail.AskedWhen.AfterTheArchive, archiveName);
             RestoreRecord record = SectionRecord(new BackupItem(code, item.ArchivedAt, item.FilePath), section, RestoreRecord.AssistantRoute);
             record.From = "archived";
@@ -415,9 +420,14 @@ public static partial class CourseRestorer
                 throw noRoom;
             }
             DateTime archiveBegan = DateTime.UtcNow;
-            string archivedFirst = theArchiveOffThisThread
-                ? await Task.Run(() => CourseArchiver.SafetyCopyBeforeRestoring(current, coursesDirectory))
-                : CourseArchiver.SafetyCopyBeforeRestoring(current, coursesDirectory);
+            string archivedFirst;
+            // While it is zipped, a quit asks about this copy; once it is made, the quit waits for the restore (#1257).
+            using (CourseActivity.BeginCopy(workingFolder, code))
+            {
+                archivedFirst = theArchiveOffThisThread
+                    ? await Task.Run(() => CourseArchiver.SafetyCopyBeforeRestoring(current, coursesDirectory))
+                    : CourseArchiver.SafetyCopyBeforeRestoring(current, coursesDirectory);
+            }
             RefuseIfAnyApplies(workingFolder, code, ownStaging: null, lease.Claim, WholeCourseRestoreTrail.AskedWhen.AfterTheArchive, archiveName);
             var step = new UndoRestoreBackupStep(workingFolder, code, item.FilePath, archivedFirst, isSmall: false, undo, fromArchived: true);
             var hooks = RestoreSwap.Hooks.Real with
@@ -1073,6 +1083,8 @@ public static partial class CourseRestorer
             {
                 archivedFirst = await Task.Run(async () =>
                 {
+                    // While it is zipped, a quit asks about this copy; once it is made, the quit waits for the restore (#1257).
+                    using var copying = CourseActivity.BeginCopy(workingFolder, item.CourseCode);
                     string made = CourseArchiver.SafetyCopyBeforeRestoring(current!, coursesDirectory);
 #if DEBUG
                     if (WhileArchiving is { } whileArchiving) await whileArchiving();

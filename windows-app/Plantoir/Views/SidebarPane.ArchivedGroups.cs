@@ -49,8 +49,8 @@ public sealed partial class SidebarPane
     /// <summary>
     /// Restore, and Delete with the number of archives: each on the group's
     /// page and in the menu bar too. Restore is left out while it must wait
-    /// (<see cref="LeaveOutWhatCannotBeUsed"/>); Delete waits only for the
-    /// working folder, as an archived course's does.
+    /// (<see cref="LeaveOutWhatCannotBeUsed"/>), and so is Delete
+    /// (<see cref="DeleteArchivedGroupWaits"/>).
     /// </summary>
     private MenuFlyout ArchivedGroupMenu(ArchivedShelf.Group group)
     {
@@ -62,7 +62,7 @@ public sealed partial class SidebarPane
         var delete = MenuItem(BackupDeleteWording.DeleteArchivesCommand(group.Items.Count), Glyphs.Remove, Selecting(row, () => DeleteArchivedGroup(group)));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(delete);
-        NeedOnlyTheFolder(menu, delete);
+        ReadsAgainWhileOpen(menu, () => delete.IsEnabled = !DeleteArchivedGroupWaits(group));
         return menu;
     }
 
@@ -127,6 +127,14 @@ public sealed partial class SidebarPane
 
     // ---- Delete ----------------------------------------------------------------------
 
+    /// <summary>Whether Delete on a group in Archived is grey, at every door: it is for any one of its archives (the mac's <c>deleteArchivedGroupWaits</c>).</summary>
+    internal bool DeleteArchivedGroupWaits(ArchivedShelf.Group group)
+    {
+        foreach (ArchivedItem item in group.Items)
+            if (DeleteArchiveWaits(item)) return true;
+        return !TheFoldersDriveIsThere;
+    }
+
     /// <summary>What Course ▸ Delete Archive says with <paramref name="selection"/> to act on: the number while it is a group in Archived.</summary>
     internal string DeleteArchiveTitleFor(SidebarSelection? selection) =>
         BackupDeleteWording.DeleteArchivesCommand(ArchivedGroupNamed(selection)?.Items.Count ?? 1);
@@ -147,7 +155,7 @@ public sealed partial class SidebarPane
         }
         // Which folder this delete belongs to, taken before anything is asked.
         string? askedIn = Workspace.WorkspacePath;
-        if (askedIn is null) return;
+        if (askedIn is null || DeleteArchivedGroupWaits(group)) return;
         if (_aDeleteIsUnderWay) return;
         _aDeleteIsUnderWay = true;
         try

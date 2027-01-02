@@ -916,9 +916,83 @@ public static partial class CourseActivity
         return new Token(() =>
         {
             bool ended;
-            lock (_gate) ended = _restores.Remove(record);
+            List<TaskCompletionSource> waiters;
+            lock (_gate)
+            {
+                ended = _restores.Remove(record);
+                waiters = TakeRestoreWaitersLocked();
+            }
+            CompleteSwapWaiters(waiters);
             if (ended) FolderRenameChanged?.Invoke();
         });
+    }
+
+    /// <summary>Whoever waits for restores to end: the quit (#1257). Each is completed, outside the gate, as any restore ends, and asks again.</summary>
+    private static readonly List<TaskCompletionSource> _restoreEndWaiters = new();
+
+    /// <summary>
+    /// Whether a quit waits for the restore of a course, in any window (#1257,
+    /// the mac's <c>anyRestoreHoldsAQuit</c>): it runs off the window's thread,
+    /// so a close could land in the middle of it. Not while the copy of the
+    /// course as it is is being zipped: the quit asks about that copy, as
+    /// about any other, and nothing has moved.
+    /// </summary>
+    public static bool AnyRestoreHoldsAQuit()
+    {
+        lock (_gate) return AnyRestoreHoldsAQuitLocked();
+    }
+
+    /// <summary>The same, of one course: its copy is made, or none was needed, so the quit waits for it and does not ask.</summary>
+    public static bool ARestoreHoldsAQuit(string folderPath, string courseCode)
+    {
+        lock (_gate)
+        {
+            foreach (PublishRecord restore in _restores)
+                if (IsTheCourse(restore.FolderPath, restore.CourseCode, folderPath, courseCode) && HoldsAQuitLocked(restore)) return true;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Completes once no restore holds a quit: what a close that went ahead
+    /// waits on, as <see cref="WhenEveryFolderRenameSwapEnds"/> is for a
+    /// rename. An event, never a poll or a timed wait; it asks again after
+    /// each end, since another restore may be under way.
+    /// </summary>
+    public static async Task WhenNoRestoreHoldsAQuit()
+    {
+        while (true)
+        {
+            TaskCompletionSource waiter;
+            lock (_gate)
+            {
+                if (!AnyRestoreHoldsAQuitLocked()) return;
+                waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                _restoreEndWaiters.Add(waiter);
+            }
+            await waiter.Task;
+        }
+    }
+
+    private static bool AnyRestoreHoldsAQuitLocked()
+    {
+        foreach (PublishRecord restore in _restores)
+            if (HoldsAQuitLocked(restore)) return true;
+        return false;
+    }
+
+    private static bool HoldsAQuitLocked(PublishRecord restore)
+    {
+        foreach (PublishRecord copy in _copies)
+            if (IsTheCourse(copy.FolderPath, copy.CourseCode, restore.FolderPath, restore.CourseCode)) return false;
+        return true;
+    }
+
+    private static List<TaskCompletionSource> TakeRestoreWaitersLocked()
+    {
+        var waiters = new List<TaskCompletionSource>(_restoreEndWaiters);
+        _restoreEndWaiters.Clear();
+        return waiters;
     }
 
     /// <summary>True while a whole course is being restored, in any window: a Rename folder of it may not begin its swap. The mac's <c>courseIsBeingRestored</c>.</summary>
@@ -934,12 +1008,15 @@ public static partial class CourseActivity
     public static void Reset()
     {
         List<TaskCompletionSource> swapsEnded;
+        List<TaskCompletionSource> restoresEnded;
         lock (_gate)
         {
             _publishes.Clear(); _planWork.Clear(); _previewBuilds.Clear(); _folderRenames.Clear(); _restores.Clear();
             swapsEnded = TakeSwapWaitersIfNoneSwapsLocked();
+            restoresEnded = TakeRestoreWaitersLocked();
         }
         CompleteSwapWaiters(swapsEnded);
+        CompleteSwapWaiters(restoresEnded);
         ResetTheUndoHolds();
         PreviewLeases.Reset();
     }

@@ -164,7 +164,7 @@ public class ConfirmationFolderGuardTests
 
         var capture = new Regex(@"string\?\s+askedIn\s*=");
         var anyAwait = new Regex(@"(^|[^\w.])await\s");
-        var stateWrite = new Regex(@"Workspace\.Reload\(\)|Workspace\.Selection\s*=");
+        var stateWrite = new Regex(@"Workspace\.Reload\(\)|ReadAgainAfterARestoreOf\(|Workspace\.Selection\s*=");
         var methodEnd = new Regex(@"^    \}\s*$");
 
         var unguarded = new System.Collections.Generic.List<string>();

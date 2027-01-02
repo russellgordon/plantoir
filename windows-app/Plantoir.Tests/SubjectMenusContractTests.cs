@@ -194,6 +194,7 @@ public class SubjectMenusContractTests
             Busy = Flag("busy"),
             Copying = Flag("copying"),
             MaterialsHeld = Flag("materialsHeld"),
+            Restoring = Flag("restoring"),
             IsTheOnlySection = Flag("isTheOnlySection"),
             Deploying = Flag("deploying"),
             SectionDeploying = Flag("sectionDeploying"),

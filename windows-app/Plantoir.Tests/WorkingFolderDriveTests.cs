@@ -88,8 +88,11 @@ public sealed class WorkingFolderDriveTests
         Assert.Contains("Workspace.NoteBecameKey();\n                WorkingFolderDrive.LookAt(Workspace.WorkspacePath);", window);
         Assert.Contains("FolderDriveLookedAt();    // what is known of the new folder's drive already\n                LookAtTheFoldersDrive();", window);
         Assert.Contains("FolderIsAway = hasFolder && WorkingFolderDrive.IsAway(folder),", Source("MainWindow.Menus.cs"));
-        // The pages of a backup, an archive, a group in Archived and a folder with no course.
-        Assert.Equal(3, window.Split("secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),").Length - 1);
+        // The pages of a backup, an archive, a group in Archived and a folder with no course. An archive's Delete waits
+        // for its course's restore too (#1257), asked with the drive in the one place.
+        Assert.Equal(1, window.Split("secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),").Length - 1);
+        Assert.Equal(2, window.Split("secondEnabled: !_deleteArchiveWaitsAsDrawn,").Length - 1);
+        Assert.Contains("internal bool DeleteArchiveWaits(ArchivedItem item) =>\n        !TheFoldersDriveIsThere\n", Source("Views", "SidebarPane.xaml.cs"));
         Assert.Contains("actionEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath));", window);
     }
 
@@ -251,7 +254,7 @@ public sealed class WorkingFolderDriveTests
         Assert.Equal(4, rows.Split("ObsidianNeedsTheFolder(menu, obsidian);").Length - 1);
         foreach (string items in new[]
                  {
-                     "(menu, import, show, delete);", "(menu, import);", "(menu, show, delete);", "(menu, change, remove);",
+                     "(menu, import, show, delete);", "(menu, import);", "(menu, show);", "(menu, change, remove);",
                      "(menu, schedule);", "(menu, setSchoolYear, show, terminal);",
                  })
             Assert.Equal(1, rows.Split("NeedOnlyTheFolder" + items).Length - 1);

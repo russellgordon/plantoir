@@ -1959,9 +1959,20 @@ public sealed partial class SidebarPane : UserControl
         menu.Items.Add(show);
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(delete);
-        NeedOnlyTheFolder(menu, show, delete);
+        NeedOnlyTheFolder(menu, show);
+        ReadsAgainWhileOpen(menu, () => delete.IsEnabled = !DeleteArchiveWaits(item));
         return menu;
     }
+
+    /// <summary>
+    /// Whether Delete Archive is grey, at every door: the working folder's
+    /// drive is not connected, or the archive's course is being restored, in
+    /// any window, which reads the archive (#1257; <c>subjectMenus</c>,
+    /// <c>restoring</c>; the mac's <c>deleteArchiveWaits</c>).
+    /// </summary>
+    internal bool DeleteArchiveWaits(ArchivedItem item) =>
+        !TheFoldersDriveIsThere
+        || (Workspace.WorkspacePath is { } folder && CourseActivity.CourseIsBeingRestored(folder, item.CourseCode));
 
     /// <summary>Open in Obsidian on a row: the one route (<see cref="OpenInObsidian"/>), after selecting the row.</summary>
     private MenuFlyoutItem ObsidianItem(Course course, int? section, SidebarSelection row)
@@ -2362,6 +2373,8 @@ public sealed partial class SidebarPane : UserControl
     internal bool RestoreWaits(string courseCode)
     {
         if (IsAskingWhichRestore) return true;
+        // No restore begins once a quit has gone ahead: the quit waits for those begun before it (#1257).
+        if (QuitGoingAhead.Shared.HasGoneAhead) return true;
         if (Workspace.WorkspacePath is not { } folder) return false;
         // Nor from a drive that is not connected (#1068, ruling 225.5).
         if (!TheFoldersDriveIsThere) return true;
@@ -2603,7 +2616,7 @@ public sealed partial class SidebarPane : UserControl
         // says what happened to the course it was asked for.
         if ((result.ArchivePath is not null || result.Finished) && !TheFolderMovedUnderThisConfirmation(askedIn))
         {
-            Workspace.Reload();
+            ReadAgainAfterARestoreOf(item.CourseCode);
             if (result.Finished) Workspace.Selection = new SidebarSelection.SectionItem(item.CourseCode, section);
             _window.ApplyState();
         }
@@ -2617,7 +2630,8 @@ public sealed partial class SidebarPane : UserControl
         // whole course's alert; Try Again runs Restore Section N again with the same backup, with no question.
         if (result.HeldFile is not null)
         {
-            if (await AskToTryAgainAfterAHeldFile(result.Title, result.Message))
+            if (await AskToTryAgainAfterAHeldFile(result.Title, result.Message)
+                && !TheFolderMovedUnderThisConfirmation(askedIn))
                 await RestoreOneSection(section, item, facts);
             return;
         }
@@ -2626,6 +2640,16 @@ public sealed partial class SidebarPane : UserControl
         // waits for a dialog opened meanwhile rather than being dropped.
         await ShowError(result.Title, result.Message, waitForTheSlot: true);
     }
+
+    /// <summary>
+    /// The list read again once a restore of the course in
+    /// <paramref name="folder"/> has ended. It ran off this thread, so what is
+    /// being typed in ANOTHER course's Course Settings stays as it was typed
+    /// (#1257, the mac's <c>reloadAfterARestore</c>); the course restored is
+    /// shown as it is on the disk now.
+    /// </summary>
+    private void ReadAgainAfterARestoreOf(string folder) =>
+        Workspace.ReloadKeepingUnsavedEdits(CourseRereading.AllBut(folder, Workspace.Courses));
 
     private async Task RestoreWholeCourse(BackupItem item)
     {
@@ -2648,53 +2672,64 @@ public sealed partial class SidebarPane : UserControl
             // the finally takes it away however the restore ends.
             Course? current = Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode);
             string coursesDirectory = Workspace.CoursesDirectory();
-            try
+            // Held from the press until it ends, so that a quit waits for it, and Delete Archive is grey (#1257). Let go
+            // before the list is read again.
+            using (CourseActivity.BeginRestore(askedIn, item.CourseCode))
             {
-                lock (_zipping) _zipping.Add(zipKey);
-                CopyMarkChanged?.Invoke();
-                _window.ApplyMenuEnablement();
-                RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
-                restored = await Task.Run(() => CourseRestorer.RestoreWholeCourse(item, current, coursesDirectory));
-            }
-            finally
-            {
-                lock (_zipping) _zipping.Remove(zipKey);
-                CopyMarkChanged?.Invoke();
-                _window.ApplyMenuEnablement();
-                RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+                try
+                {
+                    lock (_zipping) _zipping.Add(zipKey);
+                    CopyMarkChanged?.Invoke();
+                    _window.ApplyMenuEnablement();
+                    RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+                    restored = await Task.Run(() => CourseRestorer.RestoreWholeCourse(item, current, coursesDirectory));
+                }
+                finally
+                {
+                    lock (_zipping) _zipping.Remove(zipKey);
+                    CopyMarkChanged?.Invoke();
+                    _window.ApplyMenuEnablement();
+                    RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+                }
             }
             // The restore ran off this thread: a window that shows another
             // folder by now keeps its own list and selection.
             if (!TheFolderMovedUnderThisConfirmation(askedIn))
             {
-                Workspace.Reload();
+                ReadAgainAfterARestoreOf(item.CourseCode);
                 Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);
                 _window.ApplyState();
             }
         }
         catch (MaterialsNotCopiedException stopped)
         {
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
             if (await AskToTryAgainAfterTheMaterials(stopped, RestoreWholeCourseWording.NotRestoredTitle(item.CourseCode), askedIn))
                 await RestoreWholeCourse(item);
             return;
         }
         catch (SafetyCopyBlockedException blocked)
         {
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
             // A file of the course held open by another program refused the safety copy (#873 R5w, Russell's ruling
             // 5): nothing moved; Try Again runs this same restore from the same backup at once, with no question.
-            if (await AskToTryAgainAfterAHeldFile(RestoreWholeCourseWording.NotRestoredTitle(item.CourseCode), blocked.Message))
+            if (await AskToTryAgainAfterAHeldFile(RestoreWholeCourseWording.NotRestoredTitle(item.CourseCode), blocked.Message)
+                && !TheFolderMovedUnderThisConfirmation(askedIn))
                 await RestoreWholeCourse(item);
             return;
         }
         catch (CourseRestorer.EarlierRestoreNotTidiedException)
         {
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
             // What an earlier restore left could not be tidied up at the press (#1163): this same restore again.
-            if (await AskToTryAgainAfterAnEarlierRestore(item.CourseCode))
+            if (await AskToTryAgainAfterAnEarlierRestore(item.CourseCode)
+                && !TheFolderMovedUnderThisConfirmation(askedIn))
                 await RestoreWholeCourse(item);
             return;
         }
         catch (Exception error)
         {
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
             // A failure, or a refusal at any of the three asks (before the archive, after it, just before the swap):
             // the window is free while the archive is made, so a dialog the teacher opened meanwhile may hold the
             // slot; the sentence waits for it and is shown once, never dropped (873-9d1f, as the one-section restore's).
@@ -2708,6 +2743,8 @@ public sealed partial class SidebarPane : UserControl
         // holding the slot (Get Ready's offer) rather than being dropped. A restore that kept nothing says nothing.
         // A restore that could not find some pictures shows ONE dialog instead, its rows the pictures and its
         // kept-files paragraph the same words (#912 night 3w, the mac's #785 pm-3): never a sentence naming one.
+        // Nothing is said in a window that shows another folder by now (#1257, as the mac's three doors).
+        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         await SayWhatARestoreKept(restored, item.CourseCode, askedIn);
     }
 
@@ -2806,7 +2843,7 @@ public sealed partial class SidebarPane : UserControl
     {
         // Which folder this delete belongs to, taken before anything is asked.
         string? askedIn = Workspace.WorkspacePath;
-        if (askedIn is null) return;
+        if (askedIn is null || DeleteArchiveWaits(item)) return;
         if (_aDeleteIsUnderWay) return;
         _aDeleteIsUnderWay = true;
         try
@@ -2874,30 +2911,35 @@ public sealed partial class SidebarPane : UserControl
             // is read first, and the course is marked as being copied meanwhile. Taken inside the try, so it always goes away.
             IReadOnlyList<Course> courses = [.. Workspace.Courses];
             string coursesDirectory = Workspace.CoursesDirectory();
-            try
+            // Held from the press until it ends, so that a quit waits for it, and Delete Archive is grey (#1257). Let go
+            // before the list is read again. A section's holds its course itself, where it replaces one.
+            using (item.SectionNumber is null ? CourseActivity.BeginRestore(askedIn, item.CourseCode) : null)
             {
-                lock (_zipping) _zipping.Add(zipKey);
-                CopyMarkChanged?.Invoke();
-                _window.ApplyMenuEnablement();
-                RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
-                // Writes a whole course's trail line itself, naming the copy made first.
-                Task<CourseRestorer.FromArchived> BringItBack() => CourseRestorer.RestoreFromArchived(item, coursesDirectory, courses);
-                // A section's has no materials, and changes the settings of the course on show, so it stays here, as
-                // its removal does (#1257).
-                back = item.SectionNumber is null ? await Task.Run(() => BringItBack()) : await BringItBack();
-            }
-            finally
-            {
-                lock (_zipping) _zipping.Remove(zipKey);
-                CopyMarkChanged?.Invoke();
-                _window.ApplyMenuEnablement();
-                RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+                try
+                {
+                    lock (_zipping) _zipping.Add(zipKey);
+                    CopyMarkChanged?.Invoke();
+                    _window.ApplyMenuEnablement();
+                    RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+                    // Writes a whole course's trail line itself, naming the copy made first.
+                    Task<CourseRestorer.FromArchived> BringItBack() => CourseRestorer.RestoreFromArchived(item, coursesDirectory, courses);
+                    // A section's has no materials, and changes the settings of the course on show, so it stays here, as
+                    // its removal does (#1257).
+                    back = item.SectionNumber is null ? await Task.Run(() => BringItBack()) : await BringItBack();
+                }
+                finally
+                {
+                    lock (_zipping) _zipping.Remove(zipKey);
+                    CopyMarkChanged?.Invoke();
+                    _window.ApplyMenuEnablement();
+                    RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+                }
             }
             // A window that shows another folder by now keeps its own list and selection.
             if (!TheFolderMovedUnderThisConfirmation(askedIn))
             {
                 Workspace.Selection = null;
-                Workspace.Reload();
+                ReadAgainAfterARestoreOf(back.CourseCode);
                 Workspace.Selection = item.SectionNumber is int number
                     ? new SidebarSelection.SectionItem(back.CourseCode, number)
                     : new SidebarSelection.CourseItem(back.CourseCode);
@@ -2907,12 +2949,14 @@ public sealed partial class SidebarPane : UserControl
         }
         catch (MaterialsNotCopiedException stopped)
         {
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
             if (await AskToTryAgainAfterTheMaterials(stopped, RestoreWholeCourseWording.NotRestoredTitle(item.CourseCode), askedIn))
                 await RestoreFromTheArchive(item);
             return;
         }
         catch (SafetyCopyBlockedException blocked)
         {
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
             if (await AskToTryAgainAfterAHeldFile(RestoreWholeCourseWording.NotRestoredTitle(item.CourseCode), blocked.Message)
                 && !TheFolderMovedUnderThisConfirmation(askedIn))
                 await RestoreFromTheArchive(item);
@@ -2920,6 +2964,7 @@ public sealed partial class SidebarPane : UserControl
         }
         catch (CourseRestorer.EarlierRestoreNotTidiedException)
         {
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
             if (await AskToTryAgainAfterAnEarlierRestore(item.CourseCode)
                 && !TheFolderMovedUnderThisConfirmation(askedIn))
                 await RestoreFromTheArchive(item);
@@ -2927,14 +2972,18 @@ public sealed partial class SidebarPane : UserControl
         }
         catch (CourseRestorer.FolderInTheWayException inTheWay)
         {
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
             await ShowError(RestoreWholeCourseWording.FolderInTheWayTitle(item.CourseCode), inTheWay.Message, waitForTheSlot: true, setAsideFolders: new List<string> { inTheWay.Folder });
             return;
         }
         catch (Exception error)
         {
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
             await ShowError(BackupProblemTitle.Restoring(item.CourseCode), error.Message, waitForTheSlot: true);
             return;
         }
+        // Nothing is said in a window that shows another folder by now (#1257, as the mac's three doors).
+        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         if (back.Restored is { } restored) await SayWhatARestoreKept(restored, item.CourseCode, askedIn);
         if (back.Materials is { } materials) await SayOfTheMaterials([materials], item.CourseCode);
         if (item.SectionNumber is int section && back.LeftOutOfTheSection is { } leftOut)

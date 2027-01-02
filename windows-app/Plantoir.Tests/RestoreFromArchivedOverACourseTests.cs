@@ -607,7 +607,7 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
     public void AnEarlierRestoresLeftoversHaveASheetWithTryAgainAndDone()
     {
         string sidebar = Sidebar();
-        Assert.Matches(@"AskToTryAgainAfterAnEarlierRestore\(item\.CourseCode\)\)\s*await RestoreWholeCourse\(item\);", sidebar);
+        Assert.Matches(@"AskToTryAgainAfterAnEarlierRestore\(item\.CourseCode\)\s*&& !TheFolderMovedUnderThisConfirmation\(askedIn\)\)\s*await RestoreWholeCourse\(item\);", sidebar);
         Assert.Matches(@"AskToTryAgainAfterAnEarlierRestore\(item\.CourseCode\)\s*&& !TheFolderMovedUnderThisConfirmation\(askedIn\)\)\s*await RestoreFromTheArchive\(item\);", sidebar);
         Assert.Matches(@"EarlierRestoreNotTidiedTitle\(courseCode\),\s*RestoreWholeCourseWording\.EarlierRestoreNotTidied\(courseCode\),\s*RestoreWholeCourseWording\.DoneButton\);", sidebar);
         Assert.Matches(@"PrimaryButtonText = RestoreWholeCourseWording\.TryAgainButton,\s*CloseButtonText = closeButton,\s*DefaultButton = ContentDialogButton\.Primary,", sidebar);

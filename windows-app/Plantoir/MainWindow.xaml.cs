@@ -860,6 +860,9 @@ public sealed partial class MainWindow : Window
     /// <summary>While the last window's close waits for the start of the year's Go to end (#912 C): a second close asks nothing.</summary>
     private bool _waitingForGo;
 
+    /// <summary>While the last window's close waits for the restore of a course to end (#1257): a second close asks nothing.</summary>
+    private bool _waitingForRestores;
+
     /// <summary>While the last window's close waits for a Settings change in hand to be made (#949 E1d): a second close asks nothing.</summary>
     private bool _waitingForSettings;
 
@@ -922,6 +925,8 @@ public sealed partial class MainWindow : Window
             if (_waitingForCopies || _waitingForSwaps) { args.Cancel = true; pass.NotAQuit(); return; }
             // The same for the wait for the start of the year's Go (#912 C).
             if (_waitingForGo) { args.Cancel = true; pass.NotAQuit(); return; }
+            // The same for the wait for the restore of a course (#1257).
+            if (_waitingForRestores) { args.Cancel = true; pass.NotAQuit(); return; }
             // The same for the wait for a Settings change in hand (#949 E1d).
             if (_waitingForSettings) { args.Cancel = true; pass.NotAQuit(); return; }
             // The same for the wait for a share of unit plans to be put back (#992).
@@ -1032,6 +1037,10 @@ public sealed partial class MainWindow : Window
             // for too, as a swap is (#912 C, Russell's ruling of 2026-12-12),
             // never while Windows ends the session (the copy's rule).
             bool waitsForGo = !Services.SessionEnding.IsEnding && StartOfYearGoing.AnyIsRunning;
+            // The restore of a course is waited for too, as a swap is (#1257):
+            // it runs off this thread, and a quit in the middle would leave the
+            // course not restored, with nothing said. Every Restore is grey from here on.
+            bool waitsForRestores = !Services.SessionEnding.IsEnding && CourseActivity.AnyRestoreHoldsAQuit();
             // A Settings change is made off the window's thread (#949 E1d): the
             // quit waits for one in hand as it waited for the step itself. An
             // Account ID typed and not committed is committed first.
@@ -1045,7 +1054,7 @@ public sealed partial class MainWindow : Window
             // opening does those.
             bool putsSharesBack = Plantoir.Core.Scripting.PlanShareRunner.AQuitPutsSomethingBack(
                 Services.SessionEnding.IsEnding ? QuitConfirmation.Reason.TheSystemIsEnding : QuitConfirmation.Reason.TheTeacherAskedToQuit);
-            if (!waitsForCopies && !waitsForSwaps && !waitsForGo && !waitsForSettings && !putsSharesBack)
+            if (!waitsForCopies && !waitsForSwaps && !waitsForGo && !waitsForRestores && !waitsForSettings && !putsSharesBack)
             {
                 pass.TheCloseGoesThrough();
                 if (closesTheWindowItself) Close();
@@ -1054,6 +1063,7 @@ public sealed partial class MainWindow : Window
 
             // Cancelled synchronously, before any await, or the close goes ahead.
             args.Cancel = true;
+            SidebarPane.TheQuitChanged();   // the window stays up a while: its Restore buttons go grey (#1257)
             if (putsSharesBack)
             {
                 _waitingForShares = true;
@@ -1101,6 +1111,15 @@ public sealed partial class MainWindow : Window
                 _waitingForGo = false;   // before Close(), as the swap's flag
                 App.LogDiagnostic("closing: the start of the year's Go has ended");
             }
+            if (waitsForRestores)
+            {
+                // Shows nothing new: the course's row keeps its spinner.
+                _waitingForRestores = true;
+                App.LogDiagnostic("closing waits for the restore of a course to end");
+                await CourseActivity.WhenNoRestoreHoldsAQuit();
+                _waitingForRestores = false;   // before Close(), as the swap's flag
+                App.LogDiagnostic("closing: the restore of a course has ended");
+            }
             if (waitsForSettings)
             {
                 // Shows nothing new: Settings keeps the choice shown.
@@ -1127,6 +1146,7 @@ public sealed partial class MainWindow : Window
             _waitingForCopies = false;
             _waitingForSwaps = false;
             _waitingForGo = false;
+            _waitingForRestores = false;
             _waitingForSettings = false;
             _waitingForShares = false;
             pass.TakeBack();
@@ -1144,6 +1164,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void LetHeldCopiesGo()
     {
+        SidebarPane.TheQuitChanged();   // Restore may begin again (#1257)
         if (!_copiesWaitedFor) return;
         _copiesWaitedFor = false;
         ToolchainReadiness.ReleaseWaitingCopies();
@@ -1949,13 +1970,14 @@ public sealed partial class MainWindow : Window
                 // Its Restore carries the keyboard focus across a greying as
                 // the backup pane's does (#899 W8b-19b3, 19b2b's parked LOW).
                 bool archivedEnabled = ArchivedRestoreEnabled(item);
+                _deleteArchiveWaitsAsDrawn = Sidebar.DeleteArchiveWaits(item);
                 ShowRestorePane("archived:" + item.Id, archivedEnabled, made => EmptyState(item.Title, LineOfAnArchive(item),
                     "Restore", () => Sidebar.RestoreArchived(item),
                     // The SAME delete the sidebar's menu makes: asks nothing,
                     // to the Recycle Bin as one Undo step (#899 W9e).
                     BackupDeleteWording.DeleteArchiveTitle, () => Sidebar.DeleteArchive(item),
                     actionEnabled: archivedEnabled,
-                    secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),
+                    secondEnabled: !_deleteArchiveWaitsAsDrawn,
                     actionMade: made, descriptionMade: line => _archivedLineShown = line));
                 _ = LookAtTheArchivesMaterials(again: false);
                 break;
@@ -1969,12 +1991,13 @@ public sealed partial class MainWindow : Window
                 when Sidebar.ArchivedGroupNamed(Workspace.Selection) is { } group:
                 // An archived course's page with the group's name, and Delete with the number of archives (#1002, ruling 269.2).
                 bool groupEnabled = !Sidebar.RestoreOfAnArchivedGroupWaits(group);
+                _deleteArchiveWaitsAsDrawn = Sidebar.DeleteArchivedGroupWaits(group);
                 ShowRestorePane("archivedGroup:" + group.Id, groupEnabled, made => EmptyState(group.Title,
                     $"{group.Subtitle}. It is not part of your courses until you restore it.",
                     "Restore", () => Sidebar.RestoreArchivedGroup(group),
                     BackupDeleteWording.DeleteArchivesCommand(group.Items.Count), () => Sidebar.DeleteArchivedGroup(group),
                     actionEnabled: groupEnabled,
-                    secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),
+                    secondEnabled: !_deleteArchiveWaitsAsDrawn,
                     actionMade: made));
                 break;
             case SidebarSelection.BackupEntry(var backupId)
@@ -2007,6 +2030,9 @@ public sealed partial class MainWindow : Window
     /// ("backup:" or "archived:"), so a backup and an archive never share one.
     /// </summary>
     private Button? _restorePaneButton;
+
+    /// <summary>Whether the archive's or the group's page on show was drawn with its Delete greyed (#1257).</summary>
+    private bool _deleteArchiveWaitsAsDrawn;
     /// <summary>What the page on show said of the materials: the drive can come back while something else still greys Restore (#1257).</summary>
     private MaterialsHold _restorePaneHold;
     /// <summary>The line on an archive's page that the folder for its materials decides, and where it is drawn (#1257).</summary>
@@ -2136,10 +2162,12 @@ public sealed partial class MainWindow : Window
             case SidebarSelection.ArchivedEntry(var id)
                 when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == id) is { } item:
                 enabled = ArchivedRestoreEnabled(item);
+                if (Sidebar.DeleteArchiveWaits(item) != _deleteArchiveWaitsAsDrawn) return true;
                 break;
             case SidebarSelection.ArchivedGroup
                 when Sidebar.ArchivedGroupNamed(Workspace.Selection) is { } group:
                 enabled = !Sidebar.RestoreOfAnArchivedGroupWaits(group);
+                if (Sidebar.DeleteArchivedGroupWaits(group) != _deleteArchiveWaitsAsDrawn) return true;
                 break;
             default:
                 return false;

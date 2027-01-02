@@ -101,7 +101,7 @@ public class BackgroundFinishFolderTests
     {
         string body = MethodBody("private async Task RestoreOneSection(");
         AssertEveryWriteIsGuarded(body, "RestoreOneSection",
-            new[] { "Workspace.Reload();", "Workspace.Selection = new", "_window.ApplyState();" });
+            new[] { "ReadAgainAfterARestoreOf(", "Workspace.Selection = new", "_window.ApplyState();" });
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class BackgroundFinishFolderTests
     {
         string body = MethodBody("private async Task RestoreWholeCourse(");
         AssertEveryWriteIsGuarded(body, "RestoreWholeCourse",
-            new[] { "Workspace.Reload();", "Workspace.Selection = new", "_window.ApplyState();" });
+            new[] { "ReadAgainAfterARestoreOf(", "Workspace.Selection = new", "_window.ApplyState();" });
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public class BackgroundFinishFolderTests
     {
         string body = MethodBody("private async Task RestoreFromTheArchive(");
         AssertEveryWriteIsGuarded(body, "RestoreFromTheArchive",
-            new[] { "Workspace.Selection = null;", "Workspace.Reload();", "Workspace.Selection = item", "_window.ApplyState();" });
+            new[] { "Workspace.Selection = null;", "ReadAgainAfterARestoreOf(", "Workspace.Selection = item", "_window.ApplyState();" });
     }
 
     [Fact]
