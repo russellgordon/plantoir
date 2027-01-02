@@ -4324,7 +4324,14 @@ managed section in `AGENTS.md` and `CLAUDE.md`. Where it runs and why:
   effects off both left the blur there; taking the material off the window
   (`DWMWA_SYSTEMBACKDROP_TYPE`) did not. So for the take the tool does that, and
   minimises the other programs' windows round it; it puts both back, and refuses
-  while one is still behind. The refusals are `.windowsToolRefusals` there. Two more skills are kept in
+  while one is still behind. An app can also paint such a blur itself, and NOT
+  measured yet is whether the tool keeps that out: a window drawn with WinUI or
+  as a Store app is refused, and an app that paints one in another way of its own
+  may not be known. What a take will change is first written beside the program
+  (`window-take-*.txt`, numbers only), and held open while the take goes on; the
+  next command puts it back if the take was cut off. A video is at most 90
+  seconds, because an assistant's command is ended after two minutes. The
+  refusals are `.windowsToolRefusals` there. Two more skills are kept in
   the repository and HELD from v2.0.0, so no working folder on either
   platform gets them: `plantoir-marking` (#750
   pieces 750a and 750c, five Python scripts in `scripts/` that an assistant

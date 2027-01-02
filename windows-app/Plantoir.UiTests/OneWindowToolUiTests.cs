@@ -228,9 +228,17 @@ public sealed class OneWindowToolUiTests : IDisposable
         return count == 0 ? (0, 0, 0) : ((int)count, (int)(across / count), (int)(down / count));
     }
 
+    private void NothingMagentaIn(string picture)
+    {
+        int magenta = Find(picture, Magenta).Count;
+        Assert.True(magenta == 0, $"{magenta} pixels of {picture} are another window's");
+    }
+
     private const string Behind = "behind 100 80 760 560", App = "app 200 160 480 320";
     /// <summary>Over the app's top left part, clear of its red square.</summary>
     private const string OverACorner = "other 180 140 200 200";
+    /// <summary>Too far from the app for the tool to put it away: it is on the screen, and in front of all others, all through a take.</summary>
+    private const string Far = "other 1000 700 160 120";
     /// <summary>Over the red square.</summary>
     private const string OverTheSquare = "other 480 240 240 200";
 
@@ -241,9 +249,10 @@ public sealed class OneWindowToolUiTests : IDisposable
         Open(Behind);
         var app = Open(App);
         Open(OverACorner);
+        Open(Far);
         var (code, said) = Tool($"still still.png {app.Handle}");
         Assert.True(code == 0, said);
-        Assert.Equal(0, Find("still.png", Magenta).Count);
+        NothingMagentaIn("still.png");
         // The whole window, the covered part too: its blue begins under the magenta window.
         using var picture = new System.Drawing.Bitmap(Path.Combine(_folder, "still.png"));
         Assert.True(Blue(picture.GetPixel(picture.Width / 10, picture.Height / 3)), "the covered part is not the app's own blue");
@@ -258,6 +267,9 @@ public sealed class OneWindowToolUiTests : IDisposable
         var app = Open(App);
         Assert.Equal(0, Tool($"still before.png {app.Handle}").Code);
         var square = Find("before.png", Red);
+        string size;
+        using (var before = new System.Drawing.Bitmap(Path.Combine(_folder, "before.png"))) size = $"{before.Width & ~1} by {before.Height & ~1}";
+        Open(Far);
 
         Process recorder = Record("take.mp4", 4, app.Handle);
         var (code, said) = Tool($"click {app.Handle} {square.X} {square.Y}");
@@ -268,9 +280,10 @@ public sealed class OneWindowToolUiTests : IDisposable
 
         var (looked, length) = Tool("frames take.mp4 frames.png");
         Assert.True(looked == 0, length);
-        Assert.Matches(@"^length (3\.9|4\.0|4\.1)\d seconds, size \d+ by \d+$", length);
-        Assert.Equal(0, Find("frames.png", Magenta).Count);
-        Assert.Equal(0, Find("frames-last.png", Magenta).Count);
+        NothingMagentaIn("frames.png");
+        NothingMagentaIn("frames-last.png");
+        // The window's own size, each side even: an encoder wants that.
+        Assert.Matches($@"^length (3\.9|4\.0|4\.1)\d seconds, size {size}$", length);
         Assert.True(Find("frames.png", Blue).Count > 1000, "the video does not show the window before the click");
         Assert.True(Find("frames-last.png", Green).Count > 1000, "the video's last frame is not the window's last state");
 
@@ -278,7 +291,7 @@ public sealed class OneWindowToolUiTests : IDisposable
         Open(OverACorner);
         Answers((0, "done, a window of subject"), Finish(Record("covered.mp4", 1, app.Handle)));
         Assert.Equal(0, Tool("frames covered.mp4 covered.png").Code);
-        Assert.Equal(0, Find("covered.png", Magenta).Count);
+        NothingMagentaIn("covered.png");
     }
 
     [UiFact]
@@ -410,6 +423,8 @@ public sealed class OneWindowToolUiTests : IDisposable
         var (code, said) = Tool($"still glass.png {glass.Handle}");
         Assert.True(code == 0, said);
         NothingPinkIn("glass.png");
+        // After each of the two: a second take could put right what the first had left.
+        Assert.Equal(Acrylic, MaterialOf(glass));
         Process recorder = Record("glass.mp4", 3, glass.Handle);
         // A click during the video: the window is in use again, and must still be drawn plain.
         Answers((0, "clicked"), Tool($"click {glass.Handle} 300 300"));
