@@ -151,6 +151,38 @@ final class ProblemExplanationPaneTests: XCTestCase {
         pasteboard.releaseGlobally()
     }
 
+    /// A problem's repair reads as a button: it is drawn with room round its
+    /// words, none of them cut, whether its row is chosen or not (#1255). It
+    /// stands beside the problem's name in an ordinary window, and under it
+    /// in the smallest.
+    func testTheRepairButtonHasAButtonsShape() throws {
+        let words: NSSize = ("Put the Media folder back" as NSString).size(
+            withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)]
+        )
+        let smallest: CGFloat = WindowChrome.minimumWindowWidth - WindowChrome.sidebarIdealWidth - WindowChrome.splitViewGutter
+        for width in [972, smallest] {
+            let table: NSTableView = try showTheTab(size: NSSize(width: width, height: 560), withARepair: true)
+            XCTAssertLessThanOrEqual(table.frame.width, width, "the list is wider than the tab at \(width)")
+            let window: NSWindow = try XCTUnwrap(host?.window)
+            try AccessibilityInspector.skipUnlessTheWindowCanBeRead(window)
+            for row in 0..<table.numberOfRows {
+                host?.select(row: row, in: table)
+                let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: window.title)
+                let button: AccessibilityTree.Element = try XCTUnwrap(tree.element(identifiedAs: "problemRepair-c"))
+                XCTAssertGreaterThanOrEqual(button.frame.width, words.width + 12, "at \(width), row \(row) chosen")
+                XCTAssertGreaterThanOrEqual(button.frame.height, words.height + 4, "at \(width), row \(row) chosen")
+            }
+            // Kind sorts Media folder between Circuit and Self-check question.
+            let rowHeight: CGFloat = table.rect(ofRow: 1).height
+            if width == 972 {
+                XCTAssertLessThan(rowHeight, 36, "beside the name")
+            } else {
+                XCTAssertGreaterThan(rowHeight, 40, "under the name")
+            }
+            host?.close()
+        }
+    }
+
     /// A problem longer than the pane is high is scrolled with the keyboard
     /// alone, and the next one chosen is shown from its top.
     func testALongExplanationScrollsFromTheKeyboard() throws {
@@ -314,12 +346,13 @@ final class ProblemExplanationPaneTests: XCTestCase {
     // MARK: - Helpers
 
     func showTheTab(
-        longWords: Bool = false, size: NSSize = NSSize(width: 900, height: 560), underATabBar: Bool = false
+        longWords: Bool = false, size: NSSize = NSSize(width: 900, height: 560), underATabBar: Bool = false,
+        withARepair: Bool = false
     ) throws -> NSTableView {
         let made = try AssistFixture.makeRunner(surface: .menu)
         SectionProblems.shared.acknowledgementFolder = made.root.appendingPathComponent("answers", isDirectory: true)
         let more: String = longWords ? String(repeating: " And then do this as well, on the page.", count: 40) : ""
-        let rows: [[String: Any]] = [
+        var rows: [[String: Any]] = [
             ["id": "a", "kind": "circuitsNotReady", "page": "Unit 1/Day 1", "name": "File not found, line 1",
              "place": "Unit 1/Day 1, line 1", "whatWentWrong": "Wrong a.", "likelyCause": "Cause a: it isn’t beside the page, in the course folder or in Media. It may have been renamed or moved.", "whatToDo": "Do a." + more,
              "firstSeen": "2026-11-01T13:00:00Z", "lastSeen": "2026-11-01T13:00:00Z"],
@@ -327,6 +360,13 @@ final class ProblemExplanationPaneTests: XCTestCase {
              "place": "Unit 1/Day 2, line 2", "whatWentWrong": "Wrong b.", "whatToDo": "Do b." + more,
              "firstSeen": "2026-11-01T13:00:00Z", "lastSeen": "2026-11-01T13:00:00Z"],
         ]
+        if withARepair {
+            rows.append([
+                "id": "c", "kind": "mediaFolderMissing", "page": "", "name": "Media folder missing",
+                "place": "Whole course", "whatWentWrong": "Wrong c.", "whatToDo": "Do c.", "fixable": true,
+                "firstSeen": "2026-11-01T13:00:00Z", "lastSeen": "2026-11-01T13:00:00Z",
+            ])
+        }
         let written: [String: Any] = [
             "version": 1, "course": "ICS3U", "section": 1, "buildId": "B", "builtAt": "2026-11-01T13:00:00Z",
             "occasion": "preview", "rows": rows,

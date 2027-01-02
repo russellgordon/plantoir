@@ -1214,7 +1214,10 @@ the section's next preview or deploy, and shows its `item`, `sentence` and
 `detail`.
 
 A problem with a repair (a missing Media folder, a missing front page) has its
-button in the row, because the alert no longer comes with every build; its
+button in the row, because the alert no longer comes with every build: a push
+button (`.bordered`, #1255; a table's plain style is words with no shape),
+beside the problem's name or, in a narrow column, under it. A list with one
+opens the Problem column wide enough for it (`leastWidths`). Its
 outcome is shown the way the alert's was. A `fixedInTheSource` row reads the
 contract's sentence in secondary style. A course kept for reference shows the
 table without repairs.

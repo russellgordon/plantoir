@@ -63,6 +63,15 @@ struct ProblemsTableView: View {
         let explanation: CGFloat
     }
 
+    /// The least the columns that share the list's room are drawn at.
+    struct ColumnWidths: Equatable {
+
+        // MARK: - Stored properties
+
+        let kindAndPage: CGFloat
+        let problem: CGFloat
+    }
+
     // MARK: - Stored properties
 
     let course: Course
@@ -132,6 +141,14 @@ struct ProblemsTableView: View {
             ))
         }
         return made.sorted(using: sortOrder)
+    }
+
+    /// Whether any row has a repair button in its Problem column.
+    var aRowHasARepair: Bool {
+        for tableRow in tableRows where repairTitle(for: tableRow) != nil {
+            return true
+        }
+        return false
     }
 
     /// The rows' ids, in the order the list shows them.
@@ -247,7 +264,8 @@ struct ProblemsTableView: View {
     /// tables: "When a table is narrow [...] you want content to remain
     /// recognizable and easy to read."
     var list: some View {
-        Table(tableRows, selection: $chosenID, sortOrder: $sortOrder) {
+        let least: ColumnWidths = ProblemsTableView.leastWidths(aRowHasARepair: aRowHasARepair)
+        return Table(tableRows, selection: $chosenID, sortOrder: $sortOrder) {
             TableColumn(SectionProblemsWording.columnIncluded) { tableRow in
                 Toggle(SectionProblemsWording.columnIncluded, isOn: tickBinding(for: tableRow.id))
                     .labelsHidden()
@@ -255,13 +273,13 @@ struct ProblemsTableView: View {
             }
             .width(54)
             TableColumn(SectionProblemsWording.columnKind, value: \ProblemsTableRow.kindLabel)
-                .width(min: 70, ideal: 70, max: 150)
+                .width(min: least.kindAndPage, ideal: least.kindAndPage, max: 150)
             TableColumn(SectionProblemsWording.columnPage, value: \ProblemsTableRow.page)
-                .width(min: 70, ideal: 70)
+                .width(min: least.kindAndPage, ideal: least.kindAndPage)
             TableColumn(SectionProblemsWording.columnProblem) { tableRow in
                 problemCell(tableRow)
             }
-            .width(min: 110, ideal: 110)
+            .width(min: least.problem, ideal: least.problem)
             TableColumn(SectionProblemsWording.columnFirstFound, value: \ProblemsTableRow.firstFound) { tableRow in
                 Text(ProblemsTableView.dateText(tableRow.firstFound))
             }
@@ -307,6 +325,15 @@ struct ProblemsTableView: View {
         let list: CGFloat = max(0, min(130, height / 2))
         let explanation: CGFloat = max(0, min(180, height - list - 1))
         return PaneHeights(list: list, explanation: explanation)
+    }
+
+    /// A repair button is whole in the smallest window: the Problem column
+    /// then opens at its width (155 points) and Kind and Page give up a little.
+    static func leastWidths(aRowHasARepair: Bool) -> ColumnWidths {
+        if aRowHasARepair {
+            return ColumnWidths(kindAndPage: 62, problem: 158)
+        }
+        return ColumnWidths(kindAndPage: 70, problem: 110)
     }
 
     /// As wide as the longest date of a year in the teacher's own format.
@@ -356,28 +383,54 @@ struct ProblemsTableView: View {
         .accessibilityHint(Text(FixWithAssistant.buttonHint(assistantIsInstalled: installed, hasRows: hasRows)))
     }
 
+    /// The problem in a few words, with its repair beside it where there is
+    /// room for both, or under it in a narrow column, so neither is cut.
     @ViewBuilder
     func problemCell(_ tableRow: ProblemsTableRow) -> some View {
-        HStack(spacing: 8) {
-            if tableRow.state == .fixedInTheSource {
-                Text(tableRow.problem)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("problemFixedInTheSource-\(tableRow.id)")
-            } else {
-                Text(tableRow.problem)
-                    .lineLimit(3)
-            }
-            if tableRow.state == .current, tableRow.row.fixable, !course.isKeptForReference,
-               let title = SiteHealthRepair.buttonTitle(for: [finding(for: tableRow.row)]) {
-                Button(title) {
-                    workspace.whenTheFolderIsThere {
-                        repair(finding(for: tableRow.row))
-                    }
+        if let title = repairTitle(for: tableRow) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    Text(tableRow.problem)
+                    repairButton(title, for: tableRow)
                 }
-                .controlSize(.small)
-                .disabled(workspace.folderIsAway)
+                .fixedSize()
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(tableRow.problem)
+                        .lineLimit(3)
+                    repairButton(title, for: tableRow)
+                }
+            }
+        } else if tableRow.state == .fixedInTheSource {
+            Text(tableRow.problem)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("problemFixedInTheSource-\(tableRow.id)")
+        } else {
+            Text(tableRow.problem)
+                .lineLimit(3)
+        }
+    }
+
+    /// The repair button's words, or nil for a row with no repair.
+    func repairTitle(for tableRow: ProblemsTableRow) -> String? {
+        if tableRow.state != .current || !tableRow.row.fixable || course.isKeptForReference {
+            return nil
+        }
+        return SiteHealthRepair.buttonTitle(for: [finding(for: tableRow.row)])
+    }
+
+    /// Puts a problem right. In a table a button's plain style is words with
+    /// no shape (#1255); HIG, Buttons: "The standard button type in macOS is
+    /// known as a push button."
+    func repairButton(_ title: String, for tableRow: ProblemsTableRow) -> some View {
+        Button(title) {
+            workspace.whenTheFolderIsThere {
+                repair(finding(for: tableRow.row))
             }
         }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .disabled(workspace.folderIsAway)
+        .accessibilityIdentifier("problemRepair-\(tableRow.id)")
     }
 
     /// The folder problem a row is, for the repair: the same name, words and
