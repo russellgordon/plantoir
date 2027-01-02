@@ -229,6 +229,12 @@ final class ProblemExplanationPaneTests: XCTestCase {
                 for word in kind.split(separator: " ") {
                     XCTAssertLessThanOrEqual(size(of: String(word)).width, widths[1] - 8, "\(word) is broken at \(width)")
                 }
+                for column in 1...4 {
+                    print("CELL \(width) row \(place) col \(column) frame \(table.frameOfCell(atColumn: column, row: place)) page \(size(of: row.page))")
+                    if let cellView = table.view(atColumn: column, row: place, makeIfNecessary: true) {
+                        describe(cellView, in: table, depth: 1)
+                    }
+                }
                 let button: NSButton? = self.button(in: try XCTUnwrap(table.rowView(atRow: place, makeIfNecessary: true)))
                 XCTAssertEqual(button != nil, row.fixable)
                 let problem: String = row.name
@@ -258,6 +264,13 @@ final class ProblemExplanationPaneTests: XCTestCase {
                 }
             }
             host?.close()
+        }
+    }
+
+    func describe(_ view: NSView, in table: NSTableView, depth: Int) {
+        print("DIAG \(String(repeating: ".", count: depth)) \(type(of: view)) \(view.convert(view.bounds, to: table)) fits \(view.fittingSize) own \(view.intrinsicContentSize)")
+        for child in view.subviews {
+            describe(child, in: table, depth: depth + 1)
         }
     }
 
