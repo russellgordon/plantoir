@@ -78,10 +78,20 @@ public class PlaceholderFieldNamesSourceTests
         Assert.Contains("AutomationProperties.SetName(footerBox, \"Footer\");", View("NewCourseDialog.cs"));
     }
 
-    /// <summary>Not a box since #986, and still named: the trail both deploy folders are drawn by.</summary>
+    /// <summary>
+    /// Not a box since #986, and still named: the trail both deploy folders are drawn by. Since #1257 the
+    /// row is <c>ChosenFolderRow</c>, shared with the materials folder, which names its trail by the label
+    /// it is given; both deploy folders give it "Folder".
+    /// </summary>
     [Fact]
     public void BothDeployFolderTrailsAreFolder()
     {
-        Assert.Contains("new FolderTrail { Identifier = trailId, SpokenName = \"Folder\",", View("PublishingChoiceView.cs"));
+        Assert.Contains("new FolderTrail { Identifier = trailId, SpokenName = label,", View("ChosenFolderRow.cs"));
+        string publishing = View("PublishingChoiceView.cs");
+        Assert.Contains("new ChosenFolderRow(_folderArea, \"Folder\", \"deployFolderTrail\",", publishing);
+        Assert.Contains("new ChosenFolderRow(detailArea, \"Folder\", $\"additionalDeployFolderTrail-{type}\",", publishing);
+        // No third row, and no trail of its own, goes unread here.
+        Assert.Equal(3, publishing.Split("new ChosenFolderRow(").Length);
+        Assert.DoesNotContain("new FolderTrail", publishing);
     }
 }

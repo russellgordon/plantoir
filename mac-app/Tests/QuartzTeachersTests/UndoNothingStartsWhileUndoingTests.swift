@@ -180,11 +180,22 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
     func testAReferenceCoursesBackUpIsLeftOutWhileUndoing() throws {
         let views: URL = TextFieldStyleScanTests.viewsURL()
         let sidebar: String = try String(contentsOf: views.appendingPathComponent("SidebarView.swift"), encoding: .utf8)
-        XCTAssertTrue(sidebar.contains("if !workspace.copyOrRemovalWaits(course.code) {"))
+        // Both Back Up Now items, a live course's and a reference course's, ask
+        // `mayBeCopiedNow` (#1257): what an Undo holds, and the materials too.
+        XCTAssertEqual(sidebar.components(separatedBy: "Button(\"Back Up Now\"").count - 1, 2)
+        XCTAssertEqual(sidebar.components(separatedBy: "if workspace.mayBeCopiedNow(course.code) {").count - 1, 2)
+        let mayBeCopied: String = try body(of: "mayBeCopiedNow", in: "Models/WorkspaceModel.swift")
+        XCTAssertTrue(mayBeCopied.contains("return !copyOrRemovalWaits(courseCode) && "), mayBeCopied)
         // And Remove, on a live and a reference course alike.
         let mayBeRemoved: String = SheetConventionScanTests.functionBody(named: "mayBeRemovedNow", in: sidebar)
-        XCTAssertTrue(mayBeRemoved.contains("!workspace.copyOrRemovalWaits(course.code)"), mayBeRemoved)
-        XCTAssertEqual(sidebar.components(separatedBy: "if mayBeRemovedNow(course) {").count - 1, 3)
+        XCTAssertTrue(mayBeRemoved.contains("return !workspace.copyOrRemovalWaits(course.code)"), mayBeRemoved)
+        XCTAssertTrue(mayBeRemoved.contains("return workspace.mayBeCopiedNow(course.code)"), mayBeRemoved)
+        // Three Remove items: Remove Course on a live and on a reference
+        // course, and Remove Section, which says it is one section (#1257).
+        XCTAssertEqual(sidebar.components(separatedBy: "if mayBeRemovedNow(course) {").count - 1, 2)
+        XCTAssertEqual(
+            sidebar.components(separatedBy: "if mayBeRemovedNow(course, isOneOfItsSections: true) {").count - 1, 1
+        )
     }
 
     /// The buttons and menus that start work grey while the section, or the

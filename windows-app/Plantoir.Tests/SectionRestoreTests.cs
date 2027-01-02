@@ -394,7 +394,8 @@ public sealed class SectionRestoreTests : IDisposable
             "private sealed class RestoreStaging",
             // #949 S3: an archived section's unpack and move in (Extract's work) are these two now.
             "private static void RestoreAsOneStep(",
-            "private static void MakeTheRestore(",
+            // #1257: it returns what the teacher is told of a whole course's materials (a section: null).
+            "private static MaterialsNews? MakeTheRestore(",
             "internal static string PayloadIn(",
         ];
         foreach (string start in sectionFunctions)
