@@ -22,6 +22,17 @@ struct ArchivedItemLine: View {
         let looks: Int
     }
 
+    /// What a look found, and of which archive: another may be selected since.
+    struct Found: Equatable {
+
+        // MARK: - Stored properties
+
+        let archive: URL
+
+        /// The folder that is there and would be kept.
+        let folderKept: URL?
+    }
+
     // MARK: - Stored properties
 
     let item: ArchivedItem
@@ -32,8 +43,13 @@ struct ArchivedItemLine: View {
 
     let usualLine: String
 
-    /// The folder that is there and would be kept, once that is known.
-    @State private var folderKept: URL?
+    /// Compares an archive with the folder there. A test hands in its own.
+    var look: @Sendable (ArchivedItem, URL) async -> URL? = { item, courseURL in
+        return await ArchivedMaterials.shared.folderKept(byRestoring: item, over: courseURL)
+    }
+
+    /// What the last look found, once there is one.
+    @State private var found: Found?
 
     @State private var looks: Int = 0
 
@@ -52,7 +68,7 @@ struct ArchivedItemLine: View {
     // MARK: - Computed properties
 
     var line: String {
-        if courseThere != nil, let folderKept {
+        if courseThere != nil, let found, found.archive == item.fileURL, let folderKept = found.folderKept {
             return RestoreWholeCourseWording.archiveHoldsOtherMaterials(folder: folderKept.lastPathComponent)
         }
         return usualLine
@@ -61,15 +77,14 @@ struct ArchivedItemLine: View {
     // MARK: - Functions
 
     private func lookAgain() async {
-        var found: URL? = nil
+        var folderKept: URL? = nil
         if let courseThere {
-            found = await MaterialsComingBack.folderKept(
-                byRestoring: item, over: courseThere
-            )
+            folderKept = await look(item, courseThere)
         }
         // Another archive was selected meanwhile: the next look answers.
-        if !Task.isCancelled && found != folderKept {
-            folderKept = found
+        let foundNow: Found = Found(archive: item.fileURL, folderKept: folderKept)
+        if !Task.isCancelled && foundNow != found {
+            found = foundNow
         }
     }
 }

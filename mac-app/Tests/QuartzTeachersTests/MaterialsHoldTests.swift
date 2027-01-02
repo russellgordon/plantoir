@@ -37,6 +37,38 @@ final class MaterialsHoldTests: XCTestCase {
         }
     }
 
+    /// The archive selected in the sidebar.
+    @Observable
+    @MainActor
+    final class SelectedArchive {
+
+        // MARK: - Stored properties
+
+        var item: ArchivedItem
+
+        // MARK: - Initializer
+
+        init(_ item: ArchivedItem) {
+            self.item = item
+        }
+    }
+
+    /// The line where the window has it, as the selection changes.
+    struct SelectedArchiveLine: View {
+
+        // MARK: - Stored properties
+
+        let selected: SelectedArchive
+        let courseThere: URL
+        let look: @Sendable (ArchivedItem, URL) async -> URL?
+
+        // MARK: - Body
+
+        var body: some View {
+            ArchivedItemLine(item: selected.item, courseThere: courseThere, usualLine: "the usual line", look: look)
+        }
+    }
+
     // MARK: - Stored properties
 
     private var root: URL = FileManager.default.temporaryDirectory
@@ -417,6 +449,69 @@ final class MaterialsHoldTests: XCTestCase {
         try FileManager.default.moveItem(at: materialsURL, to: workingFolder.appendingPathComponent("Older"))
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: host.window)
         try await wait("the usual line again", until: { return shows("the usual line", in: host) })
+    }
+
+    /// An archive selected after another has its own usual line at once, and
+    /// not the line of the one before it while it is still being looked at.
+    func testAnArchivesPageNeverShowsTheLineOfTheOneBefore() async throws {
+        let workspace: WorkspaceModel = openWorkspace()
+        let first: ArchivedItem = try await anArchive(in: workspace)
+        let second: ArchivedItem = ArchivedItem(
+            courseCode: first.courseCode, sectionNumber: nil, archivedAt: first.archivedAt,
+            fileURL: first.fileURL.deletingLastPathComponent().appendingPathComponent("another.zip")
+        )
+        let selected: SelectedArchive = SelectedArchive(first)
+        let folder: URL = materialsURL
+        let firstURL: URL = first.fileURL
+        let secondsDisk: Disk = Disk()
+        let never: AsyncStream<Void> = AsyncStream { _ in }
+        let host: TableHost = TableHost(
+            SelectedArchiveLine(selected: selected, courseThere: courseURL, look: { item, _ in
+                if await item.fileURL == firstURL {
+                    return folder
+                }
+                _ = secondsDisk.answer()
+                // Ends only when the view goes.
+                for await _ in never {}
+                return nil
+            }),
+            size: NSSize(width: 600, height: 300)
+        )
+        defer { host.close() }
+        host.window.title = "materials-\(UUID().uuidString)"
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
+        let line: String = RestoreWholeCourseWording.archiveHoldsOtherMaterials(folder: "Handouts")
+        try await wait("the line", until: { return shows(line, in: host) })
+        selected.item = second
+        try await wait("the second is looked at", until: {
+            host.pump()
+            return secondsDisk.asked.withLock { count in
+                return count > 0
+            }
+        })
+        XCTAssertFalse(shows(line, in: host), "the line of the archive before")
+        XCTAssertTrue(shows("the usual line", in: host))
+    }
+
+    /// An archive is unpacked once: its zip moved away, the folder is still
+    /// compared with what it holds, as often as the folder changes.
+    func testAnArchiveIsUnpackedOnce() async throws {
+        let workspace: WorkspaceModel = openWorkspace()
+        let archive: ArchivedItem = try await anArchive(in: workspace)
+        let archived: ArchivedMaterials = ArchivedMaterials()
+        let asItWas: URL? = await archived.folderKept(byRestoring: archive, over: courseURL)
+        XCTAssertNil(asItWas, "the folder holds all of it")
+        try FileManager.default.moveItem(at: archive.fileURL, to: root.appendingPathComponent("away.zip"))
+        // As long as the one archived, so that only what is in it differs.
+        try write("quit", to: quiz)
+        let changed: URL? = await archived.folderKept(byRestoring: archive, over: courseURL)
+        XCTAssertEqual(changed?.path, materialsURL.path, "a changed file")
+        try write("quiz", to: quiz)
+        let changedBack: URL? = await archived.folderKept(byRestoring: archive, over: courseURL)
+        XCTAssertNil(changedBack, "the same again")
+        try FileManager.default.removeItem(at: quiz)
+        let deleted: URL? = await archived.folderKept(byRestoring: archive, over: courseURL)
+        XCTAssertEqual(deleted?.path, materialsURL.path, "a deleted file")
     }
 
     // MARK: - Helpers

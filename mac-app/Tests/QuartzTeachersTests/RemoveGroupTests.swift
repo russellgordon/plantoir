@@ -538,6 +538,29 @@ final class RemoveGroupTests: XCTestCase {
         XCTAssertNil(workspace.commandStoppedByTheFolder)
     }
 
+    /// Try Again with the drive still away says the same again, though Remove
+    /// Group itself is greyed by then (#1257).
+    func testTryAgainSaysItAgainWhileTheDriveIsAway() async throws {
+        let workspace: WorkspaceModel = freshWorkspace()
+        workspace.materialsLooks = MaterialsLooks()
+        let removed: ReferenceShelfGroup = try group(in: workspace)
+        let record: URL = MaterialsFolder.fileURL(courseDirectory: folder(of: RemoveGroupTests.firstFolder))
+        try FileManager.default.createDirectory(at: record.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("{\"folder\": \"/Volumes/no-drive-1257/Handouts\"}".utf8).write(to: record)
+        let words: [String] = MaterialsNotCopied.driveIsNotConnected(folder: "/Volumes/no-drive-1257/Handouts").paragraphs
+        try await removeTheGroup(in: workspace)
+        XCTAssertEqual(workspace.commandStoppedByTheFolder?.paragraphs, words)
+        let isGreyed: Bool = try await wait(until: { return !workspace.mayRemoveReferenceGroup(removed) })
+        XCTAssertTrue(isGreyed, "the look after the stop greys it")
+
+        workspace.tryTheStoppedCommandAgain()
+
+        let isSaidAgain: Bool = try await wait(until: { return workspace.commandStoppedByTheFolder != nil })
+        XCTAssertTrue(isSaidAgain, "Try Again did nothing and said nothing")
+        XCTAssertEqual(workspace.commandStoppedByTheFolder?.paragraphs, words)
+        XCTAssertEqual(archivedCodes(in: freshWorkspace()), [])
+    }
+
     /// One course of the group on a drive that is not connected: Remove Group
     /// waits, and the remove button names that course (#1257, ruling 384).
     func testACourseWhoseMaterialsAreAwayHoldsTheGroup() async throws {
