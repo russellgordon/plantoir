@@ -9,7 +9,8 @@
 // after it. If another program's window is still behind, or comes there, the
 // take is refused. So is a window that Windows' newer way of drawing apps is
 // used in (WinUI, Store apps, Windows Terminal): it can paint such a blur
-// itself. An app that paints one itself in yet another way may not be known.
+// itself. An app that paints one itself in yet another way may not be known;
+// another window of that same app, right behind it, can then show in the blur.
 //
 // A take that is cut off (the program ended by force, Ctrl+C) cannot put
 // anything back. So before it changes anything it writes what it will change
@@ -476,8 +477,8 @@ public sealed class BeforeTheTake
 
     /// <summary>
     /// Everything as it was: each window's size and place, the windows it was
-    /// behind, the one in use, and the named window's material. What could not
-    /// be put back is in the answer, a sentence each.
+    /// behind, and the named window's material; and the one in use, if Windows
+    /// allows it. What could not be put back is in the answer, a sentence each.
     /// </summary>
     public List<Refused> PutBack()
     {
@@ -493,13 +494,10 @@ public sealed class BeforeTheTake
             if (OneWindow.IsMinimised(one.Window)) wrong.Add(NotAsItWas(one));
             else back.Add(one);
         }
-        // Before the order is put right: a window that is put in use comes forward.
-        if (back.Count > 0 && inUse != IntPtr.Zero && GetForegroundWindow() != inUse && !SetForegroundWindow(inUse))
-        {
-            IntPtr now = GetForegroundWindow();
-            if (back.Exists(delegate(WindowBefore one) { return one.Window == now; }))
-                wrong.Add(new Refused("The window " + inUse.ToInt64() + " was in use before, and Windows would not put it in use again."));
-        }
+        // Before the order is put right: a window that is put in use comes forward. Asked for, not promised: Windows
+        // lets a program do this only in a few cases (it is in use itself, or the one in use started it), and a tool
+        // that an assistant runs is seldom in one of them. The windows are in their places all the same.
+        if (back.Count > 0 && inUse != IntPtr.Zero && GetForegroundWindow() != inUse) SetForegroundWindow(inUse);
         foreach (WindowBefore one in PutInOrder(back)) wrong.Add(NotAsItWas(one));
         // If its app has chosen another material meanwhile, that one stays.
         int material = Acrylic;
@@ -521,14 +519,13 @@ public sealed class BeforeTheTake
     /// </summary>
     private List<WindowBefore> PutInOrder(List<WindowBefore> back)
     {
-        const uint sameSize = 0x1, samePlace = 0x2, leaveInUse = 0x10;         // SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE
         var wrong = new List<WindowBefore>();
         var infront = new List<IntPtr>();
         foreach (WindowBefore one in back)
         {
             IntPtr after = InFrontOf(one);
             infront.Add(after);
-            if (!SetWindowPos(one.Window, after, 0, 0, 0, 0, sameSize | samePlace | leaveInUse)) wrong.Add(one);
+            if (!PutBehind(one.Window, after)) wrong.Add(one);
         }
         List<IntPtr> now = OneWindow.FrontToBack();
         int last = -1;
@@ -547,7 +544,9 @@ public sealed class BeforeTheTake
     /// What a window goes right behind: the nearest that was in front of it and is
     /// on the screen now. Not one of its own dialogs, which move with it; and not
     /// one that Windows keeps in front of all others, unless this one is too:
-    /// behind the first of two of those, Windows would make it one of them.
+    /// Windows makes a window one of those if any of them is then behind it, and
+    /// its list of windows leaves some of its own out, so that cannot be looked up.
+    /// None: it was the first of all those that are not kept in front.
     /// </summary>
     private IntPtr InFrontOf(WindowBefore one)
     {
@@ -557,11 +556,32 @@ public sealed class BeforeTheTake
             if (next.IsAlwaysInFront == one.IsAlwaysInFront && next.IsOnTheScreen && OneWindow.IsAlwaysInFront(next.Window) == one.IsAlwaysInFront &&
                 !OneWindow.BelongsTo(next.Window, one.Window)) return next.Window;
         }
-        if (one.IsAlwaysInFront) return new IntPtr(-1);   // HWND_TOPMOST: it was the first of all
-        IntPtr lastOfThose = IntPtr.Zero;                 // HWND_TOP, if there are none
+        return one.IsAlwaysInFront ? KeptInFront : IntPtr.Zero;   // it was the first of all
+    }
+
+    private static readonly IntPtr KeptInFront = new IntPtr(-1), NotKeptInFront = new IntPtr(-2);   // HWND_TOPMOST, HWND_NOTOPMOST
+
+    /// <summary>Right behind another; or, behind none, in front of all that are not kept in front. False if Windows would not.</summary>
+    private static bool PutBehind(IntPtr window, IntPtr after)
+    {
+        const uint sameSize = 0x1, samePlace = 0x2, leaveInUse = 0x10;         // SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE
+        const uint orderOnly = sameSize | samePlace | leaveInUse;
+        if (after != IntPtr.Zero) return SetWindowPos(window, after, 0, 0, 0, 0, orderOnly);
+        if (IsFirstOfTheOthers(window)) return true;
+        // Only a window that was kept in front goes, when it no longer is, to the front of those that are not.
+        return SetWindowPos(window, KeptInFront, 0, 0, 0, 0, orderOnly) && SetWindowPos(window, NotKeptInFront, 0, 0, 0, 0, orderOnly);
+    }
+
+    /// <summary>Whether it is in front of every window on the screen that is not kept in front, but for its own dialogs.</summary>
+    private static bool IsFirstOfTheOthers(IntPtr window)
+    {
+        if (OneWindow.IsAlwaysInFront(window)) return false;
         foreach (IntPtr next in OneWindow.FrontToBack())
-            if (OneWindow.IsAlwaysInFront(next)) lastOfThose = next;
-        return lastOfThose;
+        {
+            if (next == window) return true;
+            if (!OneWindow.IsAlwaysInFront(next) && OneWindow.IsShowing(next) && !OneWindow.IsMinimised(next) && !OneWindow.BelongsTo(next, window)) return false;
+        }
+        return false;
     }
 }
 
@@ -687,7 +707,7 @@ public sealed class ClearBehind : IDisposable
         }
     }
 
-    /// <summary>Everything as it was. What could not be put back is printed, and then the tool does not end as if all were well.</summary>
+    /// <summary>Everything as it was. What could not be put back is said at the end, and then the tool does not end as if all were well.</summary>
     public void Dispose()
     {
         if (before == null) return;
@@ -1089,27 +1109,25 @@ public static class Program
     private const string Usage = "Usage: window windows processID\n       window still out.png handle\n       window record out.mp4 seconds handle\n" +
                                  "       window frames take.mp4 frames.png\n       window click handle x y";
 
-    private static volatile bool isAnythingNotBack;
+    private static readonly List<Refused> notBack = new List<Refused>();   // the take adds to it, and it is read when the take is over
 
-    public static void SayWhatIsNotBack(Refused wrong)
-    {
-        Console.WriteLine(wrong.Message);
-        isAnythingNotBack = true;
-    }
+    /// <summary>Said last, each on a line of its own: first comes what became of the take.</summary>
+    public static void SayWhatIsNotBack(Refused wrong) { notBack.Add(wrong); }
 
     [MTAThread]
     public static int Main(string[] arguments)
     {
+        int answer = 1;
         try
         {
             OneWindow.UseRealPixels();
             BeforeTheTake.PutBackWhatWasLeft();
-            int answer = Run(arguments).GetAwaiter().GetResult();
-            return isAnythingNotBack ? 1 : answer;
+            answer = Run(arguments).GetAwaiter().GetResult();
         }
         catch (Refused refusal) { Console.WriteLine(refusal.Message); }
         catch (Exception error) { Console.WriteLine("It could not be done: " + OneLine(error.Message)); }
-        return 1;
+        foreach (Refused wrong in notBack) Console.WriteLine(wrong.Message);
+        return notBack.Count > 0 ? 1 : answer;
     }
 
     private static async Task<int> Run(string[] given)

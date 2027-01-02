@@ -96,7 +96,9 @@ public sealed class OneWindowToolUiTests : IDisposable
     private static extern bool IsZoomed(IntPtr window);
 
     [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
+    private static extern int GetWindowLong(IntPtr window, int which);
+
+    private static bool IsAlwaysInFront(Subject subject) => (GetWindowLong(new IntPtr(subject.Handle), -20) & 0x8) != 0;   // GWL_EXSTYLE, WS_EX_TOPMOST
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetWindow(IntPtr window, uint which);
@@ -446,8 +448,12 @@ public sealed class OneWindowToolUiTests : IDisposable
     public void WhatIsBehindASeeThroughWindowIsNotInItsPictureOrItsVideo()
     {
         Build();
-        Open("behind 60 40 1120 840");
-        NothingShowsThrough(OpenGlass());
+        var behind = Open("behind 60 40 1120 840");
+        var glass = OpenGlass();
+        // Right behind it: with any other window between the two, there is no magenta to keep out.
+        behind.Tell($"under {glass.Handle}");
+        behind.Next("under");
+        NothingShowsThrough(glass);
     }
 
     /// <summary>Here one of the same program, which is not minimised: only the material taken off keeps it out.</summary>
@@ -519,6 +525,8 @@ public sealed class OneWindowToolUiTests : IDisposable
         Assert.True(IsOver(over.Handle, app.Handle), "the window that was over the app is not over it again");
         Assert.True(IsOver(app.Handle, behind.Handle), "the window that was behind the app is not behind it again");
         Assert.True(IsOver(nearer.Handle, behind.Handle), "the two behind have changed places");
+        Assert.False(IsAlwaysInFront(behind) || IsAlwaysInFront(nearer), "a window that was behind is now kept in front of all others");
+        Assert.True(IsAlwaysInFront(over), "the window that was kept in front of all others is not any more");
         Assert.Empty(WrittenDown());
         // Each says what was done to it; the one that is nowhere near was left alone.
         Assert.Equal("put away|put back", Lines(behind.End()));
@@ -581,9 +589,13 @@ public sealed class OneWindowToolUiTests : IDisposable
         Assert.Empty(WrittenDown());
     }
 
-    /// <summary>Windows can bring such a window back only by putting it in use.</summary>
+    /// <summary>
+    /// Windows can bring such a window back only by putting it in use, and may not
+    /// let the tool put the earlier one in use again: that is not promised. It
+    /// must still be behind, and not be kept in front of other windows from then on.
+    /// </summary>
     [UiFact]
-    public void AMaximisedWindowComesBackMaximisedAndNotInUse()
+    public void AMaximisedWindowComesBackMaximisedAndBehind()
     {
         Build();
         var behind = Open(Behind);
@@ -596,7 +608,8 @@ public sealed class OneWindowToolUiTests : IDisposable
         var (code, said) = Tool($"still still.png {app.Handle}");
         Assert.True(code == 0, said);
         Assert.True(IsZoomed(new IntPtr(behind.Handle)), "the window that was maximised is not maximised again");
-        Assert.Equal(app.Handle, GetForegroundWindow().ToInt64());
+        Assert.True(IsOver(app.Handle, behind.Handle), "the window that was behind the app is not behind it again");
+        Assert.False(IsAlwaysInFront(behind), "the window that was behind is now kept in front of all others");
         Assert.Equal("put away|put back", Lines(behind.End()));
     }
 

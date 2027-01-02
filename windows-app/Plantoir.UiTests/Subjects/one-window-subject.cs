@@ -18,7 +18,7 @@
 // "menu", "minimise", "maximise", "shrink", "grow", "use" (answered once it is the
 // window in use), "stir" (it goes on drawing its block again, so that Windows
 // goes on sending pictures of it), "own x y width height" (a magenta window of
-// this same app, behind), "palette x y width height" (a small magenta window that
+// this same app, right behind), "palette x y width height" (a small magenta window that
 // belongs to it), "under N" (it goes right behind window N) or "island"
 // (it gets a part of the kind a WinUI app is drawn in, with nothing in it). It
 // ends when its input does.
@@ -121,6 +121,8 @@ internal sealed class Subject : Form
         Shown += delegate
         {
             string refused = material != 0 && !LayMaterial() ? " refused" : "";
+            // Whatever else is kept in front already, as the terminal the tests are run from may be.
+            if (TopMost) ToTheFront(Handle);
             Refresh();
             Say("handle " + Handle.ToInt64() + refused);
         };
@@ -190,6 +192,13 @@ internal sealed class Subject : Form
         SetWindowPos(window, new IntPtr(-1), 0, 0, 0, 0, sameSize | samePlace | notInUse);   // HWND_TOPMOST
     }
 
+    /// <summary>Right behind another window, with nothing between the two.</summary>
+    private static void GoUnder(IntPtr window, IntPtr other)
+    {
+        const uint sameSize = 0x1, samePlace = 0x2, notInUse = 0x10;
+        SetWindowPos(window, other, 0, 0, 0, 0, sameSize | samePlace | notInUse);
+    }
+
     private void Do(string word)
     {
         if (word == "dialog")
@@ -218,14 +227,13 @@ internal sealed class Subject : Form
             string[] at = word.Split(' ');
             var own = new Quiet { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, AutoScaleMode = AutoScaleMode.None, ShowInTaskbar = false,
                                   BackColor = Color.Magenta, Bounds = new Rectangle(int.Parse(at[1]), int.Parse(at[2]), int.Parse(at[3]), int.Parse(at[4])) };
-            if (at[0] == "palette") own.Show(this); else own.Show();
+            if (at[0] == "palette") own.Show(this); else { own.Show(); GoUnder(own.Handle, Handle); }
             own.Refresh();
             Say(at[0] + " " + own.Handle.ToInt64());
         }
         if (word.StartsWith("under "))
         {
-            const uint sameSize = 0x1, samePlace = 0x2, notInUse = 0x10;
-            SetWindowPos(Handle, new IntPtr(long.Parse(word.Substring(6))), 0, 0, 0, 0, sameSize | samePlace | notInUse);
+            GoUnder(Handle, new IntPtr(long.Parse(word.Substring(6))));
             Say("under");
         }
         if (word == "island")
