@@ -167,7 +167,10 @@ public sealed class FolderRenameButtonsTests : IDisposable
         string window = ViewSource("MainWindow.xaml.cs");
         int start = window.IndexOf("private bool RestorePaneIsStale()", StringComparison.Ordinal);
         Assert.True(start >= 0, "MainWindow has no RestorePaneIsStale");
-        string stale = window.Substring(start, Math.Min(1200, window.Length - start));
+        // The whole method, to its closing brace, however long it grows (#1257 made it longer), and nothing after it.
+        int end = window.IndexOf("\n    }", start, StringComparison.Ordinal);
+        Assert.True(end > start, "RestorePaneIsStale has no end");
+        string stale = window[start..end];
         Assert.Contains("BackupRestoreEnabled(backup)", stale);
         Assert.Contains("ArchivedRestoreEnabled(item)", stale);
         Assert.Contains("_restorePaneButton?.IsEnabled != enabled", stale);
