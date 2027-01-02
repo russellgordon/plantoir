@@ -37,6 +37,35 @@ final class MaterialsHoldTests: XCTestCase {
         }
     }
 
+    /// Where each long piece of a restore was done.
+    final class WorkSeen: Sendable {
+
+        // MARK: - Stored properties
+
+        private let onTheMainThread: Mutex<[RestoreSeam.Work: Bool]> = Mutex([:])
+
+        // MARK: - Initializer
+
+        init() {
+            RestoreSeam.whenItBegins.value = { (work: RestoreSeam.Work) in
+                self.onTheMainThread.withLock { found in
+                    found[work] = Thread.isMainThread || found[work] == true
+                }
+            }
+        }
+
+        // MARK: - Functions
+
+        func expect(_ works: [RestoreSeam.Work], file: StaticString = #filePath, line: UInt = #line) {
+            let found: [RestoreSeam.Work: Bool] = onTheMainThread.withLock { value in
+                return value
+            }
+            for work in works {
+                XCTAssertEqual(found[work], false, "\(work) on the window's own thread, or not done", file: file, line: line)
+            }
+        }
+    }
+
     /// The archive selected in the sidebar.
     @Observable
     @MainActor
@@ -512,6 +541,52 @@ final class MaterialsHoldTests: XCTestCase {
         try FileManager.default.removeItem(at: quiz)
         let deleted: URL? = await archived.folderKept(byRestoring: archive, over: courseURL)
         XCTAssertEqual(deleted?.path, materialsURL.path, "a deleted file")
+    }
+
+    // MARK: - The window goes on
+
+    /// Restoring a course that was removed: nothing long is done on the
+    /// thread the window needs.
+    func testBringingACourseBackDoesNotStopTheWindow() async throws {
+        let workspace: WorkspaceModel = openWorkspace()
+        _ = try await CourseArchiver.archiveAndRemoveCourse(try course(in: workspace), coursesDirectoryURL: coursesURL)
+        workspace.reloadCourses()
+        let archive: ArchivedItem = try XCTUnwrap(workspace.archivedItems.first)
+        let seen: WorkSeen = WorkSeen()
+        defer { RestoreSeam.whenItBegins.value = nil }
+        let task: Task<Void, Never>? = workspace.restore(archive)
+        XCTAssertTrue(workspace.isBeingRestored("ICS3U"), "a second press finds it held")
+        XCTAssertNil(workspace.restore(archive), "a second press begins nothing")
+        await task?.value
+        XCTAssertFalse(workspace.isBeingRestored("ICS3U"))
+        XCTAssertNil(workspace.restoreProblem)
+        XCTAssertEqual(workspace.courses.count, 1)
+        seen.expect([.unpacking, .comparing])
+    }
+
+    /// The same when the course is there and is archived first.
+    func testRestoringOverACourseDoesNotStopTheWindow() async throws {
+        let workspace: WorkspaceModel = openWorkspace()
+        let archive: ArchivedItem = try await anArchive(in: workspace)
+        let seen: WorkSeen = WorkSeen()
+        defer { RestoreSeam.whenItBegins.value = nil }
+        await workspace.restore(archive)?.value
+        XCTAssertNil(workspace.restoreProblem)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: archive.fileURL.path), "restored")
+        seen.expect([.counting, .unpacking, .comparing])
+    }
+
+    /// The same from Backups.
+    func testRestoringABackupDoesNotStopTheWindow() async throws {
+        let workspace: WorkspaceModel = openWorkspace()
+        await workspace.backUp(try course(in: workspace))
+        let backup: BackupItem = try XCTUnwrap(workspace.backupItems.first)
+        let seen: WorkSeen = WorkSeen()
+        defer { RestoreSeam.whenItBegins.value = nil }
+        await workspace.restoreBackup(backup)
+        XCTAssertNil(workspace.backupProblem)
+        XCTAssertEqual(workspace.archivedItems.count, 1, "restored")
+        seen.expect([.counting, .unpacking, .comparing])
     }
 
     // MARK: - Helpers

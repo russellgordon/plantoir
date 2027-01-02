@@ -2627,10 +2627,17 @@ class WorkspaceModel {
     /// whose Course Settings hold edits nobody saved keeps its own object,
     /// as `followWrite` leaves such a copy alone, while its folder is still
     /// there (it is among `loaded`); every other course is the one just
-    /// read. A course whose folder is gone goes with it.
-    static func keepingUnsavedEdits(of earlier: [Course], in loaded: [Course]) -> [Course] {
+    /// read. A course whose folder is gone goes with it. The course in
+    /// `folderReadAfresh` is the one just read, whatever was typed.
+    static func keepingUnsavedEdits(
+        of earlier: [Course], in loaded: [Course], exceptOf folderReadAfresh: String? = nil
+    ) -> [Course] {
         var result: [Course] = []
         for course in loaded {
+            if let folderReadAfresh, course.directoryURL.lastPathComponent == folderReadAfresh {
+                result.append(course)
+                continue
+            }
             let path: String = FolderIdentity.canonicalPath(course.directoryURL.standardizedFileURL.path)
             var shown: Course = course
             for earlierCourse in earlier where earlierCourse.configuration.hasUnsavedChanges {
@@ -2647,8 +2654,11 @@ class WorkspaceModel {
     /// Scans `<workspace>/courses/` for course folders containing a
     /// `course_config.json` and loads each one. `keepingUnsavedEdits`: a
     /// course whose settings hold edits nobody saved keeps its object, as
-    /// after a recovery (the reading after an Edit ▸ Undo, #899 M4).
-    func reloadCourses(keepingUnsavedEdits keepsUnsavedEdits: Bool = false) {
+    /// after a recovery (the reading after an Edit ▸ Undo, #899 M4), all but
+    /// the one in `folderReadAfresh`, which a restore has just replaced.
+    func reloadCourses(
+        keepingUnsavedEdits keepsUnsavedEdits: Bool = false, exceptOf folderReadAfresh: String? = nil
+    ) {
         // A drive that is not connected says nothing about its courses: the
         // list stays, and is read when the drive is back (#1068).
         if folderIsAway && folderTheListIsOf == workspaceURL {
@@ -2775,7 +2785,9 @@ class WorkspaceModel {
         }
         var loadedCourses: [Course] = WorkspaceModel.courses(among: entryURLs)
         if isTheReadingAfterRecovery || keepsUnsavedEdits {
-            loadedCourses = WorkspaceModel.keepingUnsavedEdits(of: earlierCourses, in: loadedCourses)
+            loadedCourses = WorkspaceModel.keepingUnsavedEdits(
+                of: earlierCourses, in: loadedCourses, exceptOf: folderReadAfresh
+            )
         }
         if keepsUnsavedEdits {
             // A kept copy shows the file under the keys nobody typed in
@@ -2921,36 +2933,56 @@ class WorkspaceModel {
 
     /// Brings an archived course or section back, then reloads so the
     /// sidebar shows it in its proper place.
-    func restore(_ item: ArchivedItem) {
-        guard let coursesDirectoryURL else {
-            return
+    ///
+    /// Returns at once: the work is done away from the main actor, and the
+    /// course is held meanwhile. The task is for a test to wait for; nil when
+    /// nothing was begun.
+    @discardableResult
+    func restore(_ item: ArchivedItem) -> Task<Void, Never>? {
+        guard let coursesDirectoryURL, let workspacePath = workspaceURL?.path, !FolderRenameRun.quitIsGoingAhead else {
+            return nil
         }
         // Never while a Rename folder of the course is under way, in any
         // window (#909, the review after the merge of `dev`, HIGH 1): a
         // section put back from Archived moves folders the rename is moving.
         if isRenamingAFolder(item.courseCode) {
             restoreProblem = CourseActivity.folderRenameIsUnderWay(course: item.courseCode)
-            return
+            return nil
         }
         // Something of that name is there: it moves to Archived and the copy
         // takes its place, as when a backup is restored (#1162).
         if CourseRestorer.courseToMoveToArchived(item, courses: courses) != nil
             || CourseRestorer.sectionToMoveToArchived(item, courses: courses) != nil {
-            Task {
+            return Task {
                 await restoreOverWhatIsThere(item)
             }
-            return
         }
+        if isBeingCopied(item.courseCode) || isBeingRestored(item.courseCode) {
+            return nil
+        }
+        // Taken before the task, so that a second press finds it.
+        CourseActivity.beginRestore(folderPath: workspacePath, courseCode: item.courseCode)
+        return Task {
+            await bringBack(item, coursesDirectoryURL: coursesDirectoryURL)
+            CourseActivity.endRestore(folderPath: workspacePath, courseCode: item.courseCode)
+        }
+    }
+
+    /// Restore for an archive with nothing of its name in the sidebar.
+    private func bringBack(_ item: ArchivedItem, coursesDirectoryURL: URL) async {
         let folderName: String
         var materialsNews: MaterialsNews? = nil
         do {
-            folderName = try CourseRestorer.restore(
+            folderName = try await CourseRestorer.restore(
                 item, coursesDirectoryURL: coursesDirectoryURL, courses: courses,
                 tellingOfMaterials: { (news: MaterialsNews) in
                     materialsNews = news
                 }
             )
         } catch let problem as CourseRestorer.Problem {
+            if !stillShows(coursesDirectoryURL) {
+                return
+            }
             if case .folderInTheWay(let courseCode, let folder) = problem {
                 sayAFolderIsInTheWay(problem.wordsForRestoreFromArchived, courseCode: courseCode, folder: folder)
                 return
@@ -2959,7 +2991,9 @@ class WorkspaceModel {
             restoreProblem = problem.wordsForRestoreFromArchived
             return
         } catch {
-            restoreProblem = error.localizedDescription
+            if stillShows(coursesDirectoryURL) {
+                restoreProblem = error.localizedDescription
+            }
             return
         }
         // A whole course from Archived leaves the same line a backup's
@@ -2976,6 +3010,9 @@ class WorkspaceModel {
                 forWorkingFolder: coursesDirectoryURL.deletingLastPathComponent(), courseFolder: folderName
             )
         }
+        if !stillShows(coursesDirectoryURL) {
+            return
+        }
         if let materialsNews {
             sayOfMaterials(
                 [(course: item.courseCode, news: materialsNews)],
@@ -2983,6 +3020,21 @@ class WorkspaceModel {
             )
         }
         select(item, restoredIn: folderName)
+    }
+
+    /// Whether the window still shows the working folder a restore began in.
+    /// The work is done away from the main actor, so the teacher may have
+    /// opened another folder in this window meanwhile: then nothing is said,
+    /// read or selected here (#1257).
+    private func stillShows(_ coursesDirectoryURL: URL) -> Bool {
+        return self.coursesDirectoryURL == coursesDirectoryURL
+    }
+
+    /// Reads the list again once a restore of `folderName` has ended. What is
+    /// being typed in another course's Course Settings stays as it was typed;
+    /// the course restored is shown as it is on the disk now (#1257).
+    private func reloadAfterARestore(of folderName: String) {
+        reloadCourses(keepingUnsavedEdits: true, exceptOf: folderName)
     }
 
     /// Says what became of the materials of courses that came back from
@@ -3029,7 +3081,7 @@ class WorkspaceModel {
     /// Undo step (#1162, rulings 211.14 and 213.1). Nothing is asked. Held
     /// and refused as `restoreBackup` is, which it is modelled on.
     func restoreOverWhatIsThere(_ item: ArchivedItem) async {
-        guard let coursesDirectoryURL, let workspacePath = workspaceURL?.path else {
+        guard let coursesDirectoryURL, let workspacePath = workspaceURL?.path, !FolderRenameRun.quitIsGoingAhead else {
             return
         }
         if isBeingCopied(item.courseCode) || isBeingRestored(item.courseCode) {
@@ -3051,7 +3103,7 @@ class WorkspaceModel {
         do {
             let archiveBegan: Date = Date()
             if let current = CourseRestorer.courseToMoveToArchived(item, courses: courses) {
-                if let shortfall = WholeCourseRestore.spaceShortfall(
+                if let shortfall = await WholeCourseRestore.spaceShortfall(
                     courseURL: current.directoryURL, zipURL: item.fileURL, coursesDirectoryURL: coursesDirectoryURL
                 ) {
                     WholeCourseRestore.noteDidNotGoAhead(
@@ -3059,21 +3111,25 @@ class WorkspaceModel {
                         backupFileName: archiveName,
                         detail: "about " + WholeCourseRestore.sizeText(shortfall) + " more needed"
                     )
-                    restoreProblem = CourseRestorer.Problem.notEnoughSpace(item.courseCode, shortfall).localizedDescription
+                    if stillShows(coursesDirectoryURL) {
+                        restoreProblem = CourseRestorer.Problem.notEnoughSpace(item.courseCode, shortfall).localizedDescription
+                    }
                     return
                 }
                 let copy: URL = try await CourseArchiver.archiveCourse(current, coursesDirectoryURL: coursesDirectoryURL)
                 archivedFirst = copy
-                if refusedAfterTheCopy(item) {
+                if refusedAfterTheCopy(item, in: coursesDirectoryURL) {
                     return
                 }
-                restored = try CourseRestorer.restoreOverTheCourseThere(
+                restored = try await CourseRestorer.restoreOverTheCourseThereOffTheMainActor(
                     item,
                     coursesDirectoryURL: coursesDirectoryURL,
                     archivedFirst: copy,
                     archiveBegan: archiveBegan,
                     beforeTheSwap: { (ownStaging: URL) throws in
-                        if let refused = self.wholeCourseRestoreRefusal(courseCode: item.courseCode, ownStaging: ownStaging) {
+                        if let refused = self.wholeCourseRestoreRefusal(
+                            courseCode: item.courseCode, ownStaging: ownStaging, in: coursesDirectoryURL
+                        ) {
                             WholeCourseRestore.noteDidNotGoAhead(
                                 WholeCourseRestore.DidNotGoAhead.refused(refused.refusal), courseCode: item.courseCode,
                                 backupFileName: archiveName, asked: WholeCourseRestore.AskedWhen.beforeTheSwap
@@ -3089,7 +3145,7 @@ class WorkspaceModel {
                 let copy: URL = try await CourseArchiver.archivingSection(
                     there.section, of: there.course, coursesDirectoryURL: coursesDirectoryURL
                 )
-                if refusedAfterTheCopy(item) {
+                if refusedAfterTheCopy(item, in: coursesDirectoryURL) {
                     return
                 }
                 let kept: CourseRestorer.LeftOutFoldersKept = try CourseRestorer.restoreOverTheSectionThere(
@@ -3107,22 +3163,31 @@ class WorkspaceModel {
                     keptAt: kept.keptAt, folders: kept.insideTheSection.count,
                     course: item.courseCode, section: there.section
                 )
-                sayWhatArchivedLeftOut(kept, section: there.section, courseCode: item.courseCode)
+                if stillShows(coursesDirectoryURL) {
+                    sayWhatArchivedLeftOut(kept, section: there.section, courseCode: item.courseCode)
+                }
             } else {
                 return
             }
         } catch let problem as CourseRestorer.Problem {
-            restoreProblem = problem.wordsForRestoreFromArchived
-            reloadCourses()
+            if stillShows(coursesDirectoryURL) {
+                restoreProblem = problem.wordsForRestoreFromArchived
+                reloadAfterARestore(of: item.courseCode)
+            }
             return
         } catch let stopped as MaterialsNotCopied {
+            if !stillShows(coursesDirectoryURL) {
+                return
+            }
             say(stopped, title: RestoreWholeCourseWording.notRestoredTitle(course: item.courseCode), goingOnWith: {
                 self.restore(item)
             })
             return
         } catch {
-            restoreProblem = error.localizedDescription
-            reloadCourses()
+            if stillShows(coursesDirectoryURL) {
+                restoreProblem = error.localizedDescription
+                reloadAfterARestore(of: item.courseCode)
+            }
             return
         }
         if item.sectionNumber == nil {
@@ -3137,6 +3202,9 @@ class WorkspaceModel {
                 forWorkingFolder: coursesDirectoryURL.deletingLastPathComponent(), courseFolder: item.courseCode
             )
         }
+        if !stillShows(coursesDirectoryURL) {
+            return
+        }
         if let restored {
             sayWhatWasKept(restored, courseCode: item.courseCode)
         }
@@ -3145,16 +3213,20 @@ class WorkspaceModel {
 
     /// The refusals asked again once the copy of what is there is made, for
     /// the reason `restoreBackup` gives. True when one applied and was told.
-    private func refusedAfterTheCopy(_ item: ArchivedItem) -> Bool {
-        guard let refused = wholeCourseRestoreRefusal(courseCode: item.courseCode, ownStaging: nil) else {
+    private func refusedAfterTheCopy(_ item: ArchivedItem, in coursesDirectoryURL: URL) -> Bool {
+        guard let refused = wholeCourseRestoreRefusal(
+            courseCode: item.courseCode, ownStaging: nil, in: coursesDirectoryURL
+        ) else {
             return false
         }
         WholeCourseRestore.noteDidNotGoAhead(
             WholeCourseRestore.DidNotGoAhead.refused(refused.refusal), courseCode: item.courseCode,
             backupFileName: item.fileURL.lastPathComponent, asked: WholeCourseRestore.AskedWhen.afterTheArchive
         )
-        tell(refused, of: item)
-        reloadCourses()
+        if stillShows(coursesDirectoryURL) {
+            tell(refused, of: item)
+            reloadAfterARestore(of: item.courseCode)
+        }
         return true
     }
 
@@ -3249,7 +3321,7 @@ class WorkspaceModel {
     /// course, or the course in the folder it came back in.
     private func select(_ item: ArchivedItem, restoredIn folderName: String) {
         selection = nil
-        reloadCourses()
+        reloadAfterARestore(of: folderName)
         // Unfolded first: a selected row inside a shut course or a shut
         // reference group is a row nobody can see (Round 42 number 24).
         revealReferenceCourse(folderName: folderName)
@@ -3296,6 +3368,7 @@ class WorkspaceModel {
     /// archived first, cannot be copied (#1257, ruling 384).
     func restoreOfABackupWaits(_ courseCode: String) -> Bool {
         return copyOrRemovalWaits(courseCode) || longChangeIsUnderWay(courseCode) || materialsHold(ofCourse: courseCode) != nil
+            || FolderRenameRun.quitIsGoingAhead
     }
 
     /// Whether Restore for an archive of this course waits (#1162,
@@ -3306,7 +3379,7 @@ class WorkspaceModel {
         guard let workspacePath = workspaceURL?.path else {
             return false
         }
-        if folderIsAway {
+        if folderIsAway || FolderRenameRun.quitIsGoingAhead {
             return true
         }
         var facts: WholeCourseRestore.FromArchivedFacts = WholeCourseRestore.FromArchivedFacts()
@@ -3323,6 +3396,12 @@ class WorkspaceModel {
     func restoreFromArchivedWaits(_ item: ArchivedItem) -> Bool {
         return isASectionWithoutItsCourse(item) || materialsHold(onRestoring: item) != nil
             || restoreFromArchivedWaits(item.courseCode)
+    }
+
+    /// Whether Delete Archive is grey: the folder is away, or the archive's
+    /// course is being restored, which reads the archive (#1257).
+    func deleteArchiveWaits(_ item: ArchivedItem) -> Bool {
+        return folderIsAway || isBeingRestored(item.courseCode)
     }
 
     /// Whether an archive is a section whose course is not in the sidebar
@@ -4075,12 +4154,14 @@ class WorkspaceModel {
         defer {
             BackupsInUse.end(item.fileURL)
         }
-        guard let coursesDirectoryURL, let workspacePath = workspaceURL?.path else {
+        guard let coursesDirectoryURL, let workspacePath = workspaceURL?.path, !FolderRenameRun.quitIsGoingAhead else {
             return
         }
         if isBeingCopied(item.courseCode) {
             return
         }
+        // This folder's, whatever the window shows once the work begins.
+        let coursesHere: [Course] = courses
         // Taken first, then looked past (take, then check), so this restore
         // and another program's build cannot both go ahead.
         CourseActivity.beginRestore(folderPath: workspacePath, courseCode: item.courseCode)
@@ -4107,7 +4188,7 @@ class WorkspaceModel {
         if let candidate = liveCourseURL, !FileManager.default.fileExists(atPath: candidate.path) {
             liveCourseURL = nil
         }
-        if let shortfall = WholeCourseRestore.spaceShortfall(
+        if let shortfall = await WholeCourseRestore.spaceShortfall(
             courseURL: liveCourseURL, zipURL: item.fileURL, coursesDirectoryURL: coursesDirectoryURL
         ) {
             WholeCourseRestore.noteDidNotGoAhead(
@@ -4115,8 +4196,10 @@ class WorkspaceModel {
                 backupFileName: item.fileURL.lastPathComponent,
                 detail: "about " + WholeCourseRestore.sizeText(shortfall) + " more needed"
             )
-            backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
-            backupProblem = CourseRestorer.Problem.notEnoughSpace(item.courseCode, shortfall).localizedDescription
+            if stillShows(coursesDirectoryURL) {
+                backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
+                backupProblem = CourseRestorer.Problem.notEnoughSpace(item.courseCode, shortfall).localizedDescription
+            }
             return
         }
         do {
@@ -4129,7 +4212,7 @@ class WorkspaceModel {
             // after it may not be in the archive, so the restore keeps it
             // rather than removing it with the copy it sets aside.
             let archiveBegan: Date = Date()
-            for course in courses {
+            for course in coursesHere {
                 if course.code == item.courseCode {
                     archiveURL = try await CourseArchiver.archiveCourse(
                         course, coursesDirectoryURL: coursesDirectoryURL
@@ -4141,21 +4224,25 @@ class WorkspaceModel {
             // it would have the course replaced under it — the case the check
             // above exists to refuse. The archive stays: it is a copy of the
             // course as it is, and harmless.
-            if let refused = wholeCourseRestoreRefusal(courseCode: item.courseCode, ownStaging: nil) {
+            if let refused = wholeCourseRestoreRefusal(
+                courseCode: item.courseCode, ownStaging: nil, in: coursesDirectoryURL
+            ) {
                 WholeCourseRestore.noteDidNotGoAhead(
                     WholeCourseRestore.DidNotGoAhead.refused(refused.refusal), courseCode: item.courseCode,
                     backupFileName: item.fileURL.lastPathComponent, asked: WholeCourseRestore.AskedWhen.afterTheArchive
                 )
-                backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
-                backupProblem = refused.sentence
-                reloadCourses()
+                if stillShows(coursesDirectoryURL) {
+                    backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
+                    backupProblem = refused.sentence
+                    reloadAfterARestore(of: item.courseCode)
+                }
                 return
             }
             // And a third time, once the backup is unpacked and checked and
             // immediately before anything moves (#909 plan review, M3): the
             // unpack takes seconds on a slow disk, minutes from a backup the
             // cloud has to download first.
-            let restored: RestoreSwap.Restored = try CourseRestorer.restoreBackup(
+            let restored: RestoreSwap.Restored = try await CourseRestorer.restoreBackupOffTheMainActor(
                 item,
                 coursesDirectoryURL: coursesDirectoryURL,
                 archiveURL: archiveURL,
@@ -4164,7 +4251,9 @@ class WorkspaceModel {
                     // This restore's own record is written by now: it is
                     // passed so the refusal counts every record but it (the
                     // implementation review's W1).
-                    if let refused = self.wholeCourseRestoreRefusal(courseCode: item.courseCode, ownStaging: ownStaging) {
+                    if let refused = self.wholeCourseRestoreRefusal(
+                            courseCode: item.courseCode, ownStaging: ownStaging, in: coursesDirectoryURL
+                        ) {
                         WholeCourseRestore.noteDidNotGoAhead(
                             WholeCourseRestore.DidNotGoAhead.refused(refused.refusal), courseCode: item.courseCode,
                             backupFileName: item.fileURL.lastPathComponent, asked: WholeCourseRestore.AskedWhen.beforeTheSwap
@@ -4199,13 +4288,21 @@ class WorkspaceModel {
             // Pictures it could not find are shown in a dialog of their own,
             // one row each, with the kept sentences inside it: one dialog,
             // never the backup alert as well (#785 pm-3, round 5 Q4).
-            sayWhatWasKept(restored, courseCode: item.courseCode)
+            if stillShows(coursesDirectoryURL) {
+                sayWhatWasKept(restored, courseCode: item.courseCode)
+            }
         } catch let stopped as MaterialsNotCopied {
+            if !stillShows(coursesDirectoryURL) {
+                return
+            }
             say(stopped, title: RestoreWholeCourseWording.notRestoredTitle(course: item.courseCode), goingOnWith: {
                 self.startRestoring(item, section: nil)
             })
             return
         } catch {
+            if !stillShows(coursesDirectoryURL) {
+                return
+            }
             if let unreadable = WorkspaceModel.backupCouldNotBeOpenedMessage(error, courseCode: item.courseCode) {
                 backupProblemTitle = RestoreWholeCourseWording.backupCouldNotBeOpenedTitle
                 backupProblem = unreadable
@@ -4213,11 +4310,14 @@ class WorkspaceModel {
                 backupProblemTitle = BackupProblemTitle.restoring(item.courseCode)
                 backupProblem = error.localizedDescription
             }
-            reloadCourses()
+            reloadAfterARestore(of: item.courseCode)
+            return
+        }
+        if !stillShows(coursesDirectoryURL) {
             return
         }
         selection = nil
-        reloadCourses()
+        reloadAfterARestore(of: item.courseCode)
         selection = SidebarSelection.course(item.courseCode)
     }
 
@@ -4283,13 +4383,18 @@ class WorkspaceModel {
     /// W1: it was counted, so every restore from Backups refused itself);
     /// another program building the course, counted against this restore's
     /// own lease (`workLeases.declining`, take then check).
+    ///
+    /// `folder` is the courses folder the restore began in, which the window
+    /// may no longer show (#1257); nil asks of the one it shows.
     func wholeCourseRestoreRefusal(
         courseCode: String,
-        ownStaging: URL?
+        ownStaging: URL?,
+        in folder: URL? = nil
     ) -> (refusal: WholeCourseRestore.Refusal, sentence: String)? {
-        guard let workspacePath = workspaceURL?.path, let coursesDirectoryURL else {
+        guard let coursesDirectoryURL = folder ?? self.coursesDirectoryURL else {
             return nil
         }
+        let workspacePath: String = coursesDirectoryURL.deletingLastPathComponent().path
         var facts: WholeCourseRestore.RefusalFacts = WholeCourseRestore.RefusalFacts()
         // First, as `structuralRefusal` asks it (the review after the merge
         // of `dev`, HIGH 1): the rename's check and swap run off the main

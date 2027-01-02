@@ -260,7 +260,7 @@ final class PagesThatComeInTests: XCTestCase {
     func comeBack(
         by door: SectionDoor, from origin: Origin, safetyArchive: URL?,
         hooks: CourseRestorer.SectionSwapHooks = CourseRestorer.SectionSwapHooks.real
-    ) throws {
+    ) async throws {
         switch (door, origin) {
         case (.menu, .backup(let item)):
             _ = try CourseRestorer.restoreSectionFromTheMenu(
@@ -271,7 +271,7 @@ final class PagesThatComeInTests: XCTestCase {
         case (.archivedOverTheOneThere, .archive(let item)):
             try CourseRestorer.restoreOverTheSectionThere(2, from: item, coursesDirectoryURL: coursesURL, hooks: hooks)
         case (.archivedInItsEmptyPlace, .archive(let item)):
-            try CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [try loadCourse()])
+            try await CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [try loadCourse()])
         default:
             throw UnknownDoor(name: door.rawValue)
         }
@@ -377,7 +377,7 @@ final class PagesThatComeInTests: XCTestCase {
                 let zipBefore: Data = try Data(contentsOf: origin.zipURL)
                 let before: [String: Data] = try filesOfTheCourse()
 
-                try comeBack(by: door, from: origin, safetyArchive: archive)
+                try await comeBack(by: door, from: origin, safetyArchive: archive)
 
                 let after: [String: Data] = try filesOfTheCourse()
                 var sectionTwo: [String: Data] = [:]
@@ -420,7 +420,7 @@ final class PagesThatComeInTests: XCTestCase {
             try await startAgain()
             let arrives: String = isRewritten ? PagesThatComeInTests.listed : PagesThatComeInTests.folded
             let origin: Origin = try await prepare(.menu, arrives: [PagesThatComeInTests.labPage: Data(arrives.utf8)])
-            try comeBack(by: .menu, from: origin, safetyArchive: try await safetyArchive(for: .menu))
+            try await comeBack(by: .menu, from: origin, safetyArchive: try await safetyArchive(for: .menu))
 
             let after: UndoContentsSide = try XCTUnwrap(try theOneStep().ops.first?.contentsAfter)
             XCTAssertEqual(after.inZip, "ICS3U")
@@ -444,7 +444,7 @@ final class PagesThatComeInTests: XCTestCase {
             let origin: Origin = try await prepare(
                 .archivedInItsEmptyPlace, arrives: [PagesThatComeInTests.labPage: Data(arrives.utf8)]
             )
-            try comeBack(by: .archivedInItsEmptyPlace, from: origin, safetyArchive: nil)
+            try await comeBack(by: .archivedInItsEmptyPlace, from: origin, safetyArchive: nil)
 
             let heldArchive: String = UndoHeldByZip.heldPlace + "/" + origin.zipURL.lastPathComponent
             var heldBy: UndoHeldBy?
@@ -474,7 +474,7 @@ final class PagesThatComeInTests: XCTestCase {
             let origin: Origin = try await prepare(
                 door, arrives: [PagesThatComeInTests.labPage: Data(PagesThatComeInTests.listed.utf8)]
             )
-            try comeBack(by: door, from: origin, safetyArchive: try await safetyArchive(for: door))
+            try await comeBack(by: door, from: origin, safetyArchive: try await safetyArchive(for: door))
             let held: [String] = try heldZips()
             XCTAssertFalse(held.isEmpty, door.rawValue)
             XCTAssertEqual(held.contains(origin.zipURL.lastPathComponent), !door.isFromABackup, door.rawValue)
@@ -510,9 +510,9 @@ final class PagesThatComeInTests: XCTestCase {
             }
             try Data("not a folder".utf8).write(to: listFolder)
 
-            XCTAssertThrowsError(try comeBack(by: door, from: origin, safetyArchive: archive), door.rawValue) { error in
+            await assertThrowsWhenAwaited({ try await comeBack(by: door, from: origin, safetyArchive: archive) }, door.rawValue, check: { error in
                 XCTAssertEqual(error as? JournaledStepError, .couldNotRecordTheStep, "\(door.rawValue): \(error)")
-            }
+            })
 
             try assertTheCourse(is: before, door.rawValue)
             XCTAssertEqual(try heldZips(), [], door.rawValue)
@@ -538,9 +538,9 @@ final class PagesThatComeInTests: XCTestCase {
                 chmod(place, 0)
             }
 
-            XCTAssertThrowsError(try comeBack(by: .archivedInItsEmptyPlace, from: origin, safetyArchive: nil), shut) { error in
+            await assertThrowsWhenAwaited({ try await comeBack(by: .archivedInItsEmptyPlace, from: origin, safetyArchive: nil) }, shut, check: { error in
                 XCTAssertEqual((error as? CocoaError)?.code, .fileReadNoPermission, "\(shut): \(error)")
-            }
+            })
 
             if let place = shutPlace.value {
                 chmod(place, 0o755)
@@ -579,7 +579,7 @@ final class PagesThatComeInTests: XCTestCase {
                     .appendingPathComponent("killed-\(UUID().uuidString)", isDirectory: true)
                 defer { try? FileManager.default.removeItem(at: killed) }
 
-                momentsSeen = try comeBackTakingACopy(
+                momentsSeen = try await comeBackTakingACopy(
                     atMoment: moment, to: killed, by: door, from: origin, safetyArchive: archive
                 )
 
@@ -622,7 +622,7 @@ final class PagesThatComeInTests: XCTestCase {
     /// moments there were.
     func comeBackTakingACopy(
         atMoment moment: Int, to killed: URL, by door: SectionDoor, from origin: Origin, safetyArchive: URL?
-    ) throws -> Int {
+    ) async throws -> Int {
         let workingFolder: URL = root
         let list: URL = listFolder
         let seen: LockedValue<Int> = LockedValue(0)
@@ -649,7 +649,7 @@ final class PagesThatComeInTests: XCTestCase {
                 }
             }
         )
-        try comeBack(by: door, from: origin, safetyArchive: safetyArchive, hooks: hooks)
+        try await comeBack(by: door, from: origin, safetyArchive: safetyArchive, hooks: hooks)
         return seen.value
     }
 
@@ -686,7 +686,7 @@ final class PagesThatComeInTests: XCTestCase {
             let before: [String: Data] = try filesOfTheCourse()
             let wasStopped: Bool = try await stopping(atMoment: moment) {
                 do {
-                    try comeBack(by: .archivedInItsEmptyPlace, from: origin, safetyArchive: nil)
+                    try await comeBack(by: .archivedInItsEmptyPlace, from: origin, safetyArchive: nil)
                 } catch JournaledStepError.stoppedByATest {
                     return
                 }

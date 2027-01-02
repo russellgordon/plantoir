@@ -32,6 +32,7 @@ final class SubjectMenuRulesTests: XCTestCase {
         situation.busy = try XCTUnwrap(merged["busy"] as? Bool)
         situation.copying = try XCTUnwrap(merged["copying"] as? Bool)
         situation.materialsHeld = try XCTUnwrap(merged["materialsHeld"] as? Bool)
+        situation.restoring = try XCTUnwrap(merged["restoring"] as? Bool)
         situation.isTheOnlySection = try XCTUnwrap(merged["isTheOnlySection"] as? Bool)
         situation.deploying = try XCTUnwrap(merged["deploying"] as? Bool)
         situation.sectionDeploying = try XCTUnwrap(merged["sectionDeploying"] as? Bool)

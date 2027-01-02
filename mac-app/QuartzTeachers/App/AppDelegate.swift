@@ -238,6 +238,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // it would leave pages in draft and no undo held. Nothing is
             // asked; its sheet keeps its wheel turning.
             //
+            // A whole course being restored (#1257) is waited for the same
+            // way: it used to hold the main thread too, and a quit in the
+            // middle would leave the course not restored, with nothing said.
+            //
             // A share of unit plans is put back first (#992, ruling 191), as
             // the question promised: about ten seconds, its sheet saying so.
             // A log out holds nothing up; the next opening puts it back.
@@ -287,12 +291,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Whether a quit going ahead must first wait (`.terminateLater`) for
     /// work that may never be cut short: a copy of a folder's tools (#476),
-    /// a Rename folder (#899 U4b) or a Go of Get Ready for the Start of the
-    /// Year (#912 pm-7). None asks a question; each finishes.
+    /// a Rename folder (#899 U4b), a Go of Get Ready for the Start of the
+    /// Year (#912 pm-7) or the restore of a whole course (#1257). None asks a
+    /// question; each finishes.
     static func quitWaitsForWorkUnderWay(
-        toolchainCopying: Bool, renamingAFolder: Bool, gettingReadyForTheYear: Bool
+        toolchainCopying: Bool, renamingAFolder: Bool, gettingReadyForTheYear: Bool, restoringACourse: Bool
     ) -> Bool {
-        return toolchainCopying || renamingAFolder || gettingReadyForTheYear
+        return toolchainCopying || renamingAFolder || gettingReadyForTheYear || restoringACourse
     }
 
     /// A quit going ahead, before it decides whether to wait (#899
@@ -315,7 +320,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let workUnderWay: Bool = quitWaitsForWorkUnderWay(
             toolchainCopying: ToolchainReadiness.shared.anyCopyIsRunning,
             renamingAFolder: CourseActivity.anyFolderRenameSwapIsUnderWay,
-            gettingReadyForTheYear: CourseActivity.anyStartOfYearRunIsUnderWay
+            gettingReadyForTheYear: CourseActivity.anyStartOfYearRunIsUnderWay,
+            restoringACourse: CourseActivity.anyRestoreHoldsAQuit
         )
         // A sheet's or form's change in hand, waiting for the list (#899
         // u7-11b-3): handed over, it cannot be called back, so it is made
@@ -326,7 +332,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// What a quit that answered `.terminateLater` waits for before it
     /// finishes: every tools copy (#476) and every Rename folder whose swap
     /// has begun (#899 U4b, U4b2-7) and every Go of Get Ready for the Start
-    /// of the Year whose copy is saved (#912 pm-7) and every write of Course
+    /// of the Year whose copy is saved (#912 pm-7) and every restore of a
+    /// whole course (#1257) and every write of Course
     /// Settings (#986) to end, each an event,
     /// never a time. One function, so the quit's own
     /// wait is what the test runs (U4b part seven's review, L6).
@@ -334,6 +341,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         await ToolchainReadiness.shared.waitForAllCopies()
         await CourseActivity.waitForEveryFolderRenameSwap()
         await CourseActivity.waitForEveryStartOfYearRun()
+        await CourseActivity.waitForEveryRestore()
         await ButtonWaitsForTheList.waitForEveryPress()
         await SettingsAutosave.untilEveryWriteHasEnded()
     }

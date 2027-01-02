@@ -267,7 +267,7 @@ struct MainWindowView: View {
                             workspace.deleteArchive(item)
                         }
                     }
-                    .disabled(workspace.folderIsAway)
+                    .disabled(workspace.deleteArchiveWaits(item))
                     .accessibilityIdentifier("deleteArchivedButton")
                 }
                 .navigationTitle(noneSelectedTitle)
@@ -317,7 +317,7 @@ struct MainWindowView: View {
                             workspace.deleteArchivedGroup(group)
                         }
                     }
-                    .disabled(workspace.folderIsAway)
+                    .disabled(workspace.deleteArchivedGroupWaits(group))
                     .accessibilityIdentifier("deleteArchivedGroupButton")
                 }
                 .navigationTitle(noneSelectedTitle)

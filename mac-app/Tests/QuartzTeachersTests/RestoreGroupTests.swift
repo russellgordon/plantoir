@@ -340,7 +340,7 @@ final class RestoreGroupTests: XCTestCase {
             )
             for folder in try XCTUnwrap(testCase["restoredAlone"] as? [String]) {
                 for item in workspace.archivedItems where item.courseCode == folder {
-                    workspace.restore(item)
+                    await workspace.restore(item)?.value
                 }
             }
             for entry in try ReferenceShelfTests.entries(testCase["arrives"]) {

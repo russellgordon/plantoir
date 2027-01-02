@@ -811,7 +811,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
 
     /// Restore from Archive of this archive of ICS3U, as the Archived list
     /// offers it.
-    func restoreFromArchive(_ archive: String) throws {
+    func restoreFromArchive(_ archive: String) async throws {
         var chosen: ArchivedItem? = nil
         for item in WorkspaceModel.findArchivedItems(in: coursesURL) where item.fileURL.lastPathComponent == archive {
             chosen = item
@@ -822,7 +822,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
             let configURL: URL = courseURL.appendingPathComponent("course_config.json")
             courses.append(Course(code: "ICS3U", directoryURL: courseURL, configuration: try CourseConfiguration(contentsOf: configURL)))
         }
-        try CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: courses)
+        try await CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: courses)
     }
 
     /// Another change on the same list: a second course, removed (it never
@@ -860,7 +860,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         guard case .file(let identity) = UndoFileIdentity.read(atPath: backupsURL.appendingPathComponent(archive).path) else {
             return XCTFail("the archive cannot be read")
         }
-        try restoreFromArchive(archive)
+        try await restoreFromArchive(archive)
         XCTAssertEqual(undo(), .undone(seq: 2), "Undo Restore from Archive")
         try await removeAnotherCourse()
         XCTAssertEqual(undo(), .undone(seq: 3), "Undo the other change")
@@ -902,7 +902,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         let second: ScheduledDeployCleanup.RemovalResult = await removeCourse(reread)
         XCTAssertTrue(second.didRemove, second.problem ?? "")
         XCTAssertEqual(listedUnderArchived().count, 2, "the second archive has its own name")
-        try restoreFromArchive(first)
+        try await restoreFromArchive(first)
         XCTAssertTrue(zipsInTheHeldPlace().contains(first), "the restore holds its archive in the held place")
         try prune()
 

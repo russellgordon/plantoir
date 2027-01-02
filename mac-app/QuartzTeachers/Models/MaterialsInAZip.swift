@@ -409,6 +409,7 @@ nonisolated final class MaterialsComingBack {
     static func plan(
         besideTheCourseUnpackedAt payload: URL, goingTo courseURL: URL, taken: [URL] = []
     ) throws -> MaterialsComingBack? {
+        RestoreSeam.begins(.comparing)
         let staged: URL = payload.deletingLastPathComponent().appendingPathComponent(MaterialsInAZip.nameInTheZip)
         if !MaterialsInAZip.isAFolder(staged.path) {
             return nil

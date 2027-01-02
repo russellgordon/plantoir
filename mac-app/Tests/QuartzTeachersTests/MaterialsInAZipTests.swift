@@ -259,7 +259,7 @@ final class MaterialsInAZipTests: XCTestCase {
         XCTAssertEqual(files(in: materialsURL), asTheyWere, "the folder stays where it is")
 
         try FileManager.default.removeItem(at: materialsURL)
-        try CourseRestorer.restore(try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [])
+        try await CourseRestorer.restore(try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [])
         XCTAssertEqual(files(in: materialsURL), asTheyWere)
         XCTAssertTrue(isDone(undo()))
         XCTAssertFalse(FileManager.default.fileExists(atPath: materialsURL.path), "Undo takes them out with the course")
@@ -283,7 +283,7 @@ final class MaterialsInAZipTests: XCTestCase {
         try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
         for item in archivedItems() {
             if !FileManager.default.fileExists(atPath: courseURL.path) {
-                try CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [])
+                try await CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: [])
             }
         }
         XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.path))
@@ -298,8 +298,8 @@ final class MaterialsInAZipTests: XCTestCase {
         try write("quiz", to: folder.appendingPathComponent("quiz.tex"))
         let backup: URL = try await backUp(for: .teacherPressedBackUp)
         try FileManager.default.removeItem(at: workingFolder.appendingPathComponent("Shared"))
-        // A course restored to just what it was has nothing to redo.
-        try write("changed", to: courseURL.appendingPathComponent("section1/index.md"))
+        // The course itself is as the backup has it: only its materials come
+        // back, and Undo and Redo move them all the same.
         try await restoreInPlace(backup, course)
         XCTAssertEqual(files(in: folder), ["quiz.tex": Data("quiz".utf8)])
         XCTAssertTrue(isDone(undo()))
@@ -354,7 +354,7 @@ final class MaterialsInAZipTests: XCTestCase {
     func testAZipWithoutMaterialsBringsTheCourseAlone() async throws {
         let course: Course = try makeCourse(recording: "ICS3U Materials")
         try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
-        try CourseRestorer.restore(
+        try await CourseRestorer.restore(
             try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [],
             tellingOfMaterials: { (news: MaterialsNews) in XCTFail("\(news)") }
         )
@@ -555,7 +555,7 @@ final class MaterialsInAZipTests: XCTestCase {
         let course: Course = try makeCourse(recording: folder.path)
         try write("quiz", to: folder.appendingPathComponent("quiz.tex"))
         try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
-        try CourseRestorer.restore(try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [])
+        try await CourseRestorer.restore(try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [])
         XCTAssertTrue(isDone(undo()))
         try FileManager.default.removeItem(at: folder)
         let redone: UndoOutcome = await moveInTheApp(.forward)
@@ -573,7 +573,7 @@ final class MaterialsInAZipTests: XCTestCase {
         try FileManager.default.removeItem(at: materialsURL.appendingPathComponent("Unit 1"))
         let archive: ArchivedItem = try XCTUnwrap(archivedItems().first)
         var told: MaterialsNews? = nil
-        try CourseRestorer.restore(
+        try await CourseRestorer.restore(
             archive, coursesDirectoryURL: coursesURL, courses: [], tellingOfMaterials: { (news: MaterialsNews) in told = news }
         )
         XCTAssertEqual(told?.sentence, try words("archiveKept", folder: "ICS3U Materials"))
@@ -621,7 +621,7 @@ final class MaterialsInAZipTests: XCTestCase {
             let course: Course = try makeCourse(recording: "ICS3U Materials")
             try fillTheMaterials()
             try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
-            try CourseRestorer.restore(try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [])
+            try await CourseRestorer.restore(try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [])
             XCTAssertEqual(heldZips().count, 1)
             try write("the teacher's own later work", to: materialsURL.appendingPathComponent("notes.txt"))
             if isDeleted {
@@ -734,7 +734,7 @@ final class MaterialsInAZipTests: XCTestCase {
         try write("quiz", to: folder.appendingPathComponent("quiz.tex"))
         try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
         try FileManager.default.removeItem(at: outside.appendingPathComponent("Unit 1"))
-        try CourseRestorer.restore(
+        try await CourseRestorer.restore(
             try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [],
             tellingOfMaterials: { (news: MaterialsNews) in XCTFail("\(news)") }
         )
@@ -754,7 +754,7 @@ final class MaterialsInAZipTests: XCTestCase {
         try losePlace()
         try write("another course's", to: materialsURL.appendingPathComponent("theirs.txt"))
         var told: String? = nil
-        try CourseRestorer.restore(
+        try await CourseRestorer.restore(
             try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [],
             tellingOfMaterials: { (news: MaterialsNews) in told = news.folder.lastPathComponent }
         )
@@ -809,7 +809,7 @@ final class MaterialsInAZipTests: XCTestCase {
             try write("#!/bin/bash\n", to: workingFolder.appendingPathComponent(launcher))
         }
         let workspace: WorkspaceModel = UndoReferenceShelfStepTests.loadedWorkspace(at: workingFolder)
-        workspace.restore(try XCTUnwrap(workspace.archivedItems.first))
+        await workspace.restore(try XCTUnwrap(workspace.archivedItems.first))?.value
         XCTAssertNil(workspace.restoreProblem)
         XCTAssertEqual(workspace.backupProblemTitle, "ICS3U is restored.")
         XCTAssertEqual(workspace.backupProblem, try words("putInstead", folder: "ICS3U Materials"))
@@ -858,7 +858,7 @@ final class MaterialsInAZipTests: XCTestCase {
             try FileManager.default.removeItem(at: shared)
             try write("a file", to: shared)
             var told: URL? = nil
-            try CourseRestorer.restore(
+            try await CourseRestorer.restore(
                 try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [],
                 tellingOfMaterials: { (news: MaterialsNews) in told = news.folder }
             )

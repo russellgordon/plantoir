@@ -106,7 +106,7 @@ final class RestoreDuringAFolderRenameTests: XCTestCase {
         let claim: CourseActivity.FolderRenameRecord = try XCTUnwrap(RestoreDuringAFolderRenameTests.claim(workspace))
         defer { CourseActivity.endFolderRename(claim) }
 
-        workspace.restore(archived)
+        await workspace.restore(archived)?.value
 
         XCTAssertEqual(workspace.restoreProblem, CourseActivity.folderRenameIsUnderWay(course: "ICS3U"))
         XCTAssertEqual(try WholeCourseFixture.snapshot(of: fixture.courseURL), live)

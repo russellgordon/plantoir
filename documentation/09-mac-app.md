@@ -6200,6 +6200,18 @@ rejected:
   shown (`ArchivedItemLine`), and nothing remembers the answer: renaming the
   folder in the Finder changes it. REJECTED: asking the disk while a menu is
   drawn, because a network drive can hold the answer for half a minute.
+  A whole course is restored off the main actor, so the window goes on
+  meanwhile (`WholeCourseRestore.restoreOffTheMainActor`). A quit waits for it,
+  asking nothing, as for a rename's swap (`CourseActivity.waitForEveryRestore`,
+  woken by `endRestore`), and none begins once a quit has gone ahead. While the
+  course is being zipped first, the quit asks about that copy, as before, and
+  Quit Anyway does not wait: nothing has moved yet. If the window shows another
+  working folder by the end, nothing is said, read or selected there
+  (`stillShows`), and the refusals and the copy made first are of the folder
+  the restore began in. Delete Archive is grey meanwhile (`deleteArchiveWaits`),
+  since the archive is being read. The reading at the end keeps what is typed in
+  another course's Course Settings, and reads the restored course afresh.
+  Tests: `RestoreUnderWayTests`.
   REJECTED: an alert when an archive goes back to Archived with its step: it
   can be weeks after the restore, in the middle of other work; Help says it.
   REJECTED: copying everything
