@@ -1205,7 +1205,11 @@ the row back to its table, which that alone does not do: without it Shift+Tab
 stayed in the row. `KeyboardLeavesTheRowTests` walks each list; a new list with
 a control in its rows needs the same line and a walk. **Space** ticks the chosen
 row, as in the Publish sheet and on a PC (Russell, 2027-01-01, ruling 365.4);
-on the row's box or its repair button Space is that control's own.
+on the row's box or its repair button Space is that control's own. **No two
+boxes share a spoken name** (`ProblemsTableRow.tickName`, as on a PC): kind and
+page, then the whole place and the problem where another row has both the same,
+then what went wrong where rows are still alike, as two files too large for
+Cloudflare Pages are (#1271).
 **Sizes:** the columns fit the smallest window with the widest sidebar, and the
 problem's own column has most of any more room (`columnWidths`). Nothing is cut
 with dots: words that do not fit go on to another line, Kind is never narrower

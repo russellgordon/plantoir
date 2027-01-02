@@ -56,6 +56,11 @@ final class TickToldTests: XCTestCase {
             // Two kinds with one label, on one page.
             "problemTick-d": ["Include: Self-check question, Unit 2/Quiz, line 3, No right answer marked, line 3"],
             "problemTick-e": ["Include: Self-check question, Unit 2/Quiz, line 9, Reads differently, line 9"],
+            // On no page, and called the same: what went wrong names the file.
+            "problemTick-f": ["Include: File too large, Whole section, Too large for Cloudflare Pages, “one.mp4” is too large."],
+            "problemTick-g": ["Include: File too large, Whole section, Too large for Cloudflare Pages, “two.mp4” is too large."],
+            "problemTick-h": ["Include: Video, Unit 1/Lesson, video 1, Did not load on the website"],
+            "problemTick-i": ["Include: Video, Unit 1/Lesson, video 2, Did not load on the website"],
         ]
         let window: NSWindow = try XCTUnwrap(host?.window)
         let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: window.title)
@@ -257,7 +262,7 @@ final class TickToldTests: XCTestCase {
             course: made.course, sectionNumber: 1, folder: made.root, record: record, others: [],
             repair: { (_: SiteHealthFinding) in }
         ).environment(WorkspaceModel(defaults: TestDefaults.make()))
-        show(view, size: NSSize(width: 1100, height: 400))
+        show(view, size: NSSize(width: 1100, height: 700))
     }
 
     /// Two rows of one kind on one page with one short name, and one alone.
@@ -273,6 +278,14 @@ final class TickToldTests: XCTestCase {
              "place": "Unit 2/Quiz, line 3", "whatWentWrong": "Wrong d.", "whatToDo": "Do d.", "firstSeen": "2026-11-01T13:00:00Z"],
             ["id": "e", "kind": "quizzesReadDifferently", "page": "Unit 2/Quiz", "name": "Reads differently, line 9",
              "place": "Unit 2/Quiz, line 9", "whatWentWrong": "Wrong e.", "whatToDo": "Do e.", "firstSeen": "2026-11-01T13:00:00Z"],
+            ["id": "f", "kind": "filesTooLargeForCloudflare", "page": "", "name": "Too large for Cloudflare Pages",
+             "place": "Whole section", "whatWentWrong": "“one.mp4” is too large.", "whatToDo": "Do f.", "firstSeen": "2026-11-01T13:00:00Z"],
+            ["id": "g", "kind": "filesTooLargeForCloudflare", "page": "", "name": "Too large for Cloudflare Pages",
+             "place": "Whole section", "whatWentWrong": "“two.mp4” is too large.", "whatToDo": "Do g.", "firstSeen": "2026-11-01T13:00:00Z"],
+            ["id": "h", "kind": "videoNotLoadedOnTheWebsite", "page": "Unit 1/Lesson", "name": "Did not load on the website",
+             "place": "Unit 1/Lesson, video 1", "whatWentWrong": "A YouTube video did not load.", "whatToDo": "Do h.", "firstSeen": "2026-11-01T13:00:00Z"],
+            ["id": "i", "kind": "videoNotLoadedOnTheWebsite", "page": "Unit 1/Lesson", "name": "Did not load on the website",
+             "place": "Unit 1/Lesson, video 2", "whatWentWrong": "A YouTube video did not load.", "whatToDo": "Do i.", "firstSeen": "2026-11-01T13:00:00Z"],
         ]
         let written: [String: Any] = [
             "version": 1, "course": "ICS3U", "section": 1, "buildId": "B", "builtAt": "2026-11-01T13:00:00Z",

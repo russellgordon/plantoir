@@ -14,6 +14,9 @@ nonisolated struct ProblemsTableRow: Identifiable, Hashable, Sendable {
     /// Whether another row has the same kind on the same page.
     let sharesItsKindAndPage: Bool
 
+    /// Whether another row's box would still be called the same.
+    var sharesItsTickName: Bool = false
+
     // MARK: - Computed properties
 
     var id: String {
@@ -34,8 +37,19 @@ nonisolated struct ProblemsTableRow: Identifiable, Hashable, Sendable {
 
     /// What VoiceOver calls the row's tick box (#778, #1217), as Windows
     /// names its own (`NameOfTheRow`): the kind and page, and when another row
-    /// has both the same, the whole place and what is wrong.
+    /// has both the same, the whole place and what is wrong. Rows still alike,
+    /// such as two files too large for Cloudflare Pages, which are on no page,
+    /// are followed by what went wrong, which names the file (#1271).
     var tickName: String {
+        if sharesItsTickName {
+            let whatWentWrong: String = ProblemExplanation(of: row, page: page, lastSeen: "").whatWentWrong
+            return "\(tickNameByPlace), \(whatWentWrong)"
+        }
+        return tickNameByPlace
+    }
+
+    /// The box's name before rows that are still alike are told apart.
+    var tickNameByPlace: String {
         if sharesItsKindAndPage {
             let place: String = ProblemExplanation(of: row, page: page, lastSeen: "").place
             return "\(SectionProblemsWording.columnIncluded): \(kindLabel), \(place), \(problem)"
@@ -185,6 +199,13 @@ struct ProblemsTableView: View {
                 firstFound: row.firstSeen ?? .distantPast,
                 sharesItsKindAndPage: rowsOfAKindOnAPage[[kindLabel, page], default: 0] > 1
             ))
+        }
+        var rowsOfAName: [String: Int] = [:]
+        for tableRow in made {
+            rowsOfAName[tableRow.tickNameByPlace, default: 0] += 1
+        }
+        for index in made.indices {
+            made[index].sharesItsTickName = rowsOfAName[made[index].tickNameByPlace, default: 0] > 1
         }
         return made.sorted(using: sortOrder)
     }

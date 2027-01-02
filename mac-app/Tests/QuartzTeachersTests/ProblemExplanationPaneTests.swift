@@ -254,9 +254,15 @@ final class ProblemExplanationPaneTests: XCTestCase {
                         problemHeight = size(of: problem, in: frame.minX - cell.minX - 8).height
                     }
                 }
-                heights.append(problemHeight)
-                for needed in heights {
+                heights.insert(problemHeight, at: 2)
+                for (column, needed) in heights.enumerated() {
                     XCTAssertGreaterThanOrEqual(height, needed, "\(row.page), \(problem) at \(width): \(heights)")
+                    // What the cell itself asks for: a taller neighbour must
+                    // not hide words that are cut.
+                    let cell: NSView = try XCTUnwrap(table.view(atColumn: column + 1, row: place, makeIfNecessary: true))
+                    XCTAssertGreaterThanOrEqual(
+                        cell.fittingSize.height, needed, "column \(column + 1) of \(row.page), \(problem) at \(width)"
+                    )
                 }
             }
             host?.close()
