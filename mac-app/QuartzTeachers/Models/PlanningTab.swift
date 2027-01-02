@@ -50,8 +50,7 @@ nonisolated enum PlanningTab {
         return claudeIsInstalled || codexIsInstalled || copilotIsInstalled
     }
 
-    /// `isShown` for a course on this Mac: the tabs, and the materials folder
-    /// in Course Settings (#1257, `MaterialsFolder.rowIsShown`).
+    /// `isShown` for a course on this Mac.
     @MainActor
     static func isShown(for course: Course, presence: OutsideAssistantPresence) -> Bool {
         return isShown(

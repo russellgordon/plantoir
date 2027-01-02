@@ -12367,7 +12367,8 @@ kill the preview a reference course exists to give.
 `course_config.json` (the school year can be changed, and the build's preflight
 rewrites it), `course_config.backup.json` (written beside it by that same
 preflight, with `shutil.copy2`, which raises on a locked destination),
-`.obsidian/` and everything under it, `.merged_output`, and `.DS_Store` — and,
+`handouts.json` (since ruling 383 the teacher can choose another materials
+folder on a reference course too, #1257), `.obsidian/` and everything under it, `.merged_output`, and `.DS_Store` — and,
 since 2026-10-03 (#415), `desktop.ini` and `Thumbs.db`, File Explorer's twins of
 `.DS_Store`, proposed from Windows. They are left alone on the mac too so the two
 apps keep ONE `neverLocked` list (`ReferenceCourseTests` pins it equal to the

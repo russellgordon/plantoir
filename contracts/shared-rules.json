@@ -21052,7 +21052,7 @@
         "Rename (Course ▸ Rename and the row's menu; \"Rename Course\" before the HIG sweep, #457) (the folder carries the year and course_code carries the real code; the two are allowed to disagree only here, and a rename would collapse them)",
         "Add Section...",
         "Remove Section N (removing the whole course stays)",
-        "the Course Settings FORM itself - a reference course's row opens a short read-only summary instead (the real code and name, its school year with the Set School Year... action beside it, its sections, and the two sentences). The form asked a never-deployed course to choose a deploy folder, greyed Save for ever with no explanation, and let every OTHER setting be saved - including the deploying settings whose emptiness is what makes an older Plantoir refuse the course",
+        "the Course Settings FORM itself - a reference course's row opens a short read-only summary instead (the real code and name, its school year with the Set School Year... action beside it, its sections, its Materials row, and the two sentences). The form asked a never-deployed course to choose a deploy folder, greyed Save for ever with no explanation, and let every OTHER setting be saved - including the deploying settings whose emptiness is what makes an older Plantoir refuse the course",
         "Course Settings' writes: the folder and unit-word renames, and Restore Section N...",
         "the Site Health REPAIR button. The findings may still be reported; the button may not be drawn, because a repair returns no attempts on a frozen course and the zero-attempt branch reads as 'That is already put right. Nothing needed changing.' - about a folder that is really missing",
         "Rename from EVERY route, not just the context menu: the Edit menu item (Course ▸ Rename since v1.5.0, #457) and the Return key both went through courseThatCanBeRenamed, which said yes, set a rename in motion on a row that draws no editing field, and left Return-to-rename dead for every other course in the window",
@@ -21061,7 +21061,7 @@
         "Revise With ▸ Local AI Assistant...",
         "Keep a Copy for Reference... (a copy of a frozen copy has no purpose a teacher would recognise)"
       ],
-      "theReadOnlySummary": "What a reference course's row opens instead of the settings form: the code a teacher reads and the course name; the school year, with the one action a frozen course still offers; the sections; the FOLDER name, which is the one place a folder name is the fact; and wording.neverDeployed, wording.pagesAreLocked and wording.obsidianOpensThemForReading. No fields, no Save, and no control that can never become available.",
+      "theReadOnlySummary": "What a reference course's row opens instead of the settings form: the code a teacher reads and the course name; the school year, with Set School Year... beside it; the sections; the FOLDER name, which is the one place a folder name is the fact; the Materials row, by its one rule for every course (app-rules.json -> configurationRules.materialsFolderRow, ruling 383), the same control with the same alerts; and wording.neverDeployed, wording.pagesAreLocked and wording.obsidianOpensThemForReading. No other field, no Save, and no control that can never become available.",
       "whatIsOffered": [
         "Preview - the whole point of keeping the course",
         "Copy a Page from This Course... - ALLOWED, and offered on every course row. It only READS this course; what it writes goes into a course the teacher TEACHES, chosen inside the sheet, which is never a reference course. Copying a page out of last year is a large part of why the course was kept, and the copy arrives UNLOCKED (see frozen.copyingOut) and hidden from students. Issue #207",
@@ -21115,7 +21115,7 @@
     "frozen": {
       "theWalk": "Every content FILE, at every depth. skipDescendants() is for a never-locked FOLDER and must never be called for a never-locked FILE: the enumerator applies the skip to the next directory it has not descended into, so the folder AFTER course_config.json - which every course has at its top level - was never walked and never locked. Measured on a real course: 842 of 934 files walked, 27 real pages left editable, and WHICH folder was lost moved between passes with readdir order, so the course came out mostly locked and never entirely locked. Counting what the pass WALKED against what is locked afterwards does NOT catch this - a walk that skips a folder never counts that folder, so the two numbers agree and the fault reports success (it did: nine pages editable, everything-is-locked true). What catches it is an independent CENSUS taken after the pass: a plain full listing of the course with no skip logic at all, each regular file classified by the never-locked rule alone, and the number that SHOULD be locked compared with the number whose flag says locked. A mismatch is put on the trail with both numbers, and the sentence that says the pages are kept locked is not shown. Measured with the old fault put back: 13 of 16.",
       "offTheMainActor": "The walk runs off the caller's actor - measured at ~24 ms with nothing to do and ~80 ms for a full pass on 1,220 files, which is not a teacher's click to wait for after every sheet. On the mac that takes @concurrent, not merely `nonisolated async`: the target builds with SWIFT_APPROACHABLE_CONCURRENCY, under which a nonisolated async function runs on its CALLER's actor - so the obvious spelling would have kept every stat on the main actor while reading as though it did not. A test asserts the work is not on the main thread rather than trusting the annotation. No DispatchQueue and no sleeps anywhere.",
-      "rule": "The pages of a reference course are LOCKED ON DISK - Finder's Locked, the user-immutable flag - on every content FILE and on no directory. Plantoir itself offers nothing that changes a page, a setting or the shape of the course.",
+      "rule": "The pages of a reference course are LOCKED ON DISK - Finder's Locked, the user-immutable flag - on every content FILE and on no directory. Plantoir itself offers nothing that changes a page, a setting or the shape of the course, but for two: its school year, and the folder for its materials (app-rules.json -> configurationRules.materialsFolderRow, ruling 383).",
       "mechanism": "chflags uchg, and only that. Modes are left exactly as they are.",
       "windowsMechanism": {
         "appliesOn": ["windows"],
@@ -21137,6 +21137,10 @@
         {
           "name": "course_config.json.tmp",
           "why": "The other half of that atomic write - it exists only between the open() and the os.replace(). A build interrupted between the two leaves it on disk, and a LOCKED one would then fail every later preflight twice over: the write into it and the cleanup that removes it. That course's settings could never be reconciled again. Anything ending .tmp is left alone for the same reason, whatever its name."
+        },
+        {
+          "name": "handouts.json",
+          "why": "Where the course's materials are (file-formats.json -> handoutsFolder). The teacher can choose another folder on a reference course too (#1257, ruling 383): one on a drive that is gone would otherwise keep the course from ever being removed. One an earlier version locked is unlocked when a folder is chosen."
         },
         {
           "name": ".obsidian",

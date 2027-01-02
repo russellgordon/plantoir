@@ -557,6 +557,70 @@ final class MaterialsFolderTests: XCTestCase {
         }
     }
 
+    // MARK: - A course kept for reference
+
+    /// Ruling 383: its page has the same row, by the same rule, and a folder
+    /// chosen there is remembered though the course is locked; Undo and Redo
+    /// work, and its pages stay locked.
+    func testAReferenceCourseHasTheRowAndItWorks() async throws {
+        let taught: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let config: URL = taught.directoryURL.appendingPathComponent("course_config.json")
+        var values: [String: Any] = taught.configuration.values
+        values["kept_for_reference"] = true
+        try JSONSerialization.data(withJSONObject: values).write(to: config)
+        let course: Course = Course(
+            code: taught.code, directoryURL: taught.directoryURL, configuration: try CourseConfiguration(contentsOf: config)
+        )
+        XCTAssertTrue(course.isKeptForReference)
+        let without: OutsideAssistantPresence = OutsideAssistantPresence()
+        XCTAssertFalse(MaterialsFolder.rowIsShown(for: course, presence: without))
+        XCTAssertTrue(
+            MaterialsFolder.rowIsShown(for: course, presence: OutsideAssistantPresence(codexIsInstalled: true))
+        )
+        let gone: String = root.path + "/gone"
+        try writeAsAnAssistant(gone, for: course)
+        XCTAssertTrue(MaterialsFolder.rowIsShown(for: course, presence: without))
+        let page: URL = course.directoryURL.appendingPathComponent("page.md")
+        try Data("page".utf8).write(to: page)
+        ReferenceLock.lock(courseDirectory: course.directoryURL)
+        let record: URL = MaterialsFolder.fileURL(courseDirectory: course.directoryURL)
+        defer { ReferenceLock.clearLock(at: course.directoryURL) }
+        XCTAssertTrue(ReferenceLock.isLocked(page))
+        XCTAssertFalse(ReferenceLock.isLocked(record))
+        // As an earlier version left it.
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: record.path)
+
+        let summary: ReferenceCourseSummaryView = ReferenceCourseSummaryView(
+            course: course, presence: without, setSchoolYear: {}
+        )
+        let host: TableHost = TableHost(summary, size: NSSize(width: 900, height: 600))
+        defer { host.close() }
+        let title: String = "materials-\(UUID().uuidString)"
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
+        try await wait("the row is on the reference course's page", until: {
+            host.window.title = title
+            return !AccessibilityTree(ofWindowTitled: title).elements(identifiedAs: "materialsFolderChooseButton").isEmpty
+        })
+        try await wait("its folder is found gone", until: {
+            return problems(in: host) == [CourseSettingsWording.materialsFolderGone]
+        })
+
+        let new: URL = try makeFolder("new")
+        try await MaterialsFolder.choose(new.path, for: course, on: CalendarDay.today())
+        XCTAssertEqual(MaterialsFolder.location(courseDirectory: course.directoryURL).path, new.path)
+        let working: URL = course.directoryURL.deletingLastPathComponent().deletingLastPathComponent()
+        let list: UndoJournal = UndoJournal(folderURL: listFolder)
+        let undone: UndoOutcome = await UndoLeaseTaking.move(
+            .backward, in: list, resolveRoot: { _ in working }, places: UndoMemoryPlaces()
+        )
+        XCTAssertEqual(MaterialsFolder.location(courseDirectory: course.directoryURL).path, gone, "\(undone)")
+        let redone: UndoOutcome = await UndoLeaseTaking.move(
+            .forward, in: list, resolveRoot: { _ in working }, places: UndoMemoryPlaces()
+        )
+        XCTAssertEqual(MaterialsFolder.location(courseDirectory: course.directoryURL).path, new.path, "\(redone)")
+        XCTAssertTrue(ReferenceLock.isLocked(page))
+    }
+
     // MARK: - Helpers
 
     private var repositoryRoot: URL {

@@ -141,6 +141,7 @@ nonisolated enum ReferenceLock {
         "course_config.json",
         "course_config.backup.json",
         "course_config.json.tmp",
+        "handouts.json",
         ".obsidian",
         ".merged_output",
         ".DS_Store",

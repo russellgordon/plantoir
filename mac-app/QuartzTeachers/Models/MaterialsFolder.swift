@@ -61,15 +61,16 @@ nonisolated enum MaterialsFolder {
         return path
     }
 
-    /// Whether Course Settings has the row: with an assistant to make the
+    /// Whether a course's page has the row: with an assistant to make the
     /// materials, or with a folder one has recorded, which is copied with the
-    /// course and can keep it from being archived.
+    /// course and can keep it from being archived. One rule for every course,
+    /// one kept for reference too (ruling 383).
     @MainActor
     static func rowIsShown(for course: Course, presence: OutsideAssistantPresence) -> Bool {
-        if PlanningTab.isShown(for: course, presence: presence) {
+        if presence.claudeIsInstalled || presence.codexIsInstalled || presence.copilotIsInstalled {
             return true
         }
-        return !course.isKeptForReference && location(courseDirectory: course.directoryURL).isRecorded
+        return location(courseDirectory: course.directoryURL).isRecorded
     }
 
     /// Remembers `path`, as one step on the Undo list. Nothing when it is the
@@ -87,6 +88,11 @@ nonisolated enum MaterialsFolder {
         let data: Data = try JSONSerialization.data(
             withJSONObject: values, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         )
+        // A reference course an earlier version locked has this file locked
+        // too; now it never is (`ReferenceLock.neverLocked`).
+        if ReferenceLock.isLocked(fileURL(courseDirectory: course.directoryURL)) {
+            ReferenceLock.clearLock(at: fileURL(courseDirectory: course.directoryURL))
+        }
         let step: JournaledStep = JournaledStep(
             course: course, section: nil, maker: UndoStepMaker.sheet("saveCourseSettings"), holds: "course"
         )

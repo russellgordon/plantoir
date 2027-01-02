@@ -84,6 +84,8 @@ A folder inside your courses cannot be picked, and neither can one that your cou
 {{say:shared-rules#courseSettingsWording.materialsFolderHoldsTheCourses}}
 {{/windows}}
 
+A course kept for reference has {{control:materialsFolder}} too. Select the course in the sidebar: it is on the page that opens, under the course's folder.
+
 Renaming the course leaves the folder and its name as they are. A folder inside your working folder moves with it when you move the working folder.
 
 ## Materials in archives and backups
