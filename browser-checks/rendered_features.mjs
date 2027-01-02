@@ -74,6 +74,7 @@ import { startSiteServer } from "./lib/site_server.mjs"
 import { LinesJudge, readTheLines, watchTheLines } from "./lib/sketch_lines.mjs"
 import { judgeThisDeploy, saidOfThisDeploy } from "./lib/this_deploy.mjs"
 import { SABOTAGE_LIMIT_MS, withinLimit } from "./lib/time_limit.mjs"
+import { whyItFailed } from "./lib/why_it_failed.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROWS = JSON.parse(readFileSync(join(HERE, "rendered_rows.json"), "utf-8"))
@@ -3022,7 +3023,7 @@ async function runPage(browser, engine, base, pageName, rows, fullQuiet = true) 
     try {
       page = await openPage(context, record, pageUrl(base, pageName))
     } catch (error) {
-      for (const row of pageRows) outcomes.push({ row: row.name, state: "FAIL", detail: `the ${pageName} page did not load: ${String(error.message ?? error).split("\n")[0]}` })
+      for (const row of pageRows) outcomes.push({ row: row.name, state: "FAIL", detail: `the ${pageName} page did not load: ${whyItFailed(error)}` })
       return outcomes
     }
     for (const row of pageRows) {
@@ -3035,7 +3036,7 @@ async function runPage(browser, engine, base, pageName, rows, fullQuiet = true) 
           pause(180000).then(() => ({ fail: "no answer within 3 minutes" })),
         ])
       } catch (error) {
-        outcome = { fail: String(error.message ?? error).split("\n")[0] }
+        outcome = { fail: whyItFailed(error) }
       }
       const one = toOutcome(row.name, outcome)
       // Never silent: a wait for the page's index that reached its ceiling
@@ -3060,7 +3061,7 @@ async function runPage(browser, engine, base, pageName, rows, fullQuiet = true) 
         try {
           outcome = await judgeFonts(page)
         } catch (error) {
-          outcome = { fail: String(error.message ?? error).split("\n")[0] }
+          outcome = { fail: whyItFailed(error) }
         }
       } else if (row.name === "clean page") outcome = judgeClean(record, refusals)
       else if (row.name === "own host") outcome = judgeOwnHost(record, new URL(base).host, pageName)
@@ -3074,7 +3075,7 @@ async function runPage(browser, engine, base, pageName, rows, fullQuiet = true) 
     try {
       outcome = await coldVisit(browser, base)
     } catch (error) {
-      outcome = { fail: String(error.message ?? error).split("\n")[0] }
+      outcome = { fail: whyItFailed(error) }
     }
     outcomes.push(toOutcome("cold visit", outcome))
   }
