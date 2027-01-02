@@ -5,16 +5,19 @@
 //   subject app x y width height     a blue window with a red square; a click on the square turns it green
 //   subject other x y width height   a bright magenta window with no edge, kept in front
 //   subject behind x y width height  the same, not kept in front
+//   subject stays x y width height   the same as behind, and nobody can minimise it
 //   subject mica x y width height    a window with nothing but Windows' own see-through material in it
-//   subject acrylic x y width height the other such material
+//   subject acrylic x y width height the other such material, with a red block that nothing shows through
+//   subject accent x y width height  a like blur that Windows is asked for in another way, so it is no "material" to ask about; the block too
 //   subject clear x y width height   a white window that is half see-through, with no blur
 //
 // It says each thing as it happens: "handle N" once it is on the screen,
-// "clicked N" for the square, "pressed" for any press on a magenta window.
+// "clicked N" for the square, "pressed" for any press on a magenta window,
+// "put away" and "put back" when a magenta window is minimised and brought back.
 // It is told "dialog", "menu", "minimise", "maximise", "shrink", "grow", "use" (it
-// answers once it is the window in use) or "under N" (it goes right behind
-// window N), one a line, and answers when that is on the screen; it ends when
-// its input does.
+// answers once it is the window in use) or "stir" (it goes on drawing its block
+// again, so that Windows goes on sending pictures of it), one a line, and
+// answers when that is on the screen; it ends when its input does.
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -31,7 +34,23 @@ internal sealed class Subject : Form
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
     [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(IntPtr window, ref Margins margins);
 
-    private readonly bool isTheApp;
+    private delegate IntPtr Hook(int what, IntPtr first, IntPtr second);
+    [StructLayout(LayoutKind.Sequential)] private struct Accent { public int State, Flags, Colour, Animation; }
+    [StructLayout(LayoutKind.Sequential)] private struct Composition { public int What; public IntPtr Data; public int Size; }
+
+    [DllImport("user32.dll")] private static extern IntPtr SetWindowsHookEx(int kind, Hook hook, IntPtr module, uint thread);
+    [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr unused, int what, IntPtr first, IntPtr second);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] private static extern bool SetWindowCompositionAttribute(IntPtr window, ref Composition composition);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr screen);
+    [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr drawing, IntPtr thing);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr thing);
+    [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr drawing);
+    [DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr to, int x, int y, int width, int height, IntPtr from, int fromX, int fromY, int how);
+
+    private readonly bool isTheApp, isBlurred;
+    private readonly Hook noMinimising;   // kept here, or it is thrown away while Windows still calls it
+    private bool isPutAway, isSecondShade;
     private int clicks;
 
     private readonly int material;
@@ -41,12 +60,13 @@ internal sealed class Subject : Form
     private Subject(string kind, Rectangle place)
     {
         isTheApp = kind == "app";
-        material = kind == "mica" ? 2 : kind == "acrylic" ? 3 : 0;   // DWMSBT_MAINWINDOW, DWMSBT_TRANSIENTWINDOW
+        isBlurred = kind == "acrylic" || kind == "accent";
+        material = kind == "mica" ? 2 : kind == "acrylic" ? 3 : kind == "accent" ? -1 : 0;   // DWMSBT_MAINWINDOW, DWMSBT_TRANSIENTWINDOW
         Text = "Subject";
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
         Bounds = place;
-        TopMost = kind != "behind";
+        TopMost = kind != "behind" && kind != "stays";
         ShowInTaskbar = false;
         if (isTheApp)
         {
@@ -62,6 +82,22 @@ internal sealed class Subject : Form
             FormBorderStyle = FormBorderStyle.None;
             BackColor = Color.Magenta;
             MouseDown += delegate { Say("pressed"); };
+            Resize += delegate
+            {
+                bool isMinimised = WindowState == FormWindowState.Minimized;
+                if (isMinimised == isPutAway) return;
+                isPutAway = isMinimised;
+                Say(isMinimised ? "put away" : "put back");
+            };
+        }
+        if (kind == "stays")
+        {
+            noMinimising = delegate(int what, IntPtr first, IntPtr second)
+            {
+                const int sizeIsToChange = 1;   // HCBT_MINMAX: anything but 0 and it does not
+                return what == sizeIsToChange ? new IntPtr(1) : CallNextHookEx(IntPtr.Zero, what, first, second);
+            };
+            SetWindowsHookEx(5, noMinimising, IntPtr.Zero, GetCurrentThreadId());   // WH_CBT, for this thread alone
         }
         Shown += delegate
         {
@@ -71,8 +107,46 @@ internal sealed class Subject : Form
         };
     }
 
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        if (isBlurred) DrawTheBlock(e.Graphics);
+    }
+
+    /// <summary>A red that hides what is behind it. Drawn in the ordinary way it would only be added to the blur, so its every pixel carries its own "not see-through".</summary>
+    private void DrawTheBlock(Graphics onto)
+    {
+        using (var block = new Bitmap(80, 60, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+        {
+            using (Graphics drawing = Graphics.FromImage(block)) drawing.Clear(Color.FromArgb(255, isSecondShade ? 220 : 200, 0, 0));
+            IntPtr picture = block.GetHbitmap(Color.FromArgb(0)), to = onto.GetHdc(), from = CreateCompatibleDC(to);
+            IntPtr before = SelectObject(from, picture);
+            BitBlt(to, 20, 20, block.Width, block.Height, from, 0, 0, 0x00CC0020);   // SRCCOPY
+            SelectObject(from, before);
+            DeleteDC(from);
+            onto.ReleaseHdc(to);
+            DeleteObject(picture);
+        }
+    }
+
+    /// <summary>The way apps asked for a blur before there were materials: Windows still answers it, and no published page tells of it.</summary>
+    private bool AskForTheOlderBlur()
+    {
+        var accent = new Accent { State = 4, Colour = 0x01000000 };   // ACCENT_ENABLE_ACRYLICBLURBEHIND, with next to no colour of its own
+        int size = Marshal.SizeOf(typeof(Accent));
+        IntPtr data = Marshal.AllocHGlobal(size);
+        try
+        {
+            Marshal.StructureToPtr(accent, data, false);
+            var composition = new Composition { What = 19, Data = data, Size = size };   // WCA_ACCENT_POLICY
+            return SetWindowCompositionAttribute(Handle, ref composition);
+        }
+        finally { Marshal.FreeHGlobal(data); }
+    }
+
     private bool LayMaterial()
     {
+        if (material < 0) return AskForTheOlderBlur();
         var all = new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 };
         int wanted = material;
         return DwmExtendFrameIntoClientArea(Handle, ref all) == 0 && DwmSetWindowAttribute(Handle, 38, ref wanted, sizeof(int)) == 0;   // DWMWA_SYSTEMBACKDROP_TYPE
@@ -120,11 +194,12 @@ internal sealed class Subject : Form
                 Activated += once;
             }
         }
-        if (word.StartsWith("under "))
+        if (word == "stir")
         {
-            const uint sameSize = 0x1, samePlace = 0x2, notInUse = 0x10;
-            SetWindowPos(Handle, new IntPtr(long.Parse(word.Substring(6))), 0, 0, 0, 0, sameSize | samePlace | notInUse);
-            Say("under");
+            var timer = new System.Windows.Forms.Timer { Interval = 50 };
+            timer.Tick += delegate { isSecondShade = !isSecondShade; Invalidate(new Rectangle(20, 20, 80, 60)); };
+            timer.Start();
+            Say("stirring");
         }
         if (word == "menu")
         {

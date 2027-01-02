@@ -37573,7 +37573,36 @@
         "rule": "The skill `plantoir-app-recordings` (#1080) sits beside the others in support/agent_guidance/skills and reaches a working folder the same way, so it needs no code on either platform. It makes a still or a short silent video of an app running, for a course page: asks before it drives the teacher's screen, builds what students will have and never a student's repository, hides everything behind the window, takes every still and every video of ONE window, by its window number, never of the screen or a region of it (the owner's rule of 2026-12-17: whatever else is open can show student names), records with real clicks, checks every take, puts the .mp4 in Media, and restores the screen by process id. `tools` are the small Swift programs it ships, each named in the skill in backticks; an assistant compiles them into a scratch folder. It works on a Mac only and says so: on Windows the same files are written, and the skill has the assistant offer pictures the teacher takes instead. It is named by both root files and by each skill in `mentionedBy`, and is not in pageAuthoringSkill.routesTo, whose skills each write a part of a page. scripts/test_app_recordings_skill.py checks all of this on both platforms, and on a Mac compiles each tool in Swift 6 mode.",
         "skill": "plantoir-app-recordings",
         "tools": ["tools/backdrop.swift", "tools/frames.swift", "tools/mouse.swift", "tools/nudge.swift", "tools/rec.swift"],
-        "mentionedBy": ["plantoir-page-authoring"]
+        "mentionedBy": ["plantoir-page-authoring"],
+        "windowsToolRefusals": {
+          "rule": "#1138 (2027-01-02). What the skill's Windows tool (tools-windows/window.cs and pointer.cs) says when it does not take a picture or a video, or does not press. An assistant reads it, and may pass it on to the teacher. The tool never takes a picture that could show anything but the one window: it minimises the other programs' windows round it for the take and puts them back, and refuses while one is still behind it or while Windows' Transparency effects are on, for any window, because Windows cannot say of another program's window whether it paints a blur of what is behind it. {app} is a program's name, never a window's title, which can hold a student's name. scripts/test_app_recordings_skill.py holds the two sources to this list, both ways. The Mac's tools have no such list.",
+          "sentences": {
+            "effectsAreOn": "Windows' Transparency effects are on, so what is behind the window could show in its picture. Turn them off in Settings, Personalization, Colors, and take it again. They can be turned on again afterwards.",
+            "anotherWindowIsBehind": "Another window, {window} of {app}, is behind the window. Minimise it and take it again.",
+            "windowMoved": "The window moved while its picture was being taken. Take it again.",
+            "windowChangedSize": "The window changed size while its picture was being taken. Take it again.",
+            "pictureIsNotTheWindowsSize": "The picture is {width} by {height} and the window is {windowWidth} by {windowHeight}. Make the window smaller than the screen and take it again.",
+            "noPicture": "The window sent no picture in 3 seconds.",
+            "cannotTakePictures": "This computer cannot take a picture of a window.",
+            "noRealPixels": "Windows would not give places in real pixels, so nothing was done.",
+            "noSuchWindow": "There is no window with the handle {window}.",
+            "isPartOfWindows": "The handle {window} is the desktop, the taskbar or another part of Windows, not an app's window.",
+            "isPartOfAWindow": "The handle {window} is a part of a window, not a window.",
+            "isNotShowing": "The window {window} is not showing.",
+            "isMinimised": "The window {window} is minimised. Bring it back first. Nothing was done.",
+            "processHasNoWindow": "The process {process} has no window showing.",
+            "fileIsThere": "There is already a file {file}. Give each picture and each video a new name.",
+            "videoLength": "A video is from 1 to 120 seconds long.",
+            "cannotMakeAVideo": "Windows cannot make a video of this window: {reason}.",
+            "videoNotFinished": "The file was not finished 10 seconds after the recording stopped.",
+            "placeOutsideTheWindow": "The place {x}, {y} is not in the window, which is {width} by {height}. Nothing was pressed.",
+            "placeOffTheScreen": "That place is off the screen. Move the window so that all of it shows. Nothing was pressed.",
+            "windowIsWaiting": "The window {window} is waiting for another window of its app. Nothing was pressed.",
+            "anotherWindowIsWaitingThere": "Another window, {window} of {app}, is at that place, waiting for its own dialog. Nothing was pressed.",
+            "anotherWindowIsThere": "Another window, {window} of {app}, is at that place. Nothing was pressed.",
+            "runsAsAdministrator": "The app of the window {window} is running as administrator, or Windows will not say. Nothing was pressed."
+          }
+        }
       },
       "mustSay": {
         "rule": "#758 (2026-11-12). The sentences a skill must keep saying, as data both suites read: each key is a skill folder under support/agent_guidance/skills (or, for a skill named in held.skills, under held.place, where it is kept and not written), and each value the phrases its SKILL.md must contain, as written into BOTH homes (.claude/skills and .agents/skills) by AgentGuidance.write. A phrase is matched after the file is read as UTF-8 and, in the phrase and in the file alike, every run of white space (a line break included) is folded to one space, so re-wrapping a paragraph never breaks a pin; a phrase inside a callout or quote also matches when the file is folded with the `>` markers that begin each of its lines dropped as well (a line break, then white space and `>` marks, becomes one space), so a sentence wrapped inside `> ` lines is found too. Either form matching is a match. A phrase is a sentence or part of one, never a whole section, and it pins a RULE, not a heading. Every phrase was absent from the skill it pins before the piece that added it (a phrase already present proves nothing), and every key must name a skill folder that exists, so a misspelled key fails rather than passing on nothing. A held skill's pins are checked against its folder in held.place by its own Python tests, and the written-homes walk checks that it is NOT written. This is the registry for every skill, not only printing's: it sits under printablePages.agentGuidance because that is where the guidance root (rootFiles, folders, source) lives, and later pieces add their skills' phrases here rather than typing literal checks into each platform's test.",

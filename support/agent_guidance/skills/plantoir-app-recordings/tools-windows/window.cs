@@ -2,10 +2,13 @@
 // Windows 10 version 2004 or later. No other window comes into the picture:
 // the only thing it can ask Windows for is a window, and the desktop, the
 // taskbar, a minimised window and a part of a window are refused. Some windows
-// show a blur of what is behind them, so while the picture or the video is
-// taken a plain dark window of the tool's own is right behind the named one, a
-// little larger. If that cannot be placed, or another window comes between the
-// two, or the window moves, the take is refused.
+// have a blur of what is behind them painted into them by Windows, and a
+// picture of the window has it too. So, as on a Mac, what is behind is cleared
+// first: the other programs' windows round the window are minimised for the
+// take and put back after it. If one of them is still behind, or comes there,
+// the take is refused. Nor is anything taken while Windows' Transparency
+// effects are on: with them off there is no blur, of the wallpaper or of the
+// desktop's icons either. The tool changes no setting itself.
 //
 // Usage: window windows processID              lists that app's windows
 //        window still out.png handle           a picture of one of them
@@ -122,6 +125,7 @@ public static class OneWindow
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
 
     private const uint Root = 2;              // GA_ROOT
+    private const uint RootOwner = 3;         // GA_ROOTOWNER
     private const int ExtendedFrame = 9;      // DWMWA_EXTENDED_FRAME_BOUNDS
     private const int Cloaked = 14;           // DWMWA_CLOAKED
 
@@ -149,7 +153,7 @@ public static class OneWindow
     /// other apps' windows and file names. That program is File Explorer too,
     /// whose folder windows ("CabinetWClass") are an app's like any other.
     /// </summary>
-    private static bool IsWindowsOwn(IntPtr window)
+    public static bool IsWindowsOwn(IntPtr window)
     {
         var name = new StringBuilder(256);
         GetClassName(window, name, name.Capacity);
@@ -159,6 +163,11 @@ public static class OneWindow
     }
 
     public static IntPtr RootOf(IntPtr window) { return GetAncestor(window, Root); }
+
+    /// <summary>The window a dialog belongs to, and that one's in turn; a window that belongs to none is its own.</summary>
+    public static IntPtr OwnerOf(IntPtr window) { return GetAncestor(window, RootOwner); }
+
+    public static bool IsMinimised(IntPtr window) { return IsIconic(window); }
 
     public static bool IsShowing(IntPtr window)
     {
@@ -235,155 +244,129 @@ public static class OneWindow
 }
 
 /// <summary>
-/// A plain dark window of the tool's own, right behind the named one while it
-/// is pictured. Some of Windows' materials (Acrylic) paint a blur of whatever
-/// lies behind a window into that window itself, so without this another app's
-/// window could be seen in the picture. It is larger than the window on every
-/// side, because the blur draws on what is just past the edge too. It takes no
-/// click and no key, and Windows removes it with this program, however that ends.
+/// Keeps the place behind the named window clear while it is pictured. Some of
+/// Windows' materials (Acrylic) paint a blur of whatever lies behind a window
+/// into that window itself, and a picture of the window has the blur too. A
+/// plain window of the tool's own put right behind it did not change that
+/// (measured, Windows 11). What does: no other program's window there, and
+/// Windows' Transparency effects off, which is asked of every window, because
+/// Windows cannot say of another program's window whether it paints such a blur.
 /// </summary>
-public sealed class Backing : IDisposable
+public sealed class ClearBehind : IDisposable
 {
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    public struct Kind
-    {
-        public int Size;
-        public uint Style;
-        public WindowProcedure Procedure;
-        public int ExtraForKind, ExtraForWindow;
-        public IntPtr Module, Icon, Cursor, Background;
-        public string Menu, Name;
-        public IntPtr SmallIcon;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    public struct Message { public IntPtr Window; public uint What; public IntPtr First, Second; public uint Time; public int X, Y; public uint Private; }
-
-    public delegate IntPtr WindowProcedure(IntPtr window, uint what, IntPtr first, IntPtr second);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern ushort RegisterClassEx(ref Kind kind);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr CreateWindowEx(uint extended, string kind, string title, uint style, int x, int y, int width, int height,
-                                                IntPtr owner, IntPtr menu, IntPtr module, IntPtr unused);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr DefWindowProc(IntPtr window, uint what, IntPtr first, IntPtr second);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetMessage(out Message message, IntPtr window, uint least, uint most);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr DispatchMessage(ref Message message);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool PostMessage(IntPtr window, uint what, IntPtr first, IntPtr second);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool SetProp(IntPtr window, string name, IntPtr value);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr LoadCursor(IntPtr module, IntPtr name);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowLong(IntPtr window, int which);
-    [DllImport("user32.dll")] private static extern void PostQuitMessage(int code);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int how);
+    [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsHungAppWindow(IntPtr window);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
-    [DllImport("user32.dll")] private static extern bool UpdateWindow(IntPtr window);
-    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out OneWindow.Edges edges);
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint otherwise);
     [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int which, out uint across, out uint down);
-    [DllImport("gdi32.dll")] private static extern IntPtr CreateSolidBrush(uint colour);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string name);
-    [DllImport("dwmapi.dll")] private static extern int DwmFlush();
-    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 
-    private const string Name = "OneWindowBacking";
-    private const int Reach = 100;   // points past each edge, at the display's own scale
-    private const uint Topmost = 0x8;   // WS_EX_TOPMOST
+    private const int Reach = 100;   // points past each edge, at the display's own scale: a blur draws on what is just past the edge too
 
-    private readonly IntPtr window;
+    /// <summary>One of the windows minimised for the take, and how it was.</summary>
+    private sealed class PutAside
+    {
+        public IntPtr Window, InFrontOfIt;
+        public bool WasMaximised;
+    }
+
+    private readonly IntPtr window, inUse;
     private readonly OneWindow.Edges frame, around;
-    private readonly TaskCompletionSource<bool> placed = new TaskCompletionSource<bool>();
-    private readonly WindowProcedure procedure;
-    private readonly Thread thread;
-    private IntPtr backing;   // written by the thread before "placed" is set, and only read after
+    private readonly Windows.UI.ViewManagement.UISettings settings = new Windows.UI.ViewManagement.UISettings();
+    private readonly List<PutAside> aside = new List<PutAside>();   // the one in front first; only the thread that takes the picture uses it
 
-    /// <summary>Comes back when it is on the screen, right behind the window; or is refused, and nothing is left.</summary>
-    public Backing(IntPtr window)
+    /// <summary>Comes back when nothing is behind the window; or is refused, and every window is as it was.</summary>
+    public ClearBehind(IntPtr window)
     {
         this.window = window;
+        MustHaveNoBlur();
+        inUse = GetForegroundWindow();
         frame = OneWindow.FrameOf(window);
         uint across, down;
         Marshal.ThrowExceptionForHR(GetDpiForMonitor(MonitorFromWindow(window, 2), 0, out across, out down));
         int reach = (int)(Reach * across / 96);
         around = new OneWindow.Edges { Left = frame.Left - reach, Top = frame.Top - reach, Right = frame.Right + reach, Bottom = frame.Bottom + reach };
-        procedure = Answer;
-        thread = new Thread(Live) { IsBackground = true };
-        thread.Start();
-        placed.Task.GetAwaiter().GetResult();
         try
         {
-            // Once for Windows to draw it on the screen, and once more for the window in front to be drawn over it.
-            Marshal.ThrowExceptionForHR(DwmFlush());
-            Marshal.ThrowExceptionForHR(DwmFlush());
-            MustBeBehind();
+            MinimiseTheOthers();
+            MustBeClear();
         }
         catch (Exception) { Dispose(); throw; }
     }
 
-    /// <summary>A window belongs to the thread that made it, which must go on answering Windows; when the thread ends, so does the window.</summary>
-    private void Live()
+    private void MustHaveNoBlur()
     {
-        try { Place(); }
-        catch (Exception error) { placed.SetException(error); return; }
-        placed.SetResult(true);
-        Message message;
-        while (GetMessage(out message, IntPtr.Zero, 0, 0) > 0) DispatchMessage(ref message);
+        if (settings.AdvancedEffectsEnabled)
+            throw new Refused("Windows' Transparency effects are on, so what is behind the window could show in its picture. " +
+                              "Turn them off in Settings, Personalization, Colors, and take it again. They can be turned on again afterwards.");
     }
 
-    private void Place()
+    /// <summary>A window of another program that reaches into the place round the named one. The same program's own windows are left.</summary>
+    private bool IsAnothersAndNear(IntPtr other)
     {
-        const uint notInUse = 0x08000000, notInTheTaskbar = 0x80, popup = 0x80000000;   // WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP
-        const uint sameSize = 0x1, samePlace = 0x2, leaveInUse = 0x10, show = 0x40;     // SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE, SWP_SHOWWINDOW
-        var kind = new Kind { Size = Marshal.SizeOf(typeof(Kind)), Procedure = procedure, Module = GetModuleHandle(null), Name = Name,
-                              Cursor = LoadCursor(IntPtr.Zero, new IntPtr(32512)), Background = CreateSolidBrush(0x1C1C1C) };
-        if (RegisterClassEx(ref kind) == 0) throw NotBehind();
-        uint alsoTopmost = (uint)GetWindowLong(window, -20) & Topmost;   // GWL_EXSTYLE: the two must be in the same layer to lie together
-        backing = CreateWindowEx(notInUse | notInTheTaskbar | alsoTopmost, Name, "", popup, around.Left, around.Top,
-                                 around.Right - around.Left, around.Bottom - around.Top, IntPtr.Zero, IntPtr.Zero, kind.Module, IntPtr.Zero);
-        if (backing == IntPtr.Zero) throw NotBehind();
-        // Behind a maximised window it covers the whole display: Windows is told that it is no full-screen app, so the taskbar stays.
-        SetProp(backing, "NonRudeHWND", new IntPtr(1));
-        int yes = 1;
-        DwmSetWindowAttribute(backing, 3, ref yes, sizeof(int));   // DWMWA_TRANSITIONS_FORCEDISABLED: whole at once, not faded in
-        if (!SetWindowPos(backing, window, 0, 0, 0, 0, sameSize | samePlace | leaveInUse | show)) throw NotBehind();
-        UpdateWindow(backing);
+        return OneWindow.ProcessOf(other) != OneWindow.ProcessOf(window) && OneWindow.IsShowing(other) && !OneWindow.IsMinimised(other) &&
+               !OneWindow.IsWindowsOwn(other) && !OneWindow.IsAShadow(other) && OneWindow.ReachesInto(other, around);
     }
 
-    private static IntPtr Answer(IntPtr window, uint what, IntPtr first, IntPtr second)
+    /// <summary>
+    /// Those in front too: a click during a video brings the window forward past
+    /// them, and they are then behind it. Each is asked and waited for, so there
+    /// is nothing to wait out afterwards; one that does not answer is left alone,
+    /// and the take is refused if it is behind.
+    /// </summary>
+    private void MinimiseTheOthers()
     {
-        const uint destroyed = 0x2, pressed = 0x21;   // WM_DESTROY, WM_MOUSEACTIVATE
-        if (what == pressed) return new IntPtr(4);    // MA_NOACTIVATEANDEAT: the press goes nowhere
-        if (what == destroyed) PostQuitMessage(0);
-        return DefWindowProc(window, what, first, second);
+        List<IntPtr> order = OneWindow.FrontToBack();
+        // The whole list first: each one that is minimised changes the order.
+        for (int i = 0; i < order.Count; i++)
+        {
+            if (!IsAnothersAndNear(order[i])) continue;
+            // A dialog goes, and comes back, with the window it belongs to.
+            IntPtr whole = OneWindow.OwnerOf(order[i]);
+            if (whole == window || !OneWindow.IsShowing(whole) || OneWindow.IsMinimised(whole)) whole = order[i];
+            int place = order.IndexOf(whole);
+            if (place < 0 || aside.Exists(delegate(PutAside one) { return one.Window == whole; })) continue;
+            aside.Add(new PutAside { Window = whole, InFrontOfIt = place == 0 ? IntPtr.Zero : order[place - 1], WasMaximised = IsZoomed(whole) });
+        }
+        const int minimisedAndNotInUse = 7;   // SW_SHOWMINNOACTIVE
+        foreach (PutAside one in aside)
+            if (!IsHungAppWindow(one.Window)) ShowWindow(one.Window, minimisedAndNotInUse);
     }
 
-    /// <summary>The window is where it was, this is behind it, and nothing that shows lies between the two.</summary>
-    public void MustBeBehind()
+    /// <summary>The window is where it was, nothing of another program is behind it, and Windows paints no blur.</summary>
+    public void MustBeClear()
     {
         OneWindow.MustBe(window);
-        OneWindow.Edges now = OneWindow.FrameOf(window), here;
+        MustHaveNoBlur();
+        OneWindow.Edges now = OneWindow.FrameOf(window);
         if (now.Right - now.Left != frame.Right - frame.Left || now.Bottom - now.Top != frame.Bottom - frame.Top) throw WindowFrames.ChangedSize();
         if (now.Left != frame.Left || now.Top != frame.Top) throw new Refused("The window moved while its picture was being taken. Take it again.");
-        if (!GetWindowRect(backing, out here) || !OneWindow.IsShowing(backing) ||
-            here.Left > around.Left || here.Top > around.Top || here.Right < around.Right || here.Bottom < around.Bottom) throw NotBehind();
         bool isPastTheWindow = false;
         foreach (IntPtr next in OneWindow.FrontToBack())
         {
             if (next == window) { isPastTheWindow = true; continue; }
-            if (next == backing) { if (isPastTheWindow) return; break; }
-            if (!isPastTheWindow || !OneWindow.IsShowing(next) || OneWindow.IsAShadow(next) || !OneWindow.ReachesInto(next, around)) continue;
-            throw new Refused("Another window, " + next.ToInt64() + " of " + OneWindow.AppOf(next) + ", came right behind the window while its picture was being taken. " +
-                              "Bring the window to the front first, and take it again.");
+            if (isPastTheWindow && IsAnothersAndNear(next))
+                throw new Refused("Another window, " + next.ToInt64() + " of " + OneWindow.AppOf(next) + ", is behind the window. Minimise it and take it again.");
         }
-        throw NotBehind();
     }
 
-    private static Refused NotBehind()
-    {
-        return new Refused("The plain window that keeps other windows out of the picture is not in its place behind the window. Take it again.");
-    }
-
+    /// <summary>Puts each window back as it was: its size, its place, and the windows it was behind.</summary>
     public void Dispose()
     {
-        PostMessage(backing, 0x10, IntPtr.Zero, IntPtr.Zero);   // WM_CLOSE
-        thread.Join();
+        const int asItWas = 9, asItWasAndNotInUse = 4;                         // SW_RESTORE, SW_SHOWNOACTIVATE
+        const uint sameSize = 0x1, samePlace = 0x2, leaveInUse = 0x10;         // SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE
+        foreach (PutAside one in aside)
+        {
+            // One the person at the computer has brought back already, or that has closed, is left.
+            if (!OneWindow.IsMinimised(one.Window) || IsHungAppWindow(one.Window)) continue;
+            // Only the first of the two brings a maximised window back maximised.
+            ShowWindow(one.Window, one.WasMaximised ? asItWas : asItWasAndNotInUse);
+            SetWindowPos(one.Window, one.InFrontOfIt, 0, 0, 0, 0, sameSize | samePlace | leaveInUse);
+        }
+        if (aside.Count > 0 && inUse != IntPtr.Zero && GetForegroundWindow() != inUse) SetForegroundWindow(inUse);
+        aside.Clear();
     }
 }
 
@@ -425,7 +408,7 @@ public sealed class WindowFrames : IDisposable
     private readonly Direct3D11CaptureFramePool pool;
     private readonly GraphicsCaptureSession session;
     private readonly IntPtr window;
-    private Backing backing;
+    private ClearBehind clear;
     private string unfit;   // why the take cannot be kept
     private Direct3D11CaptureFrame newest;
     private bool changedSize, ended;
@@ -503,7 +486,7 @@ public sealed class WindowFrames : IDisposable
             Direct3D11CaptureFrame frame = sender.TryGetNextFrame();
             if (frame == null) return;
             // Asked as each picture comes, so that one drawn with another window behind it is never used.
-            try { backing.MustBeBehind(); }
+            try { clear.MustBeClear(); }
             catch (Exception error) { if (unfit == null) unfit = error.Message; }
             if (frame.ContentSize.Width != size.Width || frame.ContentSize.Height != size.Height)
             {
@@ -523,7 +506,7 @@ public sealed class WindowFrames : IDisposable
     /// <summary>Starts, and comes back when the window's first picture is here.</summary>
     public async Task Start()
     {
-        backing = new Backing(window);
+        clear = new ClearBehind(window);
         session.StartCapture();
         if (await Task.WhenAny(first.Task, Task.Delay(TimeSpan.FromSeconds(3))) != first.Task)
             throw new Refused("The window sent no picture in 3 seconds.");
@@ -534,7 +517,7 @@ public sealed class WindowFrames : IDisposable
     private Direct3D11CaptureFrame Newest()
     {
         if (unfit != null) throw new Refused(unfit);
-        backing.MustBeBehind();
+        clear.MustBeClear();
         if (changedSize) throw ChangedSize();
         return newest;
     }
@@ -569,7 +552,7 @@ public sealed class WindowFrames : IDisposable
         // Outside the lock: Windows may wait here for a frame that is arriving.
         session.Dispose();
         pool.Dispose();
-        if (backing != null) backing.Dispose();
+        if (clear != null) clear.Dispose();
     }
 }
 

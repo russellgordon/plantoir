@@ -18,7 +18,8 @@ running, for a course page.
 - on a Mac with swiftc, each tool compiles in Swift 6 mode with no warning.
   Nothing is run: a tool that draws, clicks or records would take the screen;
 - the Windows tools (#1138, tools-windows/) can ask Windows for a window and
-  for nothing else, press only in that window, and know nothing of sound.
+  for nothing else, clear what is behind it first, press only in that window,
+  and know nothing of sound. What they refuse with is the contract's.
   Plantoir.Tests' OneWindowToolTests compiles them, on Windows.
 
 Stdlib only. The compile case skips, saying so, away from a Mac.
@@ -135,6 +136,27 @@ class TheAppRecordingsSkill(unittest.TestCase):
 WINDOWS_TOOLS = SKILLS / "plantoir-app-recordings" / "tools-windows"
 
 
+def refusals(source):
+    """Every sentence a C# source refuses or fails with, {} for each part that is filled in."""
+    found = set()
+    for start in re.finditer(r'(?:new Refused\(|return )(?=")', source):
+        sentence, rest, depth, filled = "", source[start.end():], 0, False
+        while rest:
+            literal = re.match(r'"((?:[^"\\]|\\.)*)"', rest)
+            if literal and depth == 0:
+                sentence, filled, rest = sentence + literal.group(1), False, rest[literal.end():]
+                continue
+            letter, rest = rest[0], rest[1:]
+            if depth == 0 and letter in ");":
+                break
+            depth += {"(": 1, ")": -1}.get(letter, 0)
+            if not filled and letter not in " +\n":
+                sentence, filled = sentence + "{}", True
+        if sentence.endswith("."):
+            found.add(sentence)
+    return found
+
+
 class TheWindowsTools(unittest.TestCase):
     """No tool can take a picture of anything but one window named by its
     handle, and no click lands on anything but that window."""
@@ -171,17 +193,28 @@ class TheWindowsTools(unittest.TestCase):
         body = self.window.split("private static GraphicsCaptureItem ItemFor(IntPtr window)")[1]
         self.assertRegex(body, r"^\s*\{\s*OneWindow\.MustBe\(window\);")
 
-    def test_the_plain_window_is_behind_before_and_at_every_picture(self):
+    def test_what_is_behind_is_cleared_before_and_asked_at_every_picture(self):
         # Windows' Acrylic paints what is behind a window into the window's own picture.
         start = self.window.split("public async Task Start()")[1].split("    }\n")[0]
-        self.assertIn("backing = new Backing(window);", start)
-        self.assertLess(start.index("backing = new Backing(window);"), start.index("session.StartCapture();"))
+        self.assertIn("clear = new ClearBehind(window);", start)
+        self.assertLess(start.index("clear = new ClearBehind(window);"), start.index("session.StartCapture();"))
         self.assertEqual(1, self.window.count("StartCapture()"))
         newest = self.window.split("private Direct3D11CaptureFrame Newest()")[1].split("    }\n")[0]
-        self.assertLess(newest.index("backing.MustBeBehind();"), newest.index("return newest;"))
+        self.assertLess(newest.index("clear.MustBeClear();"), newest.index("return newest;"))
         # Both ways to a picture go through Newest.
         self.assertEqual(2, self.window.count("Newest().Surface"))
         self.assertNotIn("newest.Surface", self.window)
+        asked = self.window.split("public void MustBeClear()")[1].split("    }\n")[0]
+        self.assertIn("MustHaveNoBlur();", asked)
+        # The blur is asked about before any window is minimised.
+        made = self.window.split("public ClearBehind(IntPtr window)")[1].split("    }\n")[0]
+        self.assertLess(made.index("MustHaveNoBlur();"), made.index("MinimiseTheOthers();"))
+
+    def test_its_refusals_are_the_contracts(self):
+        expected = []
+        for sentence in guidance()["appRecordingsSkill"]["windowsToolRefusals"]["sentences"].values():
+            expected.append(re.sub(r"\{\w+\}", "{}", sentence))
+        self.assertEqual(sorted(expected), sorted(refusals(self.window) | refusals(self.pointer)))
 
     def test_a_press_is_made_in_one_place_after_asking_twice(self):
         self.assertEqual(1, self.pointer.count("SendInput(1,"))

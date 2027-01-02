@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 using Plantoir.Tests;
 
 namespace Plantoir.UiTests;
@@ -9,14 +10,54 @@ namespace Plantoir.UiTests;
 /// handle, and no click lands on anything but that window. Tried on a small
 /// app of the test's own (<c>Subjects/one-window-subject.cs</c>), with a bright
 /// magenta window over part of it and a bigger one behind it. Every wait is for
-/// a line that app or the tool prints, never a fixed delay.
+/// a line that app or the tool prints, or for Windows to say that a setting has
+/// changed, never a fixed delay. Windows' Transparency effects are off in every
+/// test that does not say otherwise, and are put back after it.
 /// </summary>
 [Collection("drives the real app")]
 public sealed class OneWindowToolUiTests : IDisposable
 {
     private static readonly TimeSpan Patience = DrivenApp.LongEnough;
 
+    /// <summary>Windows' own setting, switched as Settings does it: the value, then word of it to every window. As it was, afterwards.</summary>
+    private sealed class TransparencyEffects : IDisposable
+    {
+        private const string Key = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", Value = "EnableTransparency";
+        private readonly object? _before;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr first, string second, uint flags, uint milliseconds, out IntPtr result);
+
+        public TransparencyEffects()
+        {
+            using (RegistryKey? settings = Registry.CurrentUser.OpenSubKey(Key)) _before = settings?.GetValue(Value);
+            try { Choose(false); }
+            catch { Dispose(); throw; }
+        }
+
+        /// <summary>Comes back when Windows says it is so, asked as the tool asks it.</summary>
+        public void Choose(bool on)
+        {
+            Write(on ? 1 : 0);
+            DrivenApp.Until(() => new Windows.UI.ViewManagement.UISettings().AdvancedEffectsEnabled == on,
+                            $"Windows did not turn its Transparency effects {(on ? "on" : "off")}");
+        }
+
+        private static void Write(object? value)
+        {
+            using (RegistryKey settings = Registry.CurrentUser.CreateSubKey(Key))
+            {
+                if (value is null) settings.DeleteValue(Value, throwOnMissingValue: false);
+                else settings.SetValue(Value, value, RegistryValueKind.DWord);
+            }
+            SendMessageTimeout(new IntPtr(0xFFFF), 0x001A /* WM_SETTINGCHANGE */, IntPtr.Zero, "ImmersiveColorSet", 2, 2000, out _);
+        }
+
+        public void Dispose() => Write(_before);
+    }
+
     private readonly string _folder = RunOwnedTempFolders.Create("plantoir-one-window-ui-");
+    private readonly TransparencyEffects _effects = new();
     private readonly List<Subject> _subjects = new();
     private readonly List<Process> _recorders = new();
     private string _tool = "", _subjectProgram = "";
@@ -92,6 +133,20 @@ public sealed class OneWindowToolUiTests : IDisposable
     [DllImport("user32.dll")]
     private static extern IntPtr GetWindow(IntPtr window, uint which);
 
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr window);
+
+    private record struct Edges(int Left, int Top, int Right, int Bottom);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr window, out Edges edges);
+
+    private static Edges PlaceOf(Subject subject)
+    {
+        Assert.True(GetWindowRect(new IntPtr(subject.Handle), out Edges edges));
+        return edges;
+    }
+
     /// <summary>Whether Windows has one window in front of another: it is met on the way down from it.</summary>
     private static bool IsOver(long upper, long lower)
     {
@@ -128,6 +183,7 @@ public sealed class OneWindowToolUiTests : IDisposable
 
     public void Dispose()
     {
+        _effects.Dispose();
         foreach (var subject in _subjects) subject.Dispose();
         foreach (var recorder in _recorders)
         {
@@ -200,7 +256,7 @@ public sealed class OneWindowToolUiTests : IDisposable
         Assert.True(Find("frames.png", Blue).Count > 1000, "the video does not show the window before the click");
         Assert.True(Find("frames-last.png", Green).Count > 1000, "the video's last frame is not the window's last state");
 
-        // And with a window over it, which a click might have put behind it.
+        // And with a window over it.
         Open(OverACorner);
         Answers((0, "done, a window of subject"), Finish(Record("covered.mp4", 1, app.Handle)));
         Assert.Equal(0, Tool("frames covered.mp4 covered.png").Code);
@@ -318,12 +374,17 @@ public sealed class OneWindowToolUiTests : IDisposable
     /// <summary>More red and blue than green: what magenta leaves in a blur, however faint. Greys have none.</summary>
     private static bool Pinkish(System.Drawing.Color c) => c.A > 0 && Math.Min(c.R, c.B) - c.G > 30;
 
-    private static void NoBackingIsLeft() => Assert.Equal(IntPtr.Zero, FindWindow("OneWindowBacking", null));
+    private const string EffectsAreOn =
+        "Windows' Transparency effects are on, so what is behind the window could show in its picture. " +
+        "Turn them off in Settings, Personalization, Colors, and take it again. They can be turned on again afterwards.";
+
+    private static (int Code, string Said) IsBehind(Subject other) =>
+        (1, $"Another window, {other.Handle} of subject, is behind the window. Minimise it and take it again.");
 
     /// <summary>
     /// Windows paints what is behind an Acrylic window, blurred, into that
-    /// window's own picture. The magenta reaches further past it than the
-    /// tool's own plain window does.
+    /// window's own picture. While it does, nothing is taken; once it does not,
+    /// the picture and the video have nothing of the magenta window.
     /// </summary>
     [UiFact]
     public void WhatIsBehindASeeThroughWindowIsNotInItsPictureOrItsVideo()
@@ -332,36 +393,100 @@ public sealed class OneWindowToolUiTests : IDisposable
         Open("behind 60 40 1120 840");
         var glass = Open("acrylic 380 300 480 320");
         // Windows draws the material only in the window in use: a click makes it that.
-        Answers((0, "clicked"), Tool($"click {glass.Handle} 200 200"));
+        Answers((0, "clicked"), Tool($"click {glass.Handle} 300 300"));
         glass.Tell("use");
         glass.Next("in use");
 
+        _effects.Choose(true);
+        var still = Tool($"still on.png {glass.Handle}");
+        NothingPinkIn("on.png");
+        Answers((1, EffectsAreOn), still);
+        Answers((1, EffectsAreOn), Tool($"record on.mp4 1 {glass.Handle}"));
+        Assert.Empty(Directory.GetFiles(_folder, "on.*"));
+
+        _effects.Choose(false);
         var (code, said) = Tool($"still glass.png {glass.Handle}");
         Assert.True(code == 0, said);
-        NoBackingIsLeft();
         Answers((0, "done, a window of subject"), Finish(Record("glass.mp4", 2, glass.Handle)));
-        NoBackingIsLeft();
         Assert.Equal(0, Tool("frames glass.mp4 frames.png").Code);
         foreach (string picture in new[] { "glass.png", "frames.png", "frames-last.png" })
         {
-            int pink = Find(picture, Pinkish).Count;
-            Assert.True(pink == 0, $"{pink} pixels of {picture} show the magenta window behind");
+            NothingPinkIn(picture);
+            Assert.True(Find(picture, Red).Count > 1000, $"the window's own red block is not in {picture}");
         }
     }
 
+    /// <summary>In a picture that was made: one that was refused has nothing in it.</summary>
+    private void NothingPinkIn(string picture)
+    {
+        if (!File.Exists(Path.Combine(_folder, picture))) return;
+        int pink = Find(picture, Pinkish).Count;
+        Assert.True(pink == 0, $"{pink} pixels of {picture} show the magenta window behind");
+    }
+
+    /// <summary>The setting is asked about again at every picture of a video.</summary>
     [UiFact]
-    public void AVideoDuringWhichAnotherWindowComesRightBehindIsNotKept()
+    public void AVideoDuringWhichTransparencyEffectsComeOnIsNotKept()
     {
         Build();
         var app = Open(App);
-        var other = Open(OverACorner);
-        Process recorder = Record("take.mp4", 4, app.Handle);
-        other.Tell($"under {app.Handle}");
-        other.Next("under");
-        Answers((1, $"Another window, {other.Handle} of subject, came right behind the window while its picture was being taken. Bring the window to the front first, and take it again."),
-                Finish(recorder));
+        Process recorder = Record("take.mp4", 20, app.Handle);
+        _effects.Choose(true);
+        Answers((1, EffectsAreOn), Finish(recorder));
         Assert.False(File.Exists(Path.Combine(_folder, "take.mp4")), "the refused video was kept");
-        NoBackingIsLeft();
+    }
+
+    [UiFact]
+    public void TheOtherWindowsAreMinimisedForATakeAndPutBackAsTheyWere()
+    {
+        Build();
+        var behind = Open(Behind);
+        var app = Open(App);
+        var over = Open(OverACorner);
+        var far = Open("other 1000 700 80 60");
+        Edges behindWas = PlaceOf(behind), overWas = PlaceOf(over);
+
+        var (code, said) = Tool($"still still.png {app.Handle}");
+        Assert.True(code == 0, said);
+        foreach (var (other, was) in new[] { (behind, behindWas), (over, overWas) })
+        {
+            Assert.False(IsIconic(new IntPtr(other.Handle)), "a window was left minimised");
+            Assert.Equal(was, PlaceOf(other));
+        }
+        Assert.True(IsOver(over.Handle, app.Handle), "the window that was over the app is not over it again");
+        Assert.True(IsOver(app.Handle, behind.Handle), "the window that was behind the app is not behind it again");
+        // Each says what was done to it; the one that is nowhere near was left alone.
+        Assert.Equal("put away|put back", Lines(behind.End()));
+        Assert.Equal("put away|put back", Lines(over.End()));
+        Assert.Equal("", far.End());
+    }
+
+    private static string Lines(string said) => said.Replace("\r", "").Replace('\n', '|');
+
+    [UiFact]
+    public void NothingIsTakenWhileAnotherWindowStaysBehind()
+    {
+        Build();
+        var behind = Open(Behind.Replace("behind", "stays"));
+        var app = Open(App);
+        var over = Open(OverACorner);
+        Answers(IsBehind(behind), Tool($"still still.png {app.Handle}"));
+        Answers(IsBehind(behind), Tool($"record take.mp4 1 {app.Handle}"));
+        Assert.Empty(Directory.GetFiles(_folder, "*.png").Concat(Directory.GetFiles(_folder, "*.mp4")));
+        // A refused take puts back what it had put away.
+        Assert.Equal("put away|put back|put away|put back", Lines(over.End()));
+    }
+
+    [UiFact]
+    public void AVideoDuringWhichAnotherWindowComesBehindIsNotKept()
+    {
+        Build();
+        var app = Open(App);
+        Process recorder = Record("take.mp4", 20, app.Handle);
+        var late = Open(Behind);
+        Assert.True(IsOver(app.Handle, late.Handle), "the late window is not behind the app, so there is nothing to try");
+        Answers(IsBehind(late), Finish(recorder));
+        Assert.False(File.Exists(Path.Combine(_folder, "take.mp4")), "the refused video was kept");
     }
 
     [UiFact]
@@ -377,7 +502,6 @@ public sealed class OneWindowToolUiTests : IDisposable
             var (code, said) = Finish(recorder);
             Assert.True(code == 1, $"{change}: the tool answered {code}, \"{said}\"");
             Assert.False(File.Exists(Path.Combine(_folder, change + ".mp4")), change + ": the refused video was kept");
-            NoBackingIsLeft();
         }
     }
 
