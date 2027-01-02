@@ -498,7 +498,7 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
   // them as the page on screen sets them: in the handout's smaller, narrower
   // type they stood left of its middle (#1252). They keep the type they were
   // measured in, and base.scss's line height, which `font` would take away.
-  code.mermaid :is(p, li) {
+  :is(code.mermaid, .plantoir-diagram-for-paper) :is(p, li) {
     font: inherit;
     line-height: 1.6rem;
   }
@@ -662,22 +662,89 @@ $plantoir-mono: "Plantoir LM Mono", "Latin Modern Mono", "CMU Typewriter Text", 
       display: none !important;
     }
   }
+}
 
-  // Diagrams drawn for a dark page cannot be re-drawn between ⌘P and the
-  // print, so they are inverted while printing: never light text on white
-  // paper (review S5).
-  // `exact`: a browser darkens light words as it prints, for white paper, and
-  // these are then inverted, so they came out a pale grey (#577).
-  html.plantoir-printable.plantoir-printing-from-dark pre:has(> code.mermaid) svg {
-    filter: invert(1) hue-rotate(180deg);
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+// ---- A diagram on a dark page (#1261) ----------------------------------------
+// On paper the page is always in its light look (ruling 380), and a diagram on a
+// dark page has its light drawing ready beside it (diagramLooks.ts), for the
+// paper alone. Not hidden by its colour or its place: `display: none` also keeps
+// it from a screen reader and the Tab key.
+
+.plantoir-diagram-for-paper {
+  display: none;
+}
+
+// As the diagram beside it: the site breaks a paragraph's words with hyphens, and
+// a label was then broken at another place than on the screen.
+.plantoir-diagram-for-paper,
+.plantoir-diagram-for-paper :is(p, li) {
+  -webkit-hyphens: none;
+  hyphens: none;
+}
+
+// The site gives every paragraph and every word of a drawing the page's own grey,
+// over the colour the diagram gives it (#1272).
+:is(code.mermaid, .plantoir-diagram-for-paper, .mermaid-content) svg {
+  & text {
+    fill: var(--dark);
   }
 
-  // ...and its words with it: in the black of a handout's paragraphs they came
-  // out white on light boxes.
-  html.plantoir-printable.plantoir-printing-from-dark code.mermaid :is(p, li) {
+  // A branch's name in a Git graph has a colour of its own, as its box has.
+  & tspan,
+  & .branchLabel text {
+    fill: inherit;
+  }
+
+  & foreignObject :is(p, li) {
     color: inherit;
+  }
+}
+
+// A Sankey diagram's bands darken what is behind them: on a dark page, unseen.
+:root[saved-theme="dark"] :is(code.mermaid, .mermaid-content) svg[aria-roledescription="sankey"] {
+  & .links {
+    stroke-opacity: 0.35;
+  }
+
+  & .link {
+    mix-blend-mode: normal !important;
+  }
+}
+
+// The links of a site take a moment to change colour, and Safari printed them in
+// the dark page's.
+html.plantoir-printing-from-dark * {
+  transition: none !important;
+}
+
+// While it is drawn, a diagram may hold the light drawing for the paper.
+@media screen {
+  code.mermaid[data-diagram-drawing] {
+    visibility: hidden;
+  }
+}
+
+@media print {
+  // White paper (ruling 380), also when the browser is told to print backgrounds:
+  // the site's own page colour is a tint.
+  html,
+  html > body {
+    background: white !important;
+  }
+
+  pre:has(> .plantoir-diagram-for-paper) > code.mermaid {
+    display: none !important;
+  }
+
+  .plantoir-diagram-for-paper {
+    display: grid;
+  }
+
+  // Its words as drawn: a browser darkens light ones as it prints, for white
+  // paper, and these may stand on a box the teacher made dark.
+  :is(code.mermaid, .plantoir-diagram-for-paper) svg {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
 

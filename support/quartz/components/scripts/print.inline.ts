@@ -49,6 +49,7 @@ import {
   role,
 } from "./printRules"
 import type { Block, BudgetStage, Paper, PrintMoment } from "./printRules"
+import { DRAWING, FOR_PAPER } from "./diagramLooks"
 
 type Mode = "questionsOnly" | "answersOnly" | "withAnswersAtTheEnd"
 type Corners = { topLeft: string; topRight: string; bottomLeft: string; bottomRight: string }
@@ -126,18 +127,6 @@ const COUNTED = [
   ".plantoir-number",
   ".plantoir-part-mark",
 ].join(", ")
-// The colours a Mermaid diagram is drawn from (mermaid.inline.ts's cssVars).
-const DIAGRAM_COLOURS = [
-  "--secondary",
-  "--tertiary",
-  "--gray",
-  "--light",
-  "--lightgray",
-  "--highlight",
-  "--dark",
-  "--darkgray",
-]
-
 // Engines that draw only in the browser (#485 E1's functionplot, #455's code
 // runner) add a function here that finishes drawing everything on the page;
 // each is awaited before the handout is made.
@@ -267,9 +256,8 @@ function stampCurriculum(settings: Settings) {
 
 // Every diagram drawn again: Quartz's Mermaid code empties each diagram the
 // moment the theme changes and puts a new drawing in when it is done, so the
-// drawings are back when every diagram holds one again. Watched rather than
-// announced, so nothing in the site's own Mermaid script changes - it is
-// inlined into every page, printable or not. Gives up after `milliseconds`.
+// drawings are back when every diagram holds one again and is marked as being
+// drawn no more. Gives up after `milliseconds`.
 function diagramsRedrawn(diagrams: Element[], milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
     let finished = false
@@ -277,7 +265,7 @@ function diagramsRedrawn(diagrams: Element[], milliseconds: number): Promise<voi
     // drawing, an svg sits inside a temporary box instead (measured: printing
     // on the first svg found printed a blank space where the diagram goes).
     const allDrawn = () =>
-      diagrams.every((diagram) => diagram.querySelector(":scope > svg") !== null)
+      diagrams.every((diagram) => diagram.querySelector(":scope > svg") !== null && !diagram.hasAttribute(DRAWING))
     const finish = () => {
       if (finished) {
         return
@@ -294,7 +282,7 @@ function diagramsRedrawn(diagrams: Element[], milliseconds: number): Promise<voi
       }
     })
     for (const diagram of diagrams) {
-      observer.observe(diagram, { childList: true, subtree: true })
+      observer.observe(diagram, { childList: true, subtree: true, attributeFilter: [DRAWING] })
     }
     const timer = setTimeout(finish, milliseconds)
     if (allDrawn()) {
@@ -1875,6 +1863,37 @@ async function printHandout(mode: Mode, paper: Paper, box: HTMLElement, settings
   }
 }
 
+// ⌘P on every page, printable or not: a dark page prints in its light look (ruling
+// 380). Nobody is told of a change of theme: a diagram would answer it by drawing
+// itself again, and drawn while it prints its words are measured wrongly and cut
+// off (#577). Each diagram has its light drawing beside it already, which the
+// stylesheet puts in its place on paper (diagramLooks.ts, #1261).
+function darkPageForPaper() {
+  const html = document.documentElement
+  if (busy || html.getAttribute("saved-theme") !== "dark") {
+    return
+  }
+  html.classList.add(FROM_DARK)
+  html.setAttribute("saved-theme", "light")
+}
+
+function darkPageBack() {
+  const html = document.documentElement
+  if (!html.classList.contains(FROM_DARK)) {
+    return
+  }
+  html.classList.remove(FROM_DARK)
+  html.setAttribute("saved-theme", "dark")
+  // One first drawn in the middle of the print, on a slow line, was drawn light.
+  const diagrams = Array.from(document.querySelectorAll(".center pre:has(> code.mermaid)"))
+  if (diagrams.some((diagram) => !diagram.querySelector(`:scope > .${FOR_PAPER}`))) {
+    document.dispatchEvent(new CustomEvent("themechange", { detail: { theme: "dark" } }))
+  }
+}
+
+window.addEventListener("beforeprint", darkPageForPaper)
+window.addEventListener("afterprint", darkPageBack)
+
 document.addEventListener("nav", () => {
   const html = document.documentElement
   html.classList.remove(PRINTABLE, FROM_DARK)
@@ -1995,10 +2014,7 @@ document.addEventListener("nav", () => {
     }
   }
 
-  // ⌘P: questions only, laid out by the browser (decision 7), in light
-  // colours. Diagrams already drawn dark cannot be re-drawn in time, so the
-  // stylesheet inverts them while printing (review S5).
-  let wasDark = false
+  // ⌘P: questions only, laid out by the browser (decision 7).
   // Titles lose "(click to expand)" on paper too (decision 5), and get their
   // own words back afterwards.
   const titlesBefore: Map<Element, string> = new Map()
@@ -2014,37 +2030,12 @@ document.addEventListener("nav", () => {
         inner.textContent = cleaned
       }
     }
-    wasDark = html.getAttribute("saved-theme") === "dark"
-    if (wasDark) {
-      // A diagram drawn dark keeps the dark colours it was drawn with, so
-      // that inverting it as a whole gives dark lines and words on light
-      // shapes; flipping only the page's colours left light words on light
-      // shapes (measured in Chrome).
-      const page = getComputedStyle(html)
-      for (const diagram of document.querySelectorAll(".center pre:has(> code.mermaid)")) {
-        for (const name of DIAGRAM_COLOURS) {
-          ;(diagram as HTMLElement).style.setProperty(name, page.getPropertyValue(name))
-        }
-      }
-      html.classList.add(FROM_DARK)
-      html.setAttribute("saved-theme", "light")
-    }
   }
   const afterPrint = () => {
     for (const [inner, markup] of titlesBefore) {
       inner.innerHTML = markup
     }
     titlesBefore.clear()
-    if (wasDark) {
-      for (const diagram of document.querySelectorAll(".center pre:has(> code.mermaid)")) {
-        for (const name of DIAGRAM_COLOURS) {
-          ;(diagram as HTMLElement).style.removeProperty(name)
-        }
-      }
-      html.classList.remove(FROM_DARK)
-      html.setAttribute("saved-theme", "dark")
-      wasDark = false
-    }
   }
   window.addEventListener("beforeprint", beforePrint)
   window.addEventListener("afterprint", afterPrint)

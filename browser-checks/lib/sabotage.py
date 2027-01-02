@@ -530,13 +530,13 @@ def diagram_buttons_on_paper(site: Path) -> str:
 
 
 def handout_diagram_words(site: Path) -> str:
-    add_style(site, "Handout", "@media print { html.plantoir-printable code.mermaid p { font-size: 11px !important; } }")
+    add_style(site, "Handout", "@media print { html.plantoir-printable :is(code.mermaid, .plantoir-diagram-for-paper) p { font-size: 11px !important; } }")
     return "a diagram's words printed smaller than they were measured"
 
 
 def handout_diagram_dark(site: Path) -> str:
-    add_style(site, "Handout", "@media print { html.plantoir-printing-from-dark code.mermaid p { color: #000 !important; } }")
-    return "a dark diagram's words printed from black"
+    add_style(site, "Handout", "@media print { html:not(#a) .plantoir-diagram-for-paper p { color: #ccc !important; } }")
+    return "a dark page's diagram printed in the dark page's pale words"
 
 
 def handout_words_blank(site: Path) -> str:
@@ -556,6 +556,38 @@ def handout_words_by_link_early(site: Path) -> str:
     add_script(site, "Wrapped Text", "a-face-at-the-link.js",
                "document.addEventListener('nav', () => { if (document.querySelector('.plantoir-print-menu-box')) fetch('../static/pagedjs/fonts/lmroman10-regular.otf') })\n")
     return "a face for paper asked for as a link opens the handout"
+
+
+def print_theme_taken(site: Path) -> str:
+    add_script(site, "Handout", "every-look-is-a-choice.js",
+               "matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { const theme = e.matches ? 'dark' : 'light'\n"
+               "  document.documentElement.setAttribute('saved-theme', theme); localStorage.setItem('theme', theme)\n"
+               "  document.dispatchEvent(new CustomEvent('themechange', { detail: { theme } })) })\n")
+    return "a print taken for the visitor's own choice of light or dark"
+
+
+def diagram_words_pale(site: Path) -> str:
+    add_style(site, "Every Diagram", "html:not(#a):not(#b) svg[aria-roledescription=timeline] :is(text, tspan) { fill: #8a8a8a !important; } "
+              "html:not(#a):not(#b) svg[aria-roledescription=timeline] :is(rect, path) { fill: #999 !important; }")
+    return "a timeline's words in the colour of the shape behind them"
+
+
+def diagram_colours_alike(site: Path) -> str:
+    add_style(site, "Every Diagram", "html:not(#a):not(#b) svg rect.task:is(.active0, .active1, .done0, .done1) { fill: #777 !important; }")
+    return "a Gantt chart's task under way in the grey of a finished one"
+
+
+def diagram_prints_dark(site: Path) -> str:
+    add_style(site, "Every Diagram", "@media print { html:not(#a):not(#b) pre > code.mermaid { display: grid !important; } "
+              "html:not(#a):not(#b) .plantoir-diagram-for-paper { display: none !important; } }")
+    return "a dark page printing its diagrams as they are on the screen"
+
+
+def diagrams_by_link_dark(site: Path) -> str:
+    add_script(site, "Diagrams", "another-colour-for-the-paper.js", "new MutationObserver(() => { if (document.querySelectorAll('article code.mermaid').length < 18) return; "
+               "for (const style of document.querySelectorAll('.plantoir-diagram-for-paper svg > style:not([data-dark])')) { style.dataset.dark = ''; style.append('text{fill:#ccc}') } })"
+               ".observe(document, { subtree: true, childList: true })")
+    return "a page reached by a link whose drawings for the paper are in another colour"
 
 
 def handout_words_late(site: Path) -> str:
@@ -958,6 +990,11 @@ DOERS = {
     "handout diagram dark": handout_diagram_dark,
     "handout words blank": handout_words_blank,
     "handout words early": handout_words_early,
+    "print theme taken": print_theme_taken,
+    "diagram words pale": diagram_words_pale,
+    "diagram colours alike": diagram_colours_alike,
+    "diagram prints dark": diagram_prints_dark,
+    "diagrams by link dark": diagrams_by_link_dark,
     "handout words late": handout_words_late,
     "handout words by link early": handout_words_by_link_early,
     "print diagram words": print_diagram_words,

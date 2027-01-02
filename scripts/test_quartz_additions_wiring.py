@@ -24,6 +24,7 @@ Run with:
 
     python3 scripts/test_quartz_additions_wiring.py
 """
+import os
 import shutil
 import tempfile
 import unittest
@@ -475,6 +476,32 @@ class WiringTests(unittest.TestCase):
         self.files["config"].write_text(changed, encoding="utf-8")
         build_site.wire_quartz_additions(self.output)
         self.assertNotIn("PlantoirQuizzes", self.text("config"))
+
+    def test_a_print_is_not_taken_for_the_computers_own_look(self):
+        """#1261: darkmode.inline.ts, edited once over two builds; both edits
+        or none. Quartz v4.5.0's own words around each place."""
+        opening = 'document.addEventListener("nav", () => {\n  const switchTheme = () => {\n    switched()\n  }\n'
+        listener = '  const themeChange = (e: MediaQueryListEvent) => {\n    const newTheme = e.matches ? "dark" : "light"\n  }\n})\n'
+        with tempfile.TemporaryDirectory() as temporary:
+            script = Path(temporary) / "darkmode.inline.ts"
+            script.write_text(opening + listener, encoding="utf-8")
+            build_site._wire_print_theme(script)
+            once = script.read_text(encoding="utf-8")
+            build_site._wire_print_theme(script)
+            self.assertEqual(script.read_text(encoding="utf-8"), once)
+            self.assertEqual(once.count(build_site.PRINT_THEME_MARKER), 1)
+            self.assertIn("  const themeChange = (e: MediaQueryListEvent) => {\n    if (printing || computerDark.matches === computerIsDark) return\n", once)
+            self.assertIn('window.addEventListener("beforeprint"', once)
+            moved = opening + listener.replace("themeChange", "lookChange")
+            script.write_text(moved, encoding="utf-8")
+            build_site._wire_print_theme(script)
+            self.assertEqual(script.read_text(encoding="utf-8"), moved)
+            # Quartz's own file, where it is: the image, or a builder set up by hand.
+            own = Path(os.environ.get("PLANTOIR_QUARTZ_DIR") or "/opt/quartz") / "quartz/components/scripts/darkmode.inline.ts"
+            if own.is_file():
+                shutil.copyfile(own, script)
+                build_site._wire_print_theme(script)
+                self.assertEqual(script.read_text(encoding="utf-8").count(build_site.PRINT_THEME_MARKER), 1)
 
     def test_a_moved_anchor_is_left_alone(self):
         changed = CONFIG.replace("Plugin.SyntaxHighlighting(", "Plugin.Highlighting(")
