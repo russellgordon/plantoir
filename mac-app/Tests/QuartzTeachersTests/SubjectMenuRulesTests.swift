@@ -168,4 +168,20 @@ final class SubjectMenuRulesTests: XCTestCase {
             }
         }
     }
+
+    /// While a section's scheduled deploy is being removed, the three
+    /// commands about it are greyed, and the rest are as they were (#1284).
+    func testTheScheduleCommandsWaitWhileADeployIsBeingRemoved() {
+        for hasSchedule in [true, false] {
+            var situation: SubjectMenuRules.Situation = SubjectMenuRules.Situation()
+            situation.hasFolder = true
+            situation.row = .section
+            situation.hasSchedule = hasSchedule
+            let before: Set<SubjectMenuRules.Item> = SubjectMenuRules.enabledItems(situation)
+            let schedule: Set<SubjectMenuRules.Item> = [.scheduleDeploy, .changeDeployTime, .cancelScheduledDeploy]
+            XCTAssertFalse(before.isDisjoint(with: schedule))
+            situation.scheduleIsBeingRemoved = true
+            XCTAssertEqual(SubjectMenuRules.enabledItems(situation), before.subtracting(schedule))
+        }
+    }
 }

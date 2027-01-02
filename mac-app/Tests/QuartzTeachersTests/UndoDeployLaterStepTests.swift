@@ -306,11 +306,100 @@ final class UndoDeployLaterStepTests: XCTestCase {
             contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("SidebarView.swift"), encoding: .utf8
         )
         let body: String = SheetConventionScanTests.functionBody(named: "cancelScheduledDeploy", in: sidebar)
-        XCTAssertTrue(body.contains("ScheduledDeploy.cancelScheduledDeploy("), body)
+        XCTAssertTrue(body.contains("ScheduledDeploy.cancelScheduledDeployOffTheMainActor("), body)
         XCTAssertTrue(
             body.contains("maker: UndoStepMaker(madeBy: \"menu\", action: ScheduledDeploy.cancelActionKey)"),
             "the sidebar's cancel is made as a step by the menu: \(body)"
         )
+    }
+
+    /// A `launchctl` that answers only when it is let go, and says which
+    /// thread waited for it. On the main thread it answers at once, so a
+    /// removal made there fails the test instead of stopping it for ever.
+    final class SlowLaunchControl: LaunchControlRunning {
+
+        // MARK: - Stored properties
+
+        private let askedOnTheMainThread: LockedValue<[Bool]> = LockedValue([])
+        private let isLetGo: LockedValue<Bool> = LockedValue(false)
+        private let gate: NSCondition = NSCondition()
+
+        // MARK: - Computed properties
+
+        /// One answer for each time a job was to be ended.
+        var asked: [Bool] {
+            return askedOnTheMainThread.value
+        }
+
+        // MARK: - Functions
+
+        func bootstrap(plistURL: URL) -> String? {
+            return nil
+        }
+
+        func bootOut(label: String) {
+            let isMain: Bool = Thread.isMainThread
+            askedOnTheMainThread.value = askedOnTheMainThread.value + [isMain]
+            if isMain {
+                return
+            }
+            gate.lock()
+            while !isLetGo.value {
+                gate.wait()
+            }
+            gate.unlock()
+        }
+
+        func letGo() {
+            gate.lock()
+            isLetGo.value = true
+            gate.broadcast()
+            gate.unlock()
+        }
+    }
+
+    /// (5b) Remove Scheduled Deploy from the Section menu, in the real
+    /// sidebar: `launchctl` is waited for off the main thread, the window
+    /// goes on meanwhile with the commands about that schedule greyed, and
+    /// they are back once it is done (#1284).
+    func testRemovingFromTheMenuNeverWaitsOnTheMainThread() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(hasDeployedBefore: true)
+        root = made.root
+        XCTAssertEqual(made.course.code, "ICS3U")
+        XCTAssertNil(set(made.course, at: ahead(days: 3)))
+        let slow: SlowLaunchControl = SlowLaunchControl()
+        UndoScheduledDeploys.runnerOverride.value = slow
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.chooseWorkspace(at: root)
+        let section: SidebarSelection = .section("ICS3U", 1)
+        workspace.selection = section
+        let screen: ScreenUnderTest = ScreenUnderTest(showing: SidebarView().environment(workspace))
+        defer {
+            slow.letGo()
+            screen.close()
+            UndoScheduledDeploys.runnerOverride.value = nil
+        }
+        screen.wait("the sidebar is drawn") {
+            return !AccessibilityTree(ofWindowTitled: screen.window.title)
+                .elements(identifiedAs: "addCourseButton").isEmpty
+        }
+        XCTAssertEqual(workspace.selectedCourse?.code, "ICS3U")
+        // Asked again until it is taken: a command that comes before the
+        // window has drawn once is not a change the sidebar can see.
+        screen.wait("launchctl is asked") {
+            if workspace.scheduledDeploysBeingRemoved.isEmpty && slow.asked.isEmpty {
+                workspace.sidebarCommandRequest = SidebarCommandRequest(item: .cancelScheduledDeploy, selection: section)
+            }
+            return !slow.asked.isEmpty
+        }
+        XCTAssertEqual(slow.asked, [false], "launchctl was waited for on the main thread")
+        XCTAssertEqual(workspace.scheduledDeploysBeingRemoved, [section], "the commands are greyed meanwhile")
+        slow.letGo()
+        screen.wait("the removal ends") {
+            return workspace.scheduledDeploysBeingRemoved.isEmpty
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: plistURL.path))
+        XCTAssertEqual(try steps().last?.action?.key, "cancelScheduledDeploy")
     }
 
     /// (6) launchd refuses the job as it is set: nothing is recorded and
