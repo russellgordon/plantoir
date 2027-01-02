@@ -74,7 +74,7 @@ import { startSiteServer } from "./lib/site_server.mjs"
 import { LinesJudge, readTheLines, watchTheLines } from "./lib/sketch_lines.mjs"
 import { judgeThisDeploy, saidOfThisDeploy } from "./lib/this_deploy.mjs"
 import { SABOTAGE_LIMIT_MS, withinLimit } from "./lib/time_limit.mjs"
-import { whyItFailed } from "./lib/why_it_failed.mjs"
+import { saidByTheRow, whyItFailed } from "./lib/why_it_failed.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROWS = JSON.parse(readFileSync(join(HERE, "rendered_rows.json"), "utf-8"))
@@ -1555,7 +1555,7 @@ async function whyEmpty(canvas) {
       box: `${Math.round(box.width)} by ${Math.round(box.height)}`,
       paper: canvas.closest("figure").querySelector(":scope > .pl-model-print")?.src ?? "",
     }
-  }).catch((error) => ({ error: String(error.message ?? error).split("\n")[0] }))
+  }).catch((error) => ({ error: whyItFailed(error) }))
   if (facts.error) return ` (why could not be asked: ${facts.error})`
   const told = facts.paper.startsWith("data:image/png;base64,") ? standing(modelIn(Buffer.from(facts.paper.split(",")[1], "base64"))) : "no picture"
   const context = facts.lost === null ? "gone" : facts.lost ? "LOST" : "alive"
@@ -3351,7 +3351,7 @@ async function redRun(engines) {
           const problems = []
           if (!target) problems.push(`${sabotage.aims} did not run`)
           else if (target.state !== "FAIL") problems.push(`${sabotage.aims} ${target.state === "OK" ? "PASSED" : "was " + target.state} on its sabotage (${target.detail})`)
-          else if (!target.detail.includes(sabotage.reason)) problems.push(`${sabotage.aims} failed, but not for its own reason (wanted "${sabotage.reason}", it said: ${target.detail})`)
+          else if (!saidByTheRow(target.detail).includes(sabotage.reason)) problems.push(`${sabotage.aims} failed, but not for its own reason (wanted "${sabotage.reason}", it said: ${target.detail})`)
           problems.push(...mustRedProblems(sabotage, outcomes))
           const others = []
           for (const one of outcomes) {
@@ -3367,7 +3367,7 @@ async function redRun(engines) {
           else say("OK", `sabotage ${sabotage.name}`, name, `${sabotage.aims} failed for its own reason: ${target.detail}${others.length ? `; ${others.join(", ")} still passed` : ""} (${took} s)`)
         }))
       } catch (error) {
-        say("FAIL", `sabotage ${sabotage.name}`, null, `could not be run: ${String(error.message ?? error).split("\n")[0]}`)
+        say("FAIL", `sabotage ${sabotage.name}`, null, `could not be run: ${whyItFailed(error)}`)
       } finally {
         await server?.close()
         rmSync(copy, { recursive: true, force: true })
@@ -3419,7 +3419,7 @@ if (Object.values(engines).some((engine) => engine !== null)) {
   try {
     timing = options.expectRed ? await redRun(engines) : await plainRun(engines)
   } catch (error) {
-    say("FAIL", "the check", null, String(error.message ?? error).split("\n")[0])
+    say("FAIL", "the check", null, whyItFailed(error))
   }
 }
 const failed = results.some((one) => one.state === "FAIL")

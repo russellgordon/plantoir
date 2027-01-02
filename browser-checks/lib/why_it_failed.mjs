@@ -13,6 +13,9 @@
 const MOST_STEPS = 12
 const LONGEST_STEP = 200
 
+// What stands between the row's own words and the call log.
+const THE_STEPS = " Its last steps: "
+
 const COLOURS = /\u001b\[[0-9;]*m/g
 
 // One line: the error's first line, and the steps of its call log when it has one.
@@ -27,5 +30,11 @@ export function whyItFailed(error) {
   }
   if (steps.length === 0) return lines[0]
   const last = steps.slice(-MOST_STEPS)
-  return `${lines[0]} Its last steps: ${last.join(" > ")}`
+  return `${lines[0]}${THE_STEPS}${last.join(" > ")}`
+}
+
+// A row's own words, its call log left out: a log holds pieces of the page, so
+// a sabotage's reason found there is no proof that the row failed for it.
+export function saidByTheRow(detail) {
+  return detail.split(THE_STEPS)[0]
 }
