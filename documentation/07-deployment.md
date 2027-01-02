@@ -1773,7 +1773,7 @@ with a real token):
 |---|---|---|
 | Cloudflare | `GET /user/tokens/verify` → `result` | `status`: `active`, `disabled` or `expired`; `expires_on`: optional date-time ([developers.cloudflare.com/api/resources/user/subresources/tokens/methods/verify](https://developers.cloudflare.com/api/resources/user/subresources/tokens/methods/verify/)) |
 | Netlify | `GET /api/v1/user` | the account (id, email, site count…), nothing about the token; no documented endpoint returns a personal access token's expiry ([open-api.netlify.com](https://open-api.netlify.com/)) |
-| GitHub | | #669's to measure with a real token first (the first ruling); not in this piece |
+| GitHub | any answer, `GET /user` included | the header `github-authentication-token-expiration: 2027-01-09 00:30:58 UTC` (seen with a real token, 1 January 2027, #669's trial); absent for a token with no end date |
 
 To be measured by the director with a test token: the instant Cloudflare
 stores for an end date picked in its dashboard's TTL field (midnight UTC or
@@ -1781,6 +1781,21 @@ the teacher's local midnight), whether verify ever answers `success: true`
 with `status: expired`, and what `GET /accounts/{id}/pages/projects` answers
 for an account the token does not name (403 or 404; both are read as
 `tokenCannotUseAccount` only when the body is Cloudflare's refusal).
+
+**GitHub's account check says nothing of what the token may do (#1275).** A
+token made with "Public repositories", or without the link's permissions, signs
+in, so Settings said "Connected to GitHub." and the teacher learned of it when
+a deploy stopped. A **save** now also sends `POST /user/repos` with `{}`: a
+request for a repository with no name, which GitHub cannot make, so nothing
+can change. GitHub's own `403 "Resource not accessible by personal access
+token"` is `tokenCannotDoThis` and the token is not saved; every other answer,
+the 422 for the missing name included, says nothing of the token and the save
+goes on. Asked at a save only: a status check sends nothing that could be read
+as a change, and a token pasted at a deploy's own question is judged by that
+deploy moments later. GitHub documents the words
+([docs.github.com, "Resource not accessible"](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api));
+that it judges the permission BEFORE the missing name is not measured with a
+real token. Were it the other way round, a weak token would be saved as before.
 
 **The end date is an instant, shown as a local date.** The launcher keeps
 `expires_on` exactly as written when it is an ISO 8601 date and time with
@@ -1795,7 +1810,9 @@ standalone build of the Swift rule against the contract, in the scratchpad's
 fails "exactly 30 days"; the calendar left in UTC fails 11).
 
 **The Deploy screen warns from a remembered date (review MUST 2).** A
-deploy to Cloudflare prints `PLANTOIR_TOKEN_ENDS: cloudflare <date>` (or
+deploy to Cloudflare, or to GitHub since #1275 (`github` in the line, its date
+from `github_token_check`, kept as `githubTokenEndsOn`; everything below is the
+same), prints `PLANTOIR_TOKEN_ENDS: cloudflare <date>` (or
 `none`) after its token check is accepted. It costs no request of its own
 (review M4): the saved token's check asks `token_check_answer` with
 `TOKEN_CHECK_SAYS_THE_END=true`, which answers `accepted <date>` (or

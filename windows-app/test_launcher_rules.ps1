@@ -627,6 +627,11 @@ $null = $server.AddScript({
         $served[$path] = [string]$context.Request.Headers['Authorization']
         $answer = $answers[$path]; if (-not $answer) { $answer = @(404, 'none') }
         $context.Response.StatusCode = [int]$answer[0]
+        if ($path -eq '/ends200') {
+            $context.Response.StatusCode = 200
+            $context.Response.AddHeader('github-authentication-token-expiration', '2027-07-31 04:00:00 UTC')
+            $served['sent'] = $context.Request.HttpMethod + ' ' + (New-Object IO.StreamReader($context.Request.InputStream)).ReadToEnd()
+        }
         if ($answer[0] -eq 302) { $context.Response.RedirectLocation = 'http://127.0.0.1:' + $context.Request.Url.Port + '/portal' }
         $bytes = [Text.Encoding]::UTF8.GetBytes([string]$answer[1])
         $context.Response.OutputStream.Write($bytes, 0, $bytes.Length)
@@ -648,6 +653,9 @@ try {
         Report 'tokenCheckOverHttp' ($c.path + ' sends the token as a Bearer header') ($served[$c.path] -ceq 'Bearer stub-token-never-leaves-this-test') "the server saw '$($served[$c.path])'"
     }
     Report 'tokenCheckOverHttp' 'a redirect is not followed' (-not $served.ContainsKey('/portal')) 'the portal page behind the 302 was fetched'
+    # GitHub's end date comes in a header, and JSON to send makes it a POST (#1275).
+    $heard = Invoke-TokenCheck ($base + '/ends200') 'stub-token-never-leaves-this-test' '{}'
+    Report 'tokenCheckOverHttp' 'the end date in the header is read, and the JSON is sent' (($heard.TokenEnds -ceq '2027-07-31 04:00:00 UTC') -and ($served['sent'] -ceq 'POST {}')) "got '$($heard.TokenEnds)', the server saw '$($served['sent'])'"
     # Port 9 (discard) is closed on this PC: nothing answers, and that is 0.
     $nothing = Invoke-TokenCheck 'http://127.0.0.1:9/' 'stub-token-never-leaves-this-test'
     Report 'tokenCheckOverHttp' 'nothing answering is status 0' (($nothing.Status -eq 0) -and ((Get-TokenCheckAnswer $nothing.Status $nothing.Body $cf.Accepted $cf.Refused) -eq 'unheard')) "got $($nothing.Status)"

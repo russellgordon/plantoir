@@ -142,8 +142,8 @@ final class DeployTokenPanel {
         "removed": "Settings ▸ Deploying — removed the {service} token",
         "refused": "Settings ▸ Deploying — a new {service} token was not saved: {problem}",
         "keptOld": "Settings ▸ Deploying — kept the old {service} token, because the new one cannot reach {count} class website(s)",
-        "endDateLearned": "The Cloudflare token's end date is now {date}, as {source} read it",
-        "endDateNone": "The Cloudflare token has no end date, as {source} read it",
+        "endDateLearned": "The {service} token's end date is now {date}, as {source} read it",
+        "endDateNone": "The {service} token has no end date, as {source} read it",
         "sourceSettings": "Settings ▸ Deploying",
         "sourceDeploy": "a deploy",
         "sourceScheduledDeploy": "a scheduled deploy",
@@ -527,16 +527,16 @@ final class DeployTokenPanel {
     }
 
     /// The end date the Deploy screen warns from, kept when a check read
-    /// one for Cloudflare, and cleared when there is no token. A removal
+    /// one for Cloudflare or GitHub, and cleared when there is no token. A removal
     /// clears it without a trail line of its own: the removal has one.
     func rememberTheEndDate(from answer: DeployTokenAnswer) {
-        if destination != .cloudflare {
+        if !DeployTokenDestination.thatSayWhenATokenEnds.contains(destination) {
             return
         }
         if answer.answer == "accepted" {
-            DeployTokenEndReport.keep(endsOn: answer.endsOn, source: .settings, in: settings)
+            DeployTokenEndReport.keep(endsOn: answer.endsOn, for: destination, source: .settings, in: settings)
         } else if answer.answer == "notSaved" {
-            settings.cloudflareTokenEndsOn = ""
+            DeployTokenEndReport.write("", for: destination, in: settings)
         }
     }
 

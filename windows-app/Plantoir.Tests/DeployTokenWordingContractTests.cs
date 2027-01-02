@@ -100,7 +100,7 @@ public class DeployTokenWordingContractTests : IDisposable
     [Fact]
     public void OnlyAnAnswerAboutTheTokenMarksTheBox()
     {
-        foreach (string problem in new[] { "tokenEmpty", "tokenHasSpaces", "tokenNotPlainText", "tokenRefused", "tokenExpired", "tokenDisabled", "tokenCannotUseAccount" })
+        foreach (string problem in new[] { "tokenEmpty", "tokenHasSpaces", "tokenNotPlainText", "tokenRefused", "tokenExpired", "tokenDisabled", "tokenCannotUseAccount", "tokenCannotDoThis" })
             Assert.True(DeployTokenWording.RefusesTheToken(Save("refused", problem)), problem);
         foreach (string? problem in new[] { "tokenCannotReachSites", "sitesNotChecked", "couldNotSave", "accountNotValid", null })
             Assert.False(DeployTokenWording.RefusesTheToken(Save("unheard", problem)), problem);
@@ -181,12 +181,42 @@ public class DeployTokenWordingContractTests : IDisposable
     public void TheDeployScreenWarnsOnlyForADateThatIsNearOrPast()
     {
         var toronto = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
-        string? Warning(string kept, string now) => DeployTokenWording.DeployScreenWarning(kept, DateTimeOffset.Parse(now, CultureInfo.InvariantCulture), toronto, English);
+        string? Warning(string kept, string now) => DeployTokenWording.DeployScreenWarning(DeployTokenDestination.Cloudflare, kept, DateTimeOffset.Parse(now, CultureInfo.InvariantCulture), toronto, English);
         const string ends = "2027-07-01T00:00:00Z";
         Assert.Null(Warning(ends, "2027-05-31T16:00:00Z"));
         Assert.Equal("The Cloudflare token ends on 30 June 2027. Make a new one and change it in File ▸ Settings ▸ Deploying before then.", Warning(ends, "2027-06-01T16:00:00Z"));
         Assert.Equal("The Cloudflare token ended on 30 June 2027, so deploys to Cloudflare will stop. Change it in File ▸ Settings ▸ Deploying.", Warning(ends, "2027-07-01T00:00:00Z"));
         Assert.Null(Warning("", "2027-07-01T00:00:00Z"));
+    }
+
+    /// <summary>#1275: each service's own date, only for a course that deploys there, and not beside that service's own banner.</summary>
+    [Fact]
+    public void TheDeployScreenWarnsAboutEachServiceTheCourseUses()
+    {
+        var settings = new AppSettings { CloudflareTokenEndsOn = "2027-07-01T00:00:00Z", GitHubTokenEndsOn = "2027-06-20T12:00:00Z" };
+        var now = DateTimeOffset.Parse("2027-06-10T16:00:00Z", CultureInfo.InvariantCulture);
+        string? Warnings(DeployTokenDestination? asked, params string[] types) =>
+            DeployTokenWording.DeployScreenWarnings(types, asked, settings, now, TimeZoneInfo.Utc, English);
+        const string gitHubs = "The GitHub token ends on 20 June 2027. Make a new one and change it in File ▸ Settings ▸ Deploying before then.";
+        Assert.Equal(gitHubs, Warnings(null, "github_pages"));
+        Assert.Null(Warnings(null, "netlify", "local_folder"));
+        Assert.Null(Warnings(DeployTokenDestination.GitHub, "github_pages"));
+        Assert.Equal(gitHubs, Warnings(DeployTokenDestination.Cloudflare, "cloudflare_pages", "github_pages"));
+        Assert.EndsWith("\n\n" + gitHubs, Warnings(null, "github_pages", "cloudflare_pages"));
+    }
+
+    /// <summary>#1275: GitHub's date is kept beside Cloudflare's, never over it.</summary>
+    [Fact]
+    public void GitHubsDateIsKeptOnItsOwn()
+    {
+        var settings = new AppSettings { CloudflareTokenEndsOn = "2027-07-01T00:00:00Z" };
+        DeployTokenEndReport.Keep(new DeployTokenEndReport(DeployTokenDestination.GitHub, "2027-07-31T04:00:00Z", false), DeployTokenEndSource.Settings, settings);
+        Assert.Equal("2027-07-31T04:00:00Z", AppSettings.Load(_settingsPath).GitHubTokenEndsOn);
+        Assert.Equal("2027-07-01T00:00:00Z", AppSettings.Load(_settingsPath).CloudflareTokenEndsOn);
+        Assert.EndsWith("The GitHub token's end date is now 2027-07-31T04:00:00Z, as Settings ▸ Deploying read it", Assert.Single(TrailLines()));
+        DeployTokenEndReport.Keep(new DeployTokenEndReport(DeployTokenDestination.GitHub, null, true), DeployTokenEndSource.Deploy, settings);
+        Assert.Equal("", AppSettings.Load(_settingsPath).GitHubTokenEndsOn);
+        Assert.Equal("2027-07-01T00:00:00Z", AppSettings.Load(_settingsPath).CloudflareTokenEndsOn);
     }
 
     [Fact]
@@ -198,7 +228,8 @@ public class DeployTokenWordingContractTests : IDisposable
             string line = (string)row!["line"]!;
             var said = DeployTokenEndReport.SaidIn(line);
             if (row["expect"] is not { } expect) { Assert.True(said is null, line); continue; }
-            Assert.Equal(new DeployTokenEndReport((string?)expect["endsOn"], (bool?)expect["cleared"] ?? false), said);
+            var named = (string?)expect["service"] == "github" ? DeployTokenDestination.GitHub : DeployTokenDestination.Cloudflare;
+            Assert.Equal(new DeployTokenEndReport(named, (string?)expect["endsOn"], (bool?)expect["cleared"] ?? false), said);
             Assert.True(TranscriptBuilder.IsMachineLine(line), line);
         }
         Assert.Null(DeployTokenEndReport.SaidIn("Deploying to Cloudflare"));
@@ -209,19 +240,19 @@ public class DeployTokenWordingContractTests : IDisposable
     public void TheKeptDateIsStoredAndIsOnTheTrailOnlyWhenItChanges()
     {
         var settings = new AppSettings();
-        var date = new DeployTokenEndReport("2027-07-01T00:00:00Z", false);
+        var date = new DeployTokenEndReport(DeployTokenDestination.Cloudflare, "2027-07-01T00:00:00Z", false);
         DeployTokenEndReport.Keep(date, DeployTokenEndSource.Deploy, settings);
         DeployTokenEndReport.Keep(date, DeployTokenEndSource.Settings, settings);
         Assert.Equal("2027-07-01T00:00:00Z", AppSettings.Load(_settingsPath).CloudflareTokenEndsOn);
         Assert.EndsWith("The Cloudflare token's end date is now 2027-07-01T00:00:00Z, as a deploy read it", Assert.Single(TrailLines()));
 
-        DeployTokenEndReport.Keep(new DeployTokenEndReport(null, true), DeployTokenEndSource.Deploy, settings);
+        DeployTokenEndReport.Keep(new DeployTokenEndReport(DeployTokenDestination.Cloudflare, null, true), DeployTokenEndSource.Deploy, settings);
         Assert.Equal("", AppSettings.Load(_settingsPath).CloudflareTokenEndsOn);
         Assert.Single(TrailLines());
 
         settings.CloudflareTokenEndReadAt = null;   // nothing newer is known
         DeployTokenEndReport.Keep(date, DeployTokenEndSource.ScheduledDeploy, settings, new DateTime(2026, 3, 4, 5, 6, 7));
-        DeployTokenEndReport.Keep(new DeployTokenEndReport(null, false), DeployTokenEndSource.Settings, settings);
+        DeployTokenEndReport.Keep(new DeployTokenEndReport(DeployTokenDestination.Cloudflare, null, false), DeployTokenEndSource.Settings, settings);
         Assert.Equal(3, TrailLines().Length);
         Assert.StartsWith("2026-03-04 05:06:07", TrailLines()[1]);
         Assert.EndsWith("The Cloudflare token has no end date, as Settings ▸ Deploying read it", TrailLines()[2]);
@@ -237,8 +268,8 @@ public class DeployTokenWordingContractTests : IDisposable
     public void ANightsRecordNeverTakesAwayANewerTokensDate(int minutes, string kept)
     {
         var settings = new AppSettings();
-        DeployTokenEndReport.Keep(new DeployTokenEndReport("2027-07-01T00:00:00Z", false), DeployTokenEndSource.Settings, settings);
-        DeployTokenEndReport.Keep(new DeployTokenEndReport(null, true), DeployTokenEndSource.ScheduledDeploy, AppSettings.Load(_settingsPath), DateTime.Now.AddMinutes(minutes));
+        DeployTokenEndReport.Keep(new DeployTokenEndReport(DeployTokenDestination.Cloudflare, "2027-07-01T00:00:00Z", false), DeployTokenEndSource.Settings, settings);
+        DeployTokenEndReport.Keep(new DeployTokenEndReport(DeployTokenDestination.Cloudflare, null, true), DeployTokenEndSource.ScheduledDeploy, AppSettings.Load(_settingsPath), DateTime.Now.AddMinutes(minutes));
         Assert.Equal(kept, AppSettings.Load(_settingsPath).CloudflareTokenEndsOn);
     }
 

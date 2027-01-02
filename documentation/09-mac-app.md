@@ -22266,7 +22266,8 @@ checked before it is saved (#696)"; the words are
   question.
 - **Remove Token** asks first and says a deploy set for later will not run.
 - **The end date travels to the Deploy screen** through
-  `AppSettings.cloudflareTokenEndsOn`, written by every Settings check and by
+  `AppSettings.cloudflareTokenEndsOn` (GitHub's in `githubTokenEndsOn`, #1275),
+  written by every Settings check and by
   `DeployTokenEndReport` from a deploy's `PLANTOIR_TOKEN_ENDS:` line (read in
   `ScriptRunner` and from a scheduled run's log, each naming itself as the
   source). `DeployTokenEndReport.keep` writes the trail line when the kept

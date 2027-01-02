@@ -137,7 +137,7 @@ Choose {{menu:editUndo}}, which names the deploy while it is the last thing you 
 A banner is a line above the website in the section's window, with a button that takes you to the place to put it right.
 
 - **Something a deploy needs is missing.** {{control:deployButton}} is greyed until it is there. The banner names it: your Cloudflare Account ID, a token, or both. It also shows when the service did not accept your token, or when your Cloudflare token cannot deploy to your account. Press {{control:openSettings}}. See [See, change or remove a deploy token](page:deploy-tokens).
-- **A Cloudflare token is about to end.** The banner shows when the token's end date is less than 30 days away, and after that date. Deploys still work until the token ends. Press {{control:deployTokenEndOpenSettings}} and change the token.
+- **A Cloudflare or GitHub token is about to end.** The banner shows when the token's end date is less than 30 days away, and after that date. Deploys still work until the token ends. Press {{control:deployTokenEndOpenSettings}} and change the token.
 - **The section's custom domain is not valid.** The section was deployed, and its website is at the address the service gives. Students cannot reach it at the domain. Press {{control:customAddressNotValidButton}} in the banner, then correct the domain or remove it. See [Choose where a section deploys](page:destinations).
 
 ## If it does not work

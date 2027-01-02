@@ -318,6 +318,21 @@ public sealed class DeployTokenPanelTests : IDisposable
         await Panel().CheckAsync();
         Assert.Equal(State.Saved, _states.Tokens.Cloudflare);
         Assert.Equal("2027-07-01T00:00:00Z", _own.Settings.CloudflareTokenEndsOn);
+        Assert.Equal("", _own.Settings.GitHubTokenEndsOn);
+    }
+
+    /// <summary>#1275: a check of GitHub's token keeps its date, and no token takes it away.</summary>
+    [Fact]
+    public async Task ACheckOfGitHubsTokenKeepsItsEndDate()
+    {
+        _own.Settings.CloudflareTokenEndsOn = "2027-07-01T00:00:00Z";
+        var panel = new DeployTokenPanel(DeployTokenDestination.GitHub, _own.Settings, _states, () => _folder,
+            (_, arguments, _) => Task.FromResult<DeployTokenAnswer?>(arguments[1] == "remove" ? Said(false, "notSaved") : Said(true, "accepted", endsOn: "2027-07-31T04:00:00Z")));
+        await panel.CheckAsync();
+        Assert.Equal("2027-07-31T04:00:00Z", _own.Settings.GitHubTokenEndsOn);
+        await panel.RemoveAsync();
+        Assert.Equal("", _own.Settings.GitHubTokenEndsOn);
+        Assert.Equal("2027-07-01T00:00:00Z", _own.Settings.CloudflareTokenEndsOn);
     }
 
     [Fact]

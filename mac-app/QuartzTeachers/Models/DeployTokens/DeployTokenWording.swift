@@ -53,6 +53,9 @@ nonisolated enum DeployTokenWording {
     nonisolated static let problemTokenDisabled: String = "{service} says that token is turned off. Nothing was changed."
     nonisolated static let problemTokenCannotUseAccount: String =
         "That token cannot deploy to the Cloudflare account in Settings. Check that it has the 'Cloudflare Pages - Edit' permission and names that account."
+    /// GitHub only (#1275): the token signs in, and may not make a website.
+    nonisolated static let problemTokenCannotDoThis: String =
+        "Your {service} token can’t deploy to your account.\n\n“All repositories” was probably not chosen when the token was made, or the form was filled in without Plantoir’s link."
     nonisolated static let problemUnheard: String =
         "Plantoir could not reach {service} to check this token, so it was not saved.\n\nThis {machine} may be offline, or the network may be waiting for you to sign in.\n\nConnect, then choose Save again."
     nonisolated static let problemCouldNotSave: String =
@@ -73,9 +76,9 @@ nonisolated enum DeployTokenWording {
     nonisolated static let placeSection: String = "{course} section {section}"
     nonisolated static let placeUnitPlans: String = "{course} unit plans for {year}"
     nonisolated static let deployScreenEndsSoon: String =
-        "The Cloudflare token ends on {date}. Make a new one and change it in {deployingSettings} before then."
+        "The {service} token ends on {date}. Make a new one and change it in {deployingSettings} before then."
     nonisolated static let deployScreenEnded: String =
-        "The Cloudflare token ended on {date}, so deploys to Cloudflare will stop. Change it in {deployingSettings}."
+        "The {service} token ended on {date}, so deploys to {service} will stop. Change it in {deployingSettings}."
     nonisolated static let openSettingsButton: String = "Open Settings…"
 
     // The words of #1129 and #925, from the accepted drawings.
@@ -162,6 +165,7 @@ nonisolated enum DeployTokenWording {
             "problemTokenExpired": problemTokenExpired,
             "problemTokenDisabled": problemTokenDisabled,
             "problemTokenCannotUseAccount": problemTokenCannotUseAccount,
+            "problemTokenCannotDoThis": problemTokenCannotDoThis,
             "problemUnheard": problemUnheard,
             "problemCouldNotSave": problemCouldNotSave,
             "problemAccountNotValid": problemAccountNotValid,
@@ -289,7 +293,7 @@ nonisolated enum DeployTokenWording {
         }
         let aboutTheToken: Set<String> = [
             "tokenEmpty", "tokenHasSpaces", "tokenNotPlainText", "tokenRefused",
-            "tokenExpired", "tokenDisabled", "tokenCannotUseAccount",
+            "tokenExpired", "tokenDisabled", "tokenCannotUseAccount", "tokenCannotDoThis",
         ]
         return aboutTheToken.contains(answer.problem ?? "")
     }
@@ -324,6 +328,8 @@ nonisolated enum DeployTokenWording {
             return filled(problemTokenDisabled, ["service": service])
         case "tokenCannotUseAccount":
             return problemTokenCannotUseAccount
+        case "tokenCannotDoThis":
+            return filled(problemTokenCannotDoThis, ["service": service])
         case "couldNotSave":
             return filled(problemCouldNotSave, ["service": service])
         case "accountNotValid":
@@ -442,9 +448,10 @@ nonisolated enum DeployTokenWording {
     }
 
     /// The warning a section's Deploy screen shows, or nil when there is
-    /// none: only for a Cloudflare token whose remembered end date is under
+    /// none: only for a service's token whose remembered end date is under
     /// 30 days away or past (`deployTokens.endDate.rule`).
     nonisolated static func deployScreenWarning(
+        for destination: DeployTokenDestination,
         rememberedEndsOn: String,
         now: Date,
         timeZone: TimeZone,
@@ -459,9 +466,9 @@ nonisolated enum DeployTokenWording {
         let date: String = shownDate(endDate, in: timeZone, locale: locale)
         switch reading.state {
         case .endsSoon:
-            return filled(deployScreenEndsSoon, ["date": date])
+            return filled(deployScreenEndsSoon, ["service": destination.serviceName, "date": date])
         case .ended:
-            return filled(deployScreenEnded, ["date": date])
+            return filled(deployScreenEnded, ["service": destination.serviceName, "date": date])
         case .ends, .none:
             return nil
         }

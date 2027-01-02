@@ -1,29 +1,57 @@
 import SwiftUI
 
-/// The Cloudflare token's end-date warning on a section's Deploy screen
-/// (#696). Shown only when the course deploys to Cloudflare Pages and the
-/// end date Plantoir last read is under 30 days away or past.
+/// The end-date warning for a Cloudflare or GitHub token on a section's
+/// Deploy screen (#696, #1275). Shown only when the course deploys there and
+/// the end date Plantoir last read is under 30 days away or past.
 extension SectionDetailView {
+
+    // MARK: - Types
+
+    /// One service's warning.
+    struct DeployTokenEndWarning: Equatable, Identifiable {
+
+        // MARK: - Stored properties
+
+        let destination: DeployTokenDestination
+        let sentence: String
+
+        // MARK: - Computed properties
+
+        var id: String {
+            return destination.rawValue
+        }
+    }
 
     // MARK: - Computed properties
 
-    /// The warning's sentence, or nil when there is nothing to warn about.
-    var deployTokenEndWarning: String? {
-        return SectionDetailView.deployTokenEndWarning(
-            destinations: course.configuration.allDeployDestinations,
-            rememberedEndsOn: AppSettings.shared.cloudflareTokenEndsOn,
-            now: Date(),
-            timeZone: TimeZone.current
-        )
+    /// The warnings there are, one for each service at the most.
+    var deployTokenEndWarnings: [DeployTokenEndWarning] {
+        var warnings: [DeployTokenEndWarning] = []
+        for destination in DeployTokenDestination.thatSayWhenATokenEnds {
+            // Not under a banner that already sends the teacher to the same
+            // place about the same service.
+            if deployAccountNeed?.destination == destination {
+                continue
+            }
+            let sentence: String? = SectionDetailView.deployTokenEndWarning(
+                about: destination,
+                destinations: course.configuration.allDeployDestinations,
+                rememberedEndsOn: DeployTokenEndReport.kept(for: destination, in: AppSettings.shared),
+                now: Date(),
+                timeZone: TimeZone.current
+            )
+            if let sentence {
+                warnings.append(DeployTokenEndWarning(destination: destination, sentence: sentence))
+            }
+        }
+        return warnings
     }
 
-    /// The notice, when there is one.
+    /// The notices, when there are any.
     @ViewBuilder
     var deployTokenEndNotice: some View {
-        // Not under a banner that already sends the teacher to the same place
-        // about the same service.
-        if let sentence = deployTokenEndWarning, deployAccountNeed?.destination != .cloudflare {
-            DeployTokenEndNoticeView(sentence: sentence) {
+        ForEach(deployTokenEndWarnings) { warning in
+            DeployTokenEndNoticeView(sentence: warning.sentence) {
                 SettingsPane.select(.deploying)
                 openSettings()
             }
@@ -32,30 +60,33 @@ extension SectionDetailView {
 
     // MARK: - Functions
 
-    /// Whether any of a course's destinations is Cloudflare Pages.
-    static func deploysToCloudflare(_ destinations: [CourseConfiguration.DeployDestination]) -> Bool {
+    /// Whether any of a course's destinations is the service's.
+    static func deploys(
+        to service: DeployTokenDestination, _ destinations: [CourseConfiguration.DeployDestination]
+    ) -> Bool {
         for destination in destinations {
-            if destination.type == "cloudflare_pages" {
+            if destination.type == service.deployTargetType {
                 return true
             }
         }
         return false
     }
 
-    /// The warning for a course with these destinations: only when one of
-    /// them is Cloudflare Pages, and only when the remembered end date is
-    /// under 30 days away or past.
+    /// A service's warning for a course with these destinations: only when
+    /// one of them is that service's, and only when the remembered end date
+    /// is under 30 days away or past.
     static func deployTokenEndWarning(
+        about service: DeployTokenDestination,
         destinations: [CourseConfiguration.DeployDestination],
         rememberedEndsOn: String,
         now: Date,
         timeZone: TimeZone
     ) -> String? {
-        if !deploysToCloudflare(destinations) {
+        if !deploys(to: service, destinations) {
             return nil
         }
         return DeployTokenWording.deployScreenWarning(
-            rememberedEndsOn: rememberedEndsOn, now: now, timeZone: timeZone
+            for: service, rememberedEndsOn: rememberedEndsOn, now: now, timeZone: timeZone
         )
     }
 }

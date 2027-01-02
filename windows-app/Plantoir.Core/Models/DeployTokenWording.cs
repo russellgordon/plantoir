@@ -53,6 +53,8 @@ public static class DeployTokenWording
     public const string ProblemTokenRefusedCloudflare = "Cloudflare did not accept that token. Check that it has the 'Cloudflare Pages - Edit' permission, then try again.";
     public const string ProblemTokenExpired = "That token has already expired. Nothing was changed.";
     public const string ProblemTokenDisabled = "{service} says that token is turned off. Nothing was changed.";
+    /// <summary>GitHub only (#1275): the token signs in, and may not make a website.</summary>
+    public const string ProblemTokenCannotDoThis = "Your {service} token can’t deploy to your account.\n\n“All repositories” was probably not chosen when the token was made, or the form was filled in without Plantoir’s link.";
     public const string ProblemTokenCannotUseAccount = "That token cannot deploy to the Cloudflare account in Settings. Check that it has the 'Cloudflare Pages - Edit' permission and names that account.";
     public const string ProblemUnheard = "Plantoir could not reach {service} to check this token, so it was not saved.\n\nThis {machine} may be offline, or the network may be waiting for you to sign in.\n\nConnect, then choose Save again.";
     public const string ProblemCouldNotSave = "{service} accepted this token, but it could not be saved on this {machine}.\n\nThe {machine}’s {passwordStore}, where passwords are kept, may be locked.\n\nRestart the {machine}, then add the token again.";
@@ -86,8 +88,8 @@ public static class DeployTokenWording
     public const string UseNewToken = "Use the New Token";
     public const string PlaceSection = "{course} section {section}";
     public const string PlaceUnitPlans = "{course} unit plans for {year}";
-    public const string DeployScreenEndsSoon = "The Cloudflare token ends on {date}. Make a new one and change it in {deployingSettings} before then.";
-    public const string DeployScreenEnded = "The Cloudflare token ended on {date}, so deploys to Cloudflare will stop. Change it in {deployingSettings}.";
+    public const string DeployScreenEndsSoon = "The {service} token ends on {date}. Make a new one and change it in {deployingSettings} before then.";
+    public const string DeployScreenEnded = "The {service} token ended on {date}, so deploys to {service} will stop. Change it in {deployingSettings}.";
     public const string OpenSettingsButton = "Open Settings…";
 
     /// <summary>Where Windows keeps passwords (<c>placeholders.passwordStore.windows</c>).</summary>
@@ -132,6 +134,7 @@ public static class DeployTokenWording
         ["problemTokenExpired"] = ProblemTokenExpired,
         ["problemTokenDisabled"] = ProblemTokenDisabled,
         ["problemTokenCannotUseAccount"] = ProblemTokenCannotUseAccount,
+        ["problemTokenCannotDoThis"] = ProblemTokenCannotDoThis,
         ["problemUnheard"] = ProblemUnheard,
         ["problemCouldNotSave"] = ProblemCouldNotSave,
         ["problemAccountNotValid"] = ProblemAccountNotValid,
@@ -174,8 +177,8 @@ public static class DeployTokenWording
         ["removed"] = "Settings ▸ Deploying — removed the {service} token",
         ["refused"] = "Settings ▸ Deploying — a new {service} token was not saved: {problem}",
         ["keptOld"] = "Settings ▸ Deploying — kept the old {service} token, because the new one cannot reach {count} class website(s)",
-        ["endDateLearned"] = "The Cloudflare token's end date is now {date}, as {source} read it",
-        ["endDateNone"] = "The Cloudflare token has no end date, as {source} read it",
+        ["endDateLearned"] = "The {service} token's end date is now {date}, as {source} read it",
+        ["endDateNone"] = "The {service} token has no end date, as {source} read it",
         ["sourceSettings"] = "Settings ▸ Deploying",
         ["sourceDeploy"] = "a deploy",
         ["sourceScheduledDeploy"] = "a scheduled deploy",
@@ -238,7 +241,7 @@ public static class DeployTokenWording
     /// </summary>
     public static bool RefusesTheToken(DeployTokenAnswer answer) =>
         !answer.Saved && answer.Problem is "tokenEmpty" or "tokenHasSpaces" or "tokenNotPlainText" or "tokenRefused"
-            or "tokenExpired" or "tokenDisabled" or "tokenCannotUseAccount";
+            or "tokenExpired" or "tokenDisabled" or "tokenCannotUseAccount" or "tokenCannotDoThis";
 
     /// <summary>
     /// What is said under the box when a save did not keep the new token, or
@@ -258,6 +261,7 @@ public static class DeployTokenWording
             "tokenExpired" => For(ProblemTokenExpired, destination),
             "tokenDisabled" => For(ProblemTokenDisabled, destination),
             "tokenCannotUseAccount" => For(ProblemTokenCannotUseAccount, destination),
+            "tokenCannotDoThis" => For(ProblemTokenCannotDoThis, destination),
             "couldNotSave" => For(ProblemCouldNotSave, destination),
             "accountNotValid" => For(ProblemAccountNotValid, destination),
             "tokenCannotReachSites" or "sitesNotChecked" => null,
@@ -335,15 +339,34 @@ public static class DeployTokenWording
     /// The warning a section's Deploy screen shows, or null: only for a kept
     /// end date under 30 days away or past.
     /// </summary>
-    public static string? DeployScreenWarning(string keptEndsOn, DateTimeOffset now, TimeZoneInfo timeZone, CultureInfo? culture = null)
+    public static string? DeployScreenWarning(DeployTokenDestination destination, string keptEndsOn, DateTimeOffset now, TimeZoneInfo timeZone, CultureInfo? culture = null)
     {
         var end = DeployTokenEndDate.Reading(keptEndsOn, now, timeZone);
         if (end.LocalDate is not { } lastDay) return null;
+        string service = DeployTokenAnswer.ServiceName(destination);
         return end.State switch
         {
-            DeployTokenEndState.EndsSoon => Filled(DeployScreenEndsSoon, ("date", ShownDate(lastDay, culture))),
-            DeployTokenEndState.Ended => Filled(DeployScreenEnded, ("date", ShownDate(lastDay, culture))),
+            DeployTokenEndState.EndsSoon => Filled(DeployScreenEndsSoon, ("service", service), ("date", ShownDate(lastDay, culture))),
+            DeployTokenEndState.Ended => Filled(DeployScreenEnded, ("service", service), ("date", ShownDate(lastDay, culture))),
             _ => null,
         };
+    }
+
+    /// <summary>
+    /// Every warning for a course that deploys to <paramref name="destinationTypes"/>, a paragraph for each service, or
+    /// null for none. Never about <paramref name="alreadyAskedFor"/>, whose own banner asks for its token.
+    /// </summary>
+    public static string? DeployScreenWarnings(
+        IReadOnlyList<string> destinationTypes, DeployTokenDestination? alreadyAskedFor, AppSettings settings,
+        DateTimeOffset now, TimeZoneInfo timeZone, CultureInfo? culture = null)
+    {
+        var warnings = new List<string>();
+        foreach (DeployTokenDestination destination in DeployTokenEndReport.ThatSayWhenATokenEnds)
+        {
+            if (destination == alreadyAskedFor || !destinationTypes.Contains(DeployTokenAnswer.DestinationType(destination))) continue;
+            string kept = DeployTokenEndReport.KeptFor(destination, settings);
+            if (DeployScreenWarning(destination, kept, now, timeZone, culture) is { } warning) warnings.Add(warning);
+        }
+        return warnings.Count == 0 ? null : string.Join("\n\n", warnings);
     }
 }

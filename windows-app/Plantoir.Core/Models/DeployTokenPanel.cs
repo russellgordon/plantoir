@@ -292,13 +292,13 @@ public sealed class DeployTokenPanel(
             _savedByOwnAnswer = answer.Saved;
             states.Learn(answer, destination);
         }
-        if (destination != DeployTokenDestination.Cloudflare) return;
+        if (!DeployTokenEndReport.ThatSayWhenATokenEnds.Contains(destination)) return;
         // The end date the Deploy screen warns from. No token takes it away
         // with no line of its own: the removal has one.
         if (answer.Answer == "accepted")
-            DeployTokenEndReport.Keep(new DeployTokenEndReport(answer.EndsOn, Cleared: false), DeployTokenEndSource.Settings, settings);
+            DeployTokenEndReport.Keep(new DeployTokenEndReport(destination, answer.EndsOn, Cleared: false), DeployTokenEndSource.Settings, settings);
         else if (answer.Answer == "notSaved")
-            DeployTokenEndReport.Keep(new DeployTokenEndReport(null, Cleared: true), DeployTokenEndSource.Settings, settings);
+            DeployTokenEndReport.Keep(new DeployTokenEndReport(destination, null, Cleared: true), DeployTokenEndSource.Settings, settings);
     }
 
     private void NoteRefused(string problem) =>
