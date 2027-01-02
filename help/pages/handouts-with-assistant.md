@@ -75,7 +75,7 @@ For a unit test with a marking guide, see [Write a unit test](page:test-authorin
 3. Press {{control:deployingPartChooseFolderButton}}. Pick a folder, or choose New folder and type any name you like. Then press Select Folder.
 {{/windows}}
 
-New materials go to the folder you chose. The ones you already have stay where they are. To take the change back, choose {{menu:editUndo}}. You can also tell the assistant to use another folder, and it then shows here.
+New materials go to the folder you chose. The ones you already have stay where they are. Move them to the new folder yourself if you want them in the course's archives and backups. To take the change back, choose {{menu:editUndo}}. You can also tell the assistant to use another folder, and it then shows here.
 
 {{mac}}
 Some folders are grey and cannot be picked: those inside your courses, those your courses are in, and those outside your home folder.
@@ -141,9 +141,7 @@ The assistant also asks, in its own window, before it runs a command on this {{m
 
 - **The assistant's item is greyed under Revise With.** That assistant is not set up on this {{machine}}. See [Set up an assistant's command-line tool](page:set-up-assistant).
 - **The assistant makes a web page or a document of another kind.** Say that you want a PDF for printing, in the house style of its handouts guide.
-- **The assistant asks where the materials go.** The folder it used has been renamed or moved, or is not on this {{machine}}. A question mark shows on it in the course's settings as well, with this line:
-
-  {{say:shared-rules#courseSettingsWording.materialsFolderGone}}
+- **The assistant asks where the materials go.** The folder it used has been renamed or moved, or is not on this {{machine}}. A question mark shows on it in the course's settings as well, and the line under it says what to do.
 - **{{menu:removeCourse}}, {{menu:courseRemoveGroup}}, {{menu:courseBackUpNow}} or Restore is greyed.** The drive that holds the course's materials may not be connected. Connect it, or select the course and choose another folder beside {{control:materialsFolder}}.
 - **They are greyed, and {{control:materialsFolder}} shows a folder that has your courses in it.** Choose another folder beside {{control:materialsFolder}}, and move the materials into it.
 {{mac}}
@@ -152,6 +150,6 @@ The assistant also asks, in its own window, before it runs a command on this {{m
 {{windows}}
 - **An alert says a file could not be read.** Check in File Explorer that the file opens, then press Try Again.
 {{/windows}}
-- **An alert says the materials could not be put back.** Make room on the disk and press Try Again. If you make another change first, the copy goes to {{control:sidebarArchived}}. Restore it from there.
+- **An alert says the materials could not be put back.** Make room on the disk and press Try Again. If you make another change first, the copy goes to {{control:sidebarArchived}}. Restore it from there. The course's pages then come back from the archive too, and the course as it is now moves to {{control:sidebarArchived}}.
 - **A program is missing and you would sooner not add it.** Say so. The assistant is told not to switch to another kind of file without asking you.
 - **You cannot find the handout.** Look beside {{control:materialsFolder}} in the course's settings. It shows the folder, and a double-click on the folder's name opens it.

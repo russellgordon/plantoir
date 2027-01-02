@@ -40,7 +40,7 @@ A backup is a copy of a whole course, saved at one moment. You can make one when
 The backup is listed under {{control:sidebarBackupsGroup}} in the sidebar, and that group opens. A backup holds the whole course, with its Media folder. You can back up a course while its preview is running.
 
 {{assistant}}
-The backup also holds a copy of the materials an assistant made for the course. The backups Plantoir makes by itself do not. The materials count toward the space that backups may use.
+The backup also holds a copy of the materials an assistant made for the course. The backups Plantoir makes by itself do not. The materials count toward the space that backups may use. When you restore the backup, they are put back only when that folder is gone. See [Make a handout with an assistant](page:handouts-with-assistant).
 {{/assistant}}
 
 Making a backup changes nothing in the course, so {{menu:editUndo}} does not list it. To be rid of a backup, delete it.
