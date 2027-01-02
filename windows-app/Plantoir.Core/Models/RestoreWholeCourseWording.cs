@@ -223,6 +223,10 @@ public static class RestoreWholeCourseWording
     public static string MaterialsPutInstead(string folder) =>
         $"Its materials are now in the folder “{folder}” in your working folder, because the folder they were in could not be used.";
 
+    /// <summary><c>archivePage</c>: on the page of an archive whose materials a restore would not bring back, in place of its usual line.</summary>
+    public static string ArchiveHoldsOtherMaterials(string folder) =>
+        $"This archive holds materials that are not in the folder “{folder}”, or older versions of them. To get them, rename that folder, then restore this archive again. The course as it is now then moves to Archived.";
+
     /// <summary><c>archiveKept</c>: the materials folder was there and was kept, and the archive holds more.</summary>
     public static string MaterialsArchiveKept(string folder) =>
         $"The folder “{folder}” was still there, so it was kept as it is. The archive holds other or older materials, so it is still in Archived.";

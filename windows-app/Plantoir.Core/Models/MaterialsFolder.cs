@@ -57,9 +57,14 @@ public static class MaterialsFolder
 
     /// <summary>The folder this course uses now. It may not be on the disk.</summary>
     /// <param name="recordedIn">A copy of the course whose record is read instead: one unpacked from an archive, before it goes to <paramref name="courseDirectory"/>.</param>
-    public static Location LocationOf(string courseDirectory, string? recordedIn = null)
+    public static Location LocationOf(string courseDirectory, string? recordedIn = null) =>
+        Located(FolderIn(Remembered(recordedIn ?? courseDirectory)), courseDirectory);
+
+    /// <summary>The same for a course whose record is this text, read from a zip of it.</summary>
+    internal static Location LocationRecordedAs(string? record, string courseDirectory) => Located(FolderIn(Parsed(record)), courseDirectory);
+
+    private static Location Located(string recorded, string courseDirectory)
     {
-        string recorded = FolderIn(Remembered(recordedIn ?? courseDirectory));
         if (recorded.Length == 0) return DefaultLocation(courseDirectory);
         string spelled = recorded.Replace('/', Path.DirectorySeparatorChar);
         // A full path is used as it is, one a Mac wrote included.
@@ -211,8 +216,15 @@ public static class MaterialsFolder
     /// <summary>What the file holds, its other keys included; empty when there is none, or it is not one JSON object.</summary>
     private static JsonObject Remembered(string courseDirectory)
     {
-        try { return JsonNode.Parse(File.ReadAllText(FilePath(courseDirectory))) as JsonObject ?? new JsonObject(); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { return new JsonObject(); }
+        try { return Parsed(File.ReadAllText(FilePath(courseDirectory))); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return new JsonObject(); }
+    }
+
+    private static JsonObject Parsed(string? record)
+    {
+        if (record is null) return new JsonObject();
+        try { return JsonNode.Parse(record) as JsonObject ?? new JsonObject(); }
+        catch (JsonException) { return new JsonObject(); }
     }
 
     private static string FolderIn(JsonObject values) =>

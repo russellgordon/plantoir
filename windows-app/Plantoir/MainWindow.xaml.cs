@@ -166,6 +166,7 @@ public sealed partial class MainWindow : Window
                 Workspace.NoteBecameKey();
                 WorkingFolderDrive.LookAt(Workspace.WorkspacePath);   // #1068
                 MaterialsHolds.LookAtAll(Workspace.Courses, Workspace.ArchivedItems);   // #1257
+                _ = LookAtTheArchivesMaterials(again: true);
                 // Subscribed before any SectionDetailView exists, so this runs
                 // before that view's own OnWindowActivated on the SAME
                 // activation — a scheduled deploy that finished overnight is
@@ -502,6 +503,7 @@ public sealed partial class MainWindow : Window
             CourseActivity.FolderRenameChanged -= RowWorkChanged;
             SidebarPane.CopyMarkChanged -= ActivityChanged;
             SidebarPane.CopyMarkChanged -= RestorePaneChanged;
+            _archivedLine.Stop();
             MaterialsHolds.Looks.Changed -= ActivityChanged;
             MaterialsHolds.Looks.Changed -= RestorePaneChanged;
             MaterialsHolds.ReferenceArchives.Changed -= ActivityChanged;
@@ -1904,6 +1906,7 @@ public sealed partial class MainWindow : Window
     public void ShowDetailForSelection()
     {
         if (Workspace.Selection is not (SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry or SidebarSelection.ArchivedGroup)) ForgetRestoreFocus();
+        if (Workspace.Selection is not SidebarSelection.ArchivedEntry) _archivedLine.Stop();
         // A group of the shelf has no page of its own (ruling 210): what
         // nothing selected shows, never "Course Not Found".
         switch ((Workspace.Selection is SidebarSelection.ReferenceGroup) ? null : Workspace.Selection)
@@ -1946,18 +1949,15 @@ public sealed partial class MainWindow : Window
                 // Its Restore carries the keyboard focus across a greying as
                 // the backup pane's does (#899 W8b-19b3, 19b2b's parked LOW).
                 bool archivedEnabled = ArchivedRestoreEnabled(item);
-                ShowRestorePane("archived:" + item.Id, archivedEnabled, made => EmptyState(item.Title,
-                    CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses)
-                        ? RestoreWholeCourseWording.SectionNeedsItsCourse(item.CourseCode)
-                        : MaterialsHolds.RestoreLine(MaterialsHolds.OnRestoring(item, Workspace.Courses), item.CourseCode)
-                          ?? $"{item.Subtitle}. It is not part of your courses until you restore it.",
+                ShowRestorePane("archived:" + item.Id, archivedEnabled, made => EmptyState(item.Title, LineOfAnArchive(item),
                     "Restore", () => Sidebar.RestoreArchived(item),
                     // The SAME delete the sidebar's menu makes: asks nothing,
                     // to the Recycle Bin as one Undo step (#899 W9e).
                     BackupDeleteWording.DeleteArchiveTitle, () => Sidebar.DeleteArchive(item),
                     actionEnabled: archivedEnabled,
                     secondEnabled: !WorkingFolderDrive.IsAway(Workspace.WorkspacePath),
-                    actionMade: made));
+                    actionMade: made, descriptionMade: line => _archivedLineShown = line));
+                _ = LookAtTheArchivesMaterials(again: false);
                 break;
             case SidebarSelection.ArchivedSection(var archiveId, var archivedNumber)
                 when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == archiveId) is { } itsCourse:
@@ -2009,6 +2009,9 @@ public sealed partial class MainWindow : Window
     private Button? _restorePaneButton;
     /// <summary>What the page on show said of the materials: the drive can come back while something else still greys Restore (#1257).</summary>
     private MaterialsHold _restorePaneHold;
+    /// <summary>The line on an archive's page that the folder for its materials decides, and where it is drawn (#1257).</summary>
+    private readonly ArchivedItemLine _archivedLine = new();
+    private TextBlock? _archivedLineShown;
     private string? _restoreFocusEntryId;
     private FocusState _restoreFocus = FocusState.Unfocused;
 
@@ -2078,6 +2081,32 @@ public sealed partial class MainWindow : Window
         bool archivedEnabled = !CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses) && !Sidebar.RestoreWaits(item.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode) && MaterialsHolds.OnRestoring(item, Workspace.Courses) == MaterialsHold.None;
         return archivedEnabled;
     }
+
+    /// <summary>The line under the name on an archive's page: why Restore is greyed, or how to get its materials (#1257), or the usual one.</summary>
+    private string LineOfAnArchive(ArchivedItem item)
+    {
+        if (CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses)) return RestoreWholeCourseWording.SectionNeedsItsCourse(item.CourseCode);
+        return MaterialsHolds.RestoreLine(MaterialsHolds.OnRestoring(item, Workspace.Courses), item.CourseCode)
+               ?? _archivedLine.Text(item, ArchivedItemLine.CourseThere(item, Workspace.Courses),
+                                     usual: $"{item.Subtitle}. It is not part of your courses until you restore it.");
+    }
+
+    /// <summary>
+    /// Compares the archive whose page is shown with its course's materials
+    /// folder, when the page is shown and when this window comes to the front
+    /// (<c>backups.materials.restoreFromArchived</c>). Only the line changes:
+    /// the page is not drawn again, and the keyboard focus stays.
+    /// </summary>
+    private async Task LookAtTheArchivesMaterials(bool again)
+    {
+        if (ArchiveOnShow() is not { } item) return;
+        bool isAnswered = await _archivedLine.Look(item, ArchivedItemLine.CourseThere(item, Workspace.Courses), again);
+        if (isAnswered && !IsClosed && ArchiveOnShow() is { } shown && shown.FilePath == item.FilePath && _archivedLineShown is { } line)
+            line.Text = LineOfAnArchive(shown);
+    }
+
+    private ArchivedItem? ArchiveOnShow() =>
+        Workspace.Selection is SidebarSelection.ArchivedEntry(var id) ? Workspace.ArchivedItems.FirstOrDefault(a => a.Id == id) : null;
 
     /// <summary>What a backup's or an archived course's page says of the materials (#1257), or null where neither is shown.</summary>
     private MaterialsHold? MaterialsHoldOfThePane() => Workspace.Selection switch
@@ -2171,7 +2200,8 @@ public sealed partial class MainWindow : Window
     private UIElement EmptyState(string title, string description, string? actionLabel, Action? action,
                                         string? secondLabel = null, Action? secondAction = null,
                                         bool actionEnabled = true, Action<Button>? actionMade = null, bool secondEnabled = true,
-                                        IReadOnlyList<(string Label, string Value)>? facts = null, string? lineUnderTheFacts = null)
+                                        IReadOnlyList<(string Label, string Value)>? facts = null, string? lineUnderTheFacts = null,
+                                        Action<TextBlock>? descriptionMade = null)
     {
         var panel = new StackPanel
         {
@@ -2199,13 +2229,15 @@ public sealed partial class MainWindow : Window
         }
         else
         {
-            panel.Children.Add(new TextBlock
+            var line = new TextBlock
             {
                 Text = description,
                 TextWrapping = TextWrapping.Wrap,
                 TextAlignment = TextAlignment.Center,
                 Opacity = 0.7,
-            });
+            };
+            descriptionMade?.Invoke(line);
+            panel.Children.Add(line);
         }
         if (actionLabel is not null && action is not null)
         {

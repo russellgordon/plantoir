@@ -18,6 +18,29 @@ internal static class MaterialsInAZip
     internal static bool IsAmongThem(string entryName) =>
         entryName == NameInTheZip || entryName.StartsWith(NameInTheZip + "/", StringComparison.Ordinal);
 
+    /// <summary>Each file of the materials in an open zip, by its place in their folder, with / between names.</summary>
+    internal static IEnumerable<(string Place, ZipArchiveEntry Entry)> FilesOf(ZipArchive zip)
+    {
+        foreach (ZipArchiveEntry entry in zip.Entries)
+        {
+            string name = entry.FullName.Replace('\\', '/');
+            if (IsAmongThem(name) && !name.EndsWith('/') && name.Length > NameInTheZip.Length) yield return (name[(NameInTheZip.Length + 1)..], entry);
+        }
+    }
+
+    /// <summary>What the course in an open zip records of its materials folder; null when it records nothing.</summary>
+    internal static string? RecordIn(ZipArchive zip)
+    {
+        foreach (ZipArchiveEntry entry in zip.Entries)
+        {
+            string name = entry.FullName.Replace('\\', '/');
+            if (IsAmongThem(name) || !name.EndsWith("/.internal/handouts/handouts.json", StringComparison.Ordinal) || name.Count(letter => letter == '/') != 3) continue;
+            using var reader = new StreamReader(entry.Open());
+            return reader.ReadToEnd();
+        }
+        return null;
+    }
+
     // ---- What goes in ------------------------------------------------------------------
 
     /// <summary>
