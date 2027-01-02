@@ -197,6 +197,14 @@ public static class RestoreWholeCourseWording
     /// <summary><c>restoredTitle</c>: the title of the alert a restore that worked shows when it kept files (873-9a).</summary>
     public static string RestoredTitle(string course) => $"{course} is restored.";
 
+    /// <summary>The same for the courses an Undo or a Redo brought back together (the mac's <c>restoredTitle(courses:)</c>).</summary>
+    public static string RestoredTitle(IReadOnlyList<string> courses) =>
+        courses.Count == 1 ? RestoredTitle(courses[0]) : $"{ListOf(courses)} are restored.";
+
+    /// <summary>"ICS3U", "ICS3U and ADA1O".</summary>
+    public static string ListOf(IReadOnlyList<string> courses) =>
+        courses.Count < 2 ? string.Concat(courses) : string.Join(", ", courses.Take(courses.Count - 1)) + " and " + courses[^1];
+
     /// <summary>
     /// What a restore that worked tells the teacher about what it kept, or
     /// null when it kept nothing (the mac's <c>WholeCourseRestore.sentenceForWhatWasKept</c>):

@@ -470,9 +470,10 @@ internal static class UndoReplaceContents
     /// those very zips and named by no step still on the list (relative names, as the list writes them).
     /// </summary>
     /// <param name="step">The op's step: a zip its own move took to the held place is the teacher's archive.</param>
+    /// <param name="teachersArchives">The archives the step's own moves took there, let go already or kept for a reason (#1257): never deleted here.</param>
     /// <param name="neverWhollyMade">The step failed, was rolled back or was interrupted: that archive goes back to Archived, never deleted (#1162).</param>
     internal static void ReleaseZipsInTheHeldPlace(UndoOp op, string root, IReadOnlySet<string>? namedOnTheList, UndoStep? step = null,
-        bool neverWhollyMade = false, Func<string, bool>? namedByANewerStep = null)
+        bool neverWhollyMade = false, Func<string, bool>? namedByANewerStep = null, IReadOnlySet<string>? teachersArchives = null)
     {
         if (op.Kind != UndoOp.ReplaceContents) return;
         bool theArchiveIsTheTeachers = false;
@@ -489,6 +490,7 @@ internal static class UndoReplaceContents
         foreach ((string zip, UndoTrashIdentity identity) in held)
         {
             if (!UndoHeldByZip.IsInTheHeldPlace(zip)) continue;
+            if (teachersArchives is not null && teachersArchives.Contains(zip)) continue;
             if (namedOnTheList is not null && namedOnTheList.Contains(zip)) continue;
             if (UndoHeldByZip.IdentityAnswer(root, zip, identity) != UndoHeldByAnswer.Available) continue;
             try { File.Delete(UndoDoor.FullPath(root, zip)); }

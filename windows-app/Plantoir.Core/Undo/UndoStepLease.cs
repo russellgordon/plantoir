@@ -269,6 +269,10 @@ internal static class UndoLeaseTaking
         if (UndoLeaseCheck.IsAnyHeld(leases, UndoHoldsInThisCopy.Now(excluding: leases)))
             return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
         UndoOutcome outcome = backward ? door.Undo(namedSeq) : door.Redo(namedSeq);
+        // The materials of a course brought back, when their folder is gone
+        // (#1257): while the course is held, and before it is locked.
+        if (outcome.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone)
+            outcome = outcome with { Materials = PutTheMaterialsBack(list, namedSeq, backward) };
         // 4. A reference course brought back is locked while it is still
         // held, before anything else can reach it (#1127).
         if (outcome.Kind == UndoOutcomeKind.Undone)
@@ -280,6 +284,20 @@ internal static class UndoLeaseTaking
         if (outcome.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone && judged.CoursesRemoved.Count == 0)
             ReferenceCourseUpkeep.LockCoursesBroughtBack(leases[0].FolderPath, TheCoursesOf(leases), list.Trail);
         return outcome;
+    }
+
+    /// <summary>The materials of the courses the step brought back, and what there is to say of them; null for nothing. The caller holds the courses.</summary>
+    private static MaterialsAfterUndo? PutTheMaterialsBack(UndoForThisProcess list, long seq, bool backward)
+    {
+        try
+        {
+            if (!list.Journal.Read().Folded.Steps.TryGetValue(seq, out UndoFoldedStep? moved) || !moved.Readable) return null;
+            return UndoRecovery.RootOf(moved.Step, list.Journal) is { Length: > 0 } root ? MaterialsAfterUndo.PutBack(moved.Step, backward, root) : null;
+        }
+        catch (Exception error) when (error is UndoJournalException or UndoListUnreadableException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The courses these leases are on, each once.</summary>

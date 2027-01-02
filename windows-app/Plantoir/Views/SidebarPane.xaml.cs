@@ -2910,7 +2910,9 @@ public sealed partial class SidebarPane : UserControl
     /// and <c>archiveKept</c>), a paragraph each, with Show in File Explorer
     /// beside OK. Nothing when there is nothing to say.
     /// </summary>
-    private async Task SayOfTheMaterials(IReadOnlyList<MaterialsNews> told, string name)
+    private Task SayOfTheMaterials(IReadOnlyList<MaterialsNews> told, string name) => SayOfTheMaterials(told, [name]);
+
+    private async Task SayOfTheMaterials(IReadOnlyList<MaterialsNews> told, IReadOnlyList<string> names)
     {
         if (told.Count == 0) return;
         var sentences = new List<string>();
@@ -2920,7 +2922,37 @@ public sealed partial class SidebarPane : UserControl
             sentences.Add(news.Sentence);
             folders.Add(news.Folder);
         }
-        await ShowError(RestoreWholeCourseWording.RestoredTitle(name), string.Join("\n\n", sentences), waitForTheSlot: true, setAsideFolders: folders);
+        await ShowError(RestoreWholeCourseWording.RestoredTitle(names), string.Join("\n\n", sentences), waitForTheSlot: true, setAsideFolders: folders);
+    }
+
+    /// <summary>
+    /// The same after an Undo or a Redo that brought courses back, and then
+    /// the courses whose materials could not be put back, once for them all,
+    /// with Not Now and Try Again (<c>backups.materials.afterUndo</c> and
+    /// <c>wording.notPutBack</c>). Try Again puts those back and nothing else.
+    /// </summary>
+    internal async Task SayOfTheMaterialsAfterAnUndo(MaterialsAfterUndo after, string askedIn)
+    {
+        MaterialsAfterUndo? now = after;
+        while (now is not null && !TheFolderMovedUnderThisConfirmation(askedIn))
+        {
+            var news = new List<MaterialsNews>();
+            var names = new List<string>();
+            foreach (MaterialsTold one in now.Told)
+            {
+                news.Add(one.News);
+                names.Add(one.Course);
+            }
+            await SayOfTheMaterials(news, names);
+            if (now.NotPutBack.Count == 0) return;
+            string title = MaterialsAfterUndo.NotPutBackTitle(now.NotPutBack);
+            string message = string.Join("\n\n", MaterialsAfterUndo.NotPutBackParagraphs(now.NotPutBack));
+            if (!await AskToTryAgain(title, message, ChangeLeftPartWay.NotNowButton)) return;
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            now = await now.TryAgain();
+            // Every window on the folder reads what is there now.
+            Plantoir.Core.Undo.UndoResultShown.ShowTheResult(askedIn, null, null, null, WorkspaceViewModel.WindowModels);
+        }
     }
 
     /// <summary>

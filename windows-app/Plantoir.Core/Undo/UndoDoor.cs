@@ -178,6 +178,9 @@ internal sealed record UndoOutcome(UndoOutcomeKind Kind, long? Seq = null, UndoR
     /// </summary>
     internal IReadOnlyList<string> LeftApart { get; init; } = [];
 
+    /// <summary>What there is to say of the materials of the courses an Undo or a Redo brought back (#1257); null for nothing.</summary>
+    internal Models.MaterialsAfterUndo? Materials { get; init; }
+
     /// <summary>
     /// <see cref="UndoOutcomeKind.CouldNotRecordTheStep"/> because the disk is
     /// full (#595): the list keeps every file of a folder a step takes in.

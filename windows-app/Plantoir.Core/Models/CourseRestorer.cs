@@ -482,17 +482,26 @@ public static partial class CourseRestorer
     }
 
     /// <summary>A staging folder for one archive, not made yet, where a restore that was killed is swept (<see cref="RestoreSettle"/>).</summary>
-    private static string NewArchivedStaging(string courses) =>
+    internal static string NewArchivedStaging(string courses) =>
         Path.Combine(courses, ".internal", RestoreSwap.RestoringName, Guid.NewGuid().ToString("D").ToUpperInvariant());
 
     /// <summary>The archive unpacked into <paramref name="staging"/>, whose record is written first; returns the folder it held.</summary>
     private static string UnpackFromArchived(ArchivedItem item, string expectedName, string staging)
     {
+        MakeStagingThatIsSwept(staging, item.CourseCode, Path.GetFileName(item.FilePath));
+        WhileStaged?.Invoke(staging);
+        return RestoreSwap.UnpackBesideTheCourses(
+            item.FilePath, expectedName, Path.Combine(staging, RestoreSwap.UnpackName), unpackedAnEntry: null);
+    }
+
+    /// <summary>A staging folder with its record, so that one left by a Plantoir that stopped is cleared (the mac's <c>stagingWhereItIsSwept</c>).</summary>
+    internal static void MakeStagingThatIsSwept(string staging, string courseCode, string archiveName)
+    {
         Directory.CreateDirectory(staging);
         var record = new RestoreRecord
         {
-            Course = item.CourseCode,
-            Backup = Path.GetFileName(item.FilePath),
+            Course = courseCode,
+            Backup = archiveName,
             From = "archived",
             Phase = RestoreRecord.Unpacking,
             Computer = ThisComputer.Id,
@@ -500,9 +509,6 @@ public static partial class CourseRestorer
             WrittenAt = RestoreRecord.MomentText(DateTime.UtcNow),
         };
         RestoreRecord.Write(record, staging); // unpacking, before the unpack
-        WhileStaged?.Invoke(staging);
-        return RestoreSwap.UnpackBesideTheCourses(
-            item.FilePath, expectedName, Path.Combine(staging, RestoreSwap.UnpackName), unpackedAnEntry: null);
     }
 
     /// <summary>Throws unless <paramref name="payload"/>, unpacked from Archived, is a copy of the course with settings that can be read.</summary>

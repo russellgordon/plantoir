@@ -147,7 +147,11 @@ internal sealed class MaterialsComingBack
     {
         using var one = new FileStream(first, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var two = new FileStream(second, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        if (one.Length != two.Length) return false;
+        return one.Length == two.Length && HoldTheSame(one, two);
+    }
+
+    internal static bool HoldTheSame(Stream one, Stream two)
+    {
         byte[] left = new byte[81_920], right = new byte[81_920];
         while (true)
         {

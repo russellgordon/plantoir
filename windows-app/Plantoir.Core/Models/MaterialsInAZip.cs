@@ -41,6 +41,61 @@ internal static class MaterialsInAZip
         return null;
     }
 
+    /// <summary>Whether a zip holds the folder for materials, an empty one too. False for a file that is no zip, or cannot be read.</summary>
+    internal static bool AreIn(string zipPath)
+    {
+        try
+        {
+            using ZipArchive zip = ZipFile.OpenRead(zipPath);
+            return zip.Entries.Any(entry => IsAmongThem(entry.FullName.Replace('\\', '/')));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException) { return false; }
+    }
+
+    /// <summary>
+    /// Whether a zip holds materials that are not in the course's folder for
+    /// them, so that deleting the zip would lose them: a file that is not
+    /// there, or, when <paramref name="orDiffer"/>, one there in another
+    /// version. The zip is not unpacked. True when it cannot be told; false for
+    /// a file that is gone, or is no zip.
+    /// </summary>
+    /// <param name="courseDirectory">The course's own record says where the folder is; with the course gone, the one in the zip does.</param>
+    internal static bool AreOnlyIn(string zipPath, string courseDirectory, bool orDiffer)
+    {
+        if (!File.Exists(zipPath)) return false;
+        try
+        {
+            using ZipArchive? zip = OpenIfAZip(zipPath);
+            if (zip is null) return false;
+            List<(string Place, ZipArchiveEntry Entry)> files = FilesOf(zip).ToList();
+            if (files.Count == 0) return false;
+            string folder = (Directory.Exists(courseDirectory)
+                ? MaterialsFolder.LocationOf(courseDirectory)
+                : MaterialsFolder.LocationRecordedAs(RecordIn(zip), courseDirectory)).Path;
+            foreach ((string place, ZipArchiveEntry entry) in files)
+            {
+                string there = Path.Combine(folder, place.Replace('/', Path.DirectorySeparatorChar));
+                if (!File.Exists(there) || (orDiffer && !IsTheSame(entry, there))) return true;
+            }
+            return false;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException) { return true; }
+    }
+
+    private static ZipArchive? OpenIfAZip(string path)
+    {
+        try { return ZipFile.OpenRead(path); }
+        catch (InvalidDataException) { return null; }
+    }
+
+    private static bool IsTheSame(ZipArchiveEntry entry, string file)
+    {
+        using var there = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (there.Length != entry.Length) return false;
+        using Stream held = entry.Open();
+        return MaterialsComingBack.HoldTheSame(held, there);
+    }
+
     // ---- What goes in ------------------------------------------------------------------
 
     /// <summary>
