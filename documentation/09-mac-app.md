@@ -20632,6 +20632,23 @@ runs is undone when the gate's host next writes or quits. And copies
 built before #361 (another worktree's unit gate) still write the key
 unguarded until they carry it.
 
+**A test uses a store of its own, and it goes when the test ends (#1270).**
+The guard puts back only AppKit's keys, so a test that names
+`UserDefaults.standard` changes the settings of the Plantoir installed on the
+computer running the suite: until 2027-01-01 one test removed the assistant's
+open groups and another changed the Settings pane. Tests take their stores
+from `TestDefaults` (`make()`, `makeStore()`, `makeStoreName()`), and
+`PreferencesSeamTripwireTests.testNoTestUsesTheSettingsOfTheInstalledPlantoir`
+is red for a test file that names the standard store, or a store by hand,
+outside its allow-list. Each store is a file in
+`/private/tmp/plantoir-test-stores-<pid>-<UUID>/`, never in
+`~/Library/Preferences`. Measured: the preferences daemon writes the file of a
+store with an ordinary name about two seconds late, even after the store is
+cleared and its file removed, so a test cannot clean one up (over a million
+empty files had gathered); a path store's file is written at once and stays
+gone. `TemporaryFolderSweeper` removes each test's stores as it finishes, and
+the next run removes the folder of a run that was ended part way.
+
 **REJECTED:** a distinct suite or an "application domain" launch argument (none
 exists, and no public API retargets `standardUserDefaults`, which is what
 AppKit writes through — `PlantoirDefaults` already moves OUR writes);

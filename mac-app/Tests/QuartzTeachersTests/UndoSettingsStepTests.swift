@@ -22,7 +22,7 @@ final class UndoSettingsStepTests: XCTestCase {
 
     var suiteName: String = ""
 
-    var store: UserDefaults = UserDefaults.standard
+    var store: UserDefaults!
 
     var previousHook: (@Sendable (_ action: String, _ course: String, _ section: Int?, _ change: UndoUnrecordedChange, _ why: String) -> Void)?
 
@@ -33,15 +33,15 @@ final class UndoSettingsStepTests: XCTestCase {
         let unique: String = UUID().uuidString
         listFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("undo-settings-list-\(unique)", isDirectory: true)
-        suiteName = "UndoSettingsStepTests-\(unique)"
-        store = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        suiteName = TestDefaults.makeStoreName()
+        store = TestDefaults.open(.suite(name: suiteName))
         UndoJournalLocation.folderOverride = listFolder
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
         UndoTrailHook.couldNotRecordLine = previousHook
-        store.removePersistentDomain(forName: suiteName)
+        TestDefaults.removeStore(named: suiteName)
         try? FileManager.default.removeItem(at: listFolder)
     }
 

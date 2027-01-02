@@ -22,7 +22,7 @@ final class UndoSettingsOnTheFrontFolderTests: XCTestCase {
 
     var suiteName: String = ""
 
-    var store: UserDefaults = UserDefaults.standard
+    var store: UserDefaults!
 
     var previousStore: ProblemReportStore?
 
@@ -33,8 +33,8 @@ final class UndoSettingsOnTheFrontFolderTests: XCTestCase {
     override func setUp() async throws {
         UndoJournalLocation.folderOverride = nil
         removeTheNoFolderList()
-        suiteName = "UndoSettingsOnTheFrontFolderTests-\(UUID().uuidString)"
-        store = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        suiteName = TestDefaults.makeStoreName()
+        store = TestDefaults.open(.suite(name: suiteName))
     }
 
     override func tearDown() async throws {
@@ -48,7 +48,7 @@ final class UndoSettingsOnTheFrontFolderTests: XCTestCase {
         }
         folders = []
         removeTheNoFolderList()
-        store.removePersistentDomain(forName: suiteName)
+        TestDefaults.removeStore(named: suiteName)
         if let previousStore {
             ActivityTrail.store = previousStore
         }

@@ -96,7 +96,7 @@ final class UndoOutsideAssistantOffTheStackTests: XCTestCase {
         let judged: UndoMenuReading.Judged = UndoMenuReading.judge(
             record.step, direction: .backward, journal: journal,
             resolveRoot: { (_: UndoWorkingFolder) -> URL? in return root },
-            places: UndoAppPreferences()
+            places: UndoAppPreferences(store: TestDefaults.makeStore())
         )
         return (seq: seq, judged: judged)
     }

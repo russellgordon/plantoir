@@ -661,8 +661,9 @@ final class ObsidianFigureAddOnsTests: XCTestCase {
 
     /// Step 1: a reference course is never scanned and never offered.
     func testAReferenceCourseIsNeverScanned() async throws {
+        let notesBefore: UserDefaults = LockedPagesNote.defaults
         LockedPagesNote.defaults = TestDefaults.make()
-        defer { LockedPagesNote.defaults = PlantoirDefaults.shared }
+        defer { LockedPagesNote.defaults = notesBefore }
         let made: Driven = try drive(answer: .yes)
         made.course.configuration.keptForReference = true
         LockedPagesNote.remember(courseCode: made.course.code)
