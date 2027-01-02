@@ -58,8 +58,9 @@ final class ObsidianFolderTests: XCTestCase {
     /// the note is asked for FIRST, with the section's own folder, and
     /// Obsidian is not opened yet.
     func testTheToolbarRouteOnAReferenceSectionAsksTheNoteFirst() throws {
+        let notesBefore: UserDefaults = LockedPagesNote.defaults
         LockedPagesNote.defaults = TestDefaults.make()
-        defer { LockedPagesNote.defaults = PlantoirDefaults.shared }
+        defer { LockedPagesNote.defaults = notesBefore }
         let fixtureURL: URL = try FixtureWorkspace.materialize()
         defer { try? FileManager.default.removeItem(at: fixtureURL) }
         let courses: [Course] = try WorkspaceModel.discoverCourses(in: fixtureURL.appendingPathComponent("courses"))
