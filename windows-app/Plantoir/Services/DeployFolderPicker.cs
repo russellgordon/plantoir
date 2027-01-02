@@ -8,10 +8,11 @@ using Plantoir.Core.Models;
 namespace Plantoir.Services;
 
 /// <summary>
-/// Windows' own folder picker for a deploy folder (#986). A folder that opens
-/// but cannot be deployed into is refused when Select Folder is pressed: the
-/// picker says why in <see cref="CourseConfiguration.DeployFolderProblem"/>'s
-/// words and stays open. The teacher can go through any folder that opens.
+/// Windows' own folder picker for a deploy folder (#986) and for the folder of
+/// a course's materials (#1257). A folder that opens but cannot be used is
+/// refused when Select Folder is pressed: the picker says why, for a deploy
+/// folder in <see cref="CourseConfiguration.DeployFolderProblem"/>'s words,
+/// and stays open. The teacher can go through any folder that opens.
 /// </summary>
 /// <remarks>
 /// The same common item dialog the WinRT <c>FolderPicker</c> shows, asked for
@@ -23,12 +24,15 @@ namespace Plantoir.Services;
 internal static class DeployFolderPicker
 {
     /// <summary>Shows the picker over <paramref name="owner"/>; the folder's path, or null for Cancel.</summary>
-    public static Task<string?> Ask(IntPtr owner)
+    public static Task<string?> Ask(IntPtr owner) => Ask(owner, CourseConfiguration.DeployFolderProblem, startingFolder: null);
+
+    /// <summary>The same with its own rule: <paramref name="problem"/> is why a folder is refused, or null, and <paramref name="startingFolder"/> where it opens. Both are asked off the window's thread.</summary>
+    public static Task<string?> Ask(IntPtr owner, Func<string, string?> problem, Func<string>? startingFolder)
     {
         var answer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
-            try { answer.SetResult(Show(owner)); }
+            try { answer.SetResult(Show(owner, problem, startingFolder)); }
             catch (Exception ex)
             {
                 App.LogDiagnostic($"The deploy folder's picker could not be shown: {ex.Message}");
@@ -40,14 +44,15 @@ internal static class DeployFolderPicker
         return answer.Task;
     }
 
-    private static string? Show(IntPtr owner)
+    private static string? Show(IntPtr owner, Func<string, string?> problem, Func<string>? startingFolder)
     {
         var dialog = (IFileDialog)new FileOpenDialog();
         try
         {
             dialog.GetOptions(out uint options);
             dialog.SetOptions(options | PickFolders | ForceFileSystem | PathMustExist);
-            dialog.Advise(new RefusesWhatCannotBeUsed(), out uint cookie);
+            dialog.Advise(new RefusesWhatCannotBeUsed(problem), out uint cookie);
+            if (startingFolder is not null) OpenAt(dialog, startingFolder());
             int result = dialog.Show(owner);
             dialog.Unadvise(cookie);
             if (result == Cancelled) return null;
@@ -57,6 +62,13 @@ internal static class DeployFolderPicker
         finally { Marshal.ReleaseComObject(dialog); }
     }
 
+    /// <summary>One Windows cannot open leaves the picker where its last one stood.</summary>
+    private static void OpenAt(IFileDialog dialog, string folder)
+    {
+        Guid kind = typeof(IShellItem).GUID;
+        if (SHCreateItemFromParsingName(folder, IntPtr.Zero, ref kind, out IShellItem item) == Accept) dialog.SetFolder(item);
+    }
+
     private static string PathOf(IFileDialog dialog)
     {
         dialog.GetResult(out IShellItem item);
@@ -64,11 +76,11 @@ internal static class DeployFolderPicker
         return path;
     }
 
-    private sealed class RefusesWhatCannotBeUsed : IFileDialogEvents
+    private sealed class RefusesWhatCannotBeUsed(Func<string, string?> problemWith) : IFileDialogEvents
     {
         public int OnFileOk(IFileDialog dialog)
         {
-            if (CourseConfiguration.DeployFolderProblem(PathOf(dialog)) is not { } problem) return Accept;
+            if (problemWith(PathOf(dialog)) is not { } problem) return Accept;
             ((IOleWindow)dialog).GetWindow(out IntPtr window);
             var title = new StringBuilder(256);
             GetWindowText(window, title, title.Capacity);
@@ -100,6 +112,10 @@ internal static class DeployFolderPicker
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetWindowTextW")]
     private static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHCreateItemFromParsingName(string path, IntPtr context, ref Guid interfaceId,
+                                                          [MarshalAs(UnmanagedType.Interface)] out IShellItem item);
 
     [ComImport, Guid("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7")]
     private class FileOpenDialog { }

@@ -65,6 +65,8 @@ public static class ReferenceLock
     public static readonly IReadOnlyList<string> NeverLockedFiles = new[]
     {
         "course_config.json", "course_config.backup.json", "course_config.json.tmp",
+        // Where the course's materials are: another folder can be chosen on a reference course too (#1257, ruling 383).
+        "handouts.json",
         ".DS_Store", "desktop.ini", "Thumbs.db",
     };
 

@@ -115,6 +115,25 @@ public static class CourseSettingsWording
     /// <c>printablePages.footer</c>).</summary>
     public const string PrintingSampleTitle = "Page title";
 
+    // ---- The folder for materials (#1257; courseSettingsWording.materialsFolder*) ----
+
+    public const string MaterialsFolderLabel = "Materials";
+    public const string MaterialsFolderCaption =
+        "Where an assistant puts the materials you ask it to make for this course, such as handouts and vocabulary sets.";
+    public const string MaterialsFolderGone = "Select a new folder for this course’s materials.";
+    public const string MaterialsFolderDriveAwayTemplate =
+        "The drive that holds this folder is not connected. Connect it, or choose another folder, before you remove or back up {CODE}.";
+    public const string MaterialsFolderHasTheCoursesTemplate =
+        "This folder has your courses in it. Choose another folder and move the materials into it, before you remove or back up {CODE}.";
+    /// <summary>The chooser's two refusals; it stays open.</summary>
+    public const string MaterialsFolderInsideACourse =
+        "Choose a folder outside your courses. A file kept inside a course can reach the class website.";
+    public const string MaterialsFolderHoldsTheCourses = "Choose a folder that does not have your courses in it.";
+
+    public static string MaterialsFolderDriveAway(string course) => MaterialsFolderDriveAwayTemplate.Replace("{CODE}", course);
+
+    public static string MaterialsFolderHasTheCourses(string course) => MaterialsFolderHasTheCoursesTemplate.Replace("{CODE}", course);
+
     /// <summary>How a handout labels its question pages, for the corner
     /// sketch: <c>printablePages.words.pageLabel</c>, the words the page
     /// itself prints.</summary>

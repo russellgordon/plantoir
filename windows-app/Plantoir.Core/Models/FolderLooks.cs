@@ -1,5 +1,8 @@
 namespace Plantoir.Core.Models;
 
+/// <summary>Looks whose question is answered yes or no; one that cannot be asked is a no.</summary>
+public sealed class FolderLooks(Func<string, bool> question) : DiskLooks<bool>(question, whenItCannotBeAsked: false);
+
 /// <summary>
 /// One question asked of folders on the disk, with the last answer for each
 /// kept for the whole app (#986; the mac's <c>DeployFolderLooks</c>).
@@ -10,11 +13,11 @@ namespace Plantoir.Core.Models;
 /// last answer stands. One look at a folder runs at a time, however often it
 /// is asked about. Any thread may call any member.
 /// </remarks>
-public sealed class FolderLooks(Func<string, bool> question)
+public class DiskLooks<T>(Func<string, T> question, T whenItCannotBeAsked) where T : struct
 {
     private readonly object _lock = new();
-    private readonly Dictionary<string, bool> _answers = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, Task<bool>> _underWay = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, T> _answers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Task<T>> _underWay = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Folders asked about again while a look was running. That look may have
@@ -26,35 +29,35 @@ public sealed class FolderLooks(Func<string, bool> question)
     public event Action? Changed;
 
     /// <summary>The last answer for a folder, or null before the first.</summary>
-    public bool? Answer(string path)
+    public T? Answer(string path)
     {
-        lock (_lock) return _answers.TryGetValue(path, out bool answer) ? answer : null;
+        lock (_lock) return _answers.TryGetValue(path, out T answer) ? answer : null;
     }
 
     /// <summary>Looks at a folder again and returns at once; the task ends with the answer.</summary>
-    public Task<bool> Look(string path)
+    public Task<T> Look(string path)
     {
         lock (_lock)
         {
-            if (_underWay.TryGetValue(path, out Task<bool>? running))
+            if (_underWay.TryGetValue(path, out Task<T>? running))
             {
                 _askedAgain.Add(path);
                 return running;
             }
-            Task<bool> look = Task.Factory.StartNew(() => AskUntilNobodyAsksAgain(path), CancellationToken.None,
+            Task<T> look = Task.Factory.StartNew(() => AskUntilNobodyAsksAgain(path), CancellationToken.None,
                                                     TaskCreationOptions.LongRunning, TaskScheduler.Default);
             _underWay[path] = look;
             return look;
         }
     }
 
-    private bool AskUntilNobodyAsksAgain(string path)
+    private T AskUntilNobodyAsksAgain(string path)
     {
         while (true)
         {
-            bool answer;
+            T answer;
             try { answer = question(path); }
-            catch { answer = false; }
+            catch { answer = whenItCannotBeAsked; }
             bool isNews;
             lock (_lock)
             {
@@ -62,7 +65,7 @@ public sealed class FolderLooks(Func<string, bool> question)
                 // step, so no question can fall between them.
                 if (_askedAgain.Remove(path)) continue;
                 _underWay.Remove(path);
-                isNews = !_answers.TryGetValue(path, out bool last) || last != answer;
+                isNews = !_answers.TryGetValue(path, out T last) || !EqualityComparer<T>.Default.Equals(last, answer);
                 _answers[path] = answer;
             }
             if (isNews) Changed?.Invoke();

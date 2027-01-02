@@ -282,7 +282,7 @@ public sealed class DeployFolderTests : IDisposable
         }
         Assert.Equal(new[] { Path.Combine("Views", "FolderTrail.xaml") }, trails);
         Assert.Contains("<views:FolderTrail x:Name=\"WorkingFolderTrail\"", App("MainWindow.xaml"));
-        Assert.Contains("new FolderTrail {", App("Views", "PublishingChoiceView.cs"));
+        Assert.Contains("new FolderTrail {", App("Views", "ChosenFolderRow.cs"));
     }
 
     [Fact]
@@ -409,7 +409,8 @@ public sealed class DeployFolderTests : IDisposable
     public void ThePickerRefusesWithTheFoldersOwnSentenceAndStaysOpen()
     {
         string picker = App("Services", "DeployFolderPicker.cs");
-        Assert.Contains("CourseConfiguration.DeployFolderProblem(PathOf(dialog)) is not { } problem) return Accept;", picker);
+        Assert.Contains("Ask(IntPtr owner) => Ask(owner, CourseConfiguration.DeployFolderProblem, startingFolder: null);", picker);
+        Assert.Contains("problemWith(PathOf(dialog)) is not { } problem) return Accept;", picker);
         Assert.Contains("private const int Refuse = 1;", picker);
         Assert.Contains("return Refuse;", picker);
     }

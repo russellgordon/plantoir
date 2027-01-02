@@ -51,6 +51,9 @@ public abstract record SettingWriteResult
 
     public sealed record Refused(string Sentence) : SettingWriteResult;
 
+    /// <summary>Tried twice and not written: <see cref="CourseSettingsWording.CouldNotBeSavedTitle"/> says so (#1257).</summary>
+    public sealed record NotWritten : SettingWriteResult;
+
     public sealed record CouldNotFinish(SettingPutBackOffer Offer) : SettingWriteResult;
 }
 
@@ -155,6 +158,12 @@ public static class SettingPutBack
         Answer(answer, offer, course.Code, ActivityTrail.Event.SettingsCouldNotBeSaved, offer.Setting,
                CourseConfiguration.SaveFailureLine(new UndoStepNotMadeException()),
                () => ReadAgain(course), door, HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath));
+
+    /// <summary>The answer for a folder chosen for the materials (#1257), which the course's own settings know nothing of: as <see cref="AnswerForASave"/>.</summary>
+    public static string? AnswerForTheMaterialsFolder(SettingPutBackAnswer answer, SettingPutBackOffer offer, Course course) =>
+        Answer(answer, offer, course.Code, ActivityTrail.Event.SettingsCouldNotBeSaved, offer.Setting,
+               CourseConfiguration.SaveFailureLine(new UndoStepNotMadeException()),
+               () => { }, null, HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath));
 
     /// <summary>
     /// The answer for one finished change of Course Settings (#986): as

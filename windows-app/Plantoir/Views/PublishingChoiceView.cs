@@ -59,8 +59,8 @@ public sealed class PublishingChoiceView
     private readonly AccountRow? _githubAccount;
     private readonly StackPanel _netlifyArea;
     private readonly StackPanel _githubArea;
-    private readonly FolderDetail _folder;
-    private FolderDetail? _additionalFolder;
+    private readonly ChosenFolderRow _folder;
+    private ChosenFolderRow? _additionalFolder;
     private readonly ComboBox _targetBox;
     private readonly Action<string> _setTarget;
     private readonly Action<string> _setPath;
@@ -149,7 +149,7 @@ public sealed class PublishingChoiceView
 
         // ---- Folder ----
         _folderArea = new StackPanel { Spacing = 4 };
-        _folder = new FolderDetail(_folderArea, "deployFolderTrail", "deployFolderChooseButton", "deployFolderProblem",
+        _folder = new ChosenFolderRow(_folderArea, "Folder", "deployFolderTrail", "deployFolderChooseButton", "deployFolderProblem",
                                    () => ChooseAFolder(DeployFolderSlot.Primary),
                                    "Each section deploys into its own subfolder here — section1, section2 — and only changed files are copied. Upload the folder to your web host however you prefer (e.g. over SFTP). Netlify isn’t involved.");
         Root.Children.Add(_folderArea);
@@ -335,52 +335,6 @@ public sealed class PublishingChoiceView
         _additionalFolder?.Show(DeployFolders.Row(CourseConfiguration.AdditionalDeployTargetPath(_getAdditional(), "local_folder")));
     }
 
-    /// <summary>
-    /// A deploy folder's trail with Choose… beside it, and what is said under
-    /// it: the same for the primary folder and the additional one, and never a
-    /// text box.
-    /// </summary>
-    private sealed class FolderDetail
-    {
-        private readonly FolderTrail _trail;
-        private readonly TextBlock _line;
-        private readonly TextBlock? _caption;
-
-        public FolderDetail(Panel into, string trailId, string chooseId, string lineId, Action choose, string? caption)
-        {
-            var row = new Grid { ColumnSpacing = 8 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            _trail = new FolderTrail { Identifier = trailId, SpokenName = "Folder", VerticalAlignment = VerticalAlignment.Center };
-            row.Children.Add(_trail);
-            var button = new Button { Content = "Choose…" };
-            AutomationProperties.SetAutomationId(button, chooseId);
-            button.Click += (_, _) => choose();
-            Grid.SetColumn(button, 1);
-            row.Children.Add(button);
-            into.Children.Add(FormBuilders.LabeledRow("Folder", row));
-            // Plain text, neither coloured nor with a symbol (deployFolderRow.howToRead).
-            _line = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-            AutomationProperties.SetAutomationId(_line, lineId);
-            into.Children.Add(_line);
-            if (caption is null) return;
-            _caption = FormBuilders.ExampleCaption(caption);
-            into.Children.Add(_caption);
-        }
-
-        public void LookAgain() => _trail.LookAgain();
-
-        public void Show(DeployFolderRow row)
-        {
-            bool drawn = row.Shown != DeployFolderRow.Trail.None;
-            _trail.Visibility = drawn ? Visibility.Visible : Visibility.Collapsed;
-            if (drawn) _trail.Show(row.Path, lastIsQuestioned: row.Shown == DeployFolderRow.Trail.Questioned);
-            _line.Text = row.Line ?? "";
-            _line.Visibility = row.Line is null ? Visibility.Collapsed : Visibility.Visible;
-            if (_caption is not null) _caption.Visibility = row.Line is null ? Visibility.Visible : Visibility.Collapsed;
-        }
-    }
-
     /// <summary>The Account ID or a token changed in Settings, on whichever thread learned it.</summary>
     private void OnAccountChanged() => Root.DispatcherQueue?.TryEnqueue(RefreshAccountValues);
 
@@ -512,7 +466,7 @@ public sealed class PublishingChoiceView
             if (type == "local_folder")
             {
                 detailArea = new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 4) };
-                _additionalFolder = new FolderDetail(detailArea, $"additionalDeployFolderTrail-{type}",
+                _additionalFolder = new ChosenFolderRow(detailArea, "Folder", $"additionalDeployFolderTrail-{type}",
                                                      $"additionalDeployFolderChooseButton-{type}",
                                                      $"additionalDeployFolderProblem-{type}",
                                                      () => ChooseAFolder(DeployFolderSlot.Additional), caption: null);

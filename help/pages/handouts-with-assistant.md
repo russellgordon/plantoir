@@ -68,7 +68,12 @@ For a unit test with a marking guide, see [Write a unit test](page:test-authorin
 
 1. In the sidebar, select the course. Its settings open.
 2. In the part named {{control:printingPart}}, find {{control:materialsFolder}}, at the end. It is there when Claude Code, Codex or GitHub Copilot is installed on this {{machine}}, or when an assistant has already made that folder. It shows where the folder is, even before the first handout is made.
+{{mac}}
 3. Press {{control:deployingPartChooseFolderButton}}. Pick a folder, or press New Folder and type any name you like. Then press Choose.
+{{/mac}}
+{{windows}}
+3. Press {{control:deployingPartChooseFolderButton}}. Pick a folder, or choose New folder and type any name you like. Then press Select Folder.
+{{/windows}}
 
 New materials go to the folder you chose. The ones you already have stay where they are. To take the change back, choose {{menu:editUndo}}. You can also tell the assistant to use another folder, and it then shows here.
 

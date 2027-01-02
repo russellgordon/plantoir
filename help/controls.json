@@ -877,6 +877,10 @@
    "label": "Materials",
    "mac": {
     "wording": "CourseSettingsWording.materialsFolderLabel"
+   },
+   "windows": {
+    "label": "Materials",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
    }
   },
   "printingCourseCodePrints": {
@@ -2274,7 +2278,7 @@
    },
    "windows": {
     "label": "Choose\u2026",
-    "file": "windows-app/Plantoir/Views/PublishingChoiceView.cs"
+    "file": "windows-app/Plantoir/Views/ChosenFolderRow.cs"
    }
   },
   "deployingPartAccountIDNotSetYet": {
