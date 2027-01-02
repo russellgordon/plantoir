@@ -89,6 +89,22 @@ public sealed class OneWindowToolUiTests : IDisposable
     [DllImport("user32.dll")]
     private static extern bool SwapMouseButton(bool swapped);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr window, uint which);
+
+    /// <summary>Whether Windows has one window in front of another: it is met on the way down from it.</summary>
+    private static bool IsOver(long upper, long lower)
+    {
+        const uint next = 2;   // GW_HWNDNEXT
+        for (IntPtr window = GetWindow(new IntPtr(upper), next); window != IntPtr.Zero; window = GetWindow(window, next))
+            if (window.ToInt64() == lower) return true;
+        return false;
+    }
+
+    /// <summary>The tool's answer, the whole of it in the first line of a failure: a proof shows only that.</summary>
+    private static void Answers((int Code, string Said) expected, (int Code, string Said) actual) =>
+        Assert.True(expected == actual, $"the tool answered {actual.Code}, \"{actual.Said}\"; expected {expected.Code}, \"{expected.Said}\"");
+
     /// <summary>A recording that has begun.</summary>
     private Process Record(string file, int seconds, long handle)
     {
@@ -175,7 +191,7 @@ public sealed class OneWindowToolUiTests : IDisposable
         Assert.True(code == 0, said);
         Assert.Equal("1", app.Next("clicked "));
         // Nothing in the window changes from here to the end: the green must still be in the file.
-        Assert.Equal((0, "done, a window of subject"), Finish(recorder));
+        Answers((0, "done, a window of subject"), Finish(recorder));
 
         var (looked, length) = Tool("frames take.mp4 frames.png");
         Assert.True(looked == 0, length);
@@ -195,7 +211,7 @@ public sealed class OneWindowToolUiTests : IDisposable
         var square = Find("still.png", Red);
         Assert.True(square.Count > 1000, "the red square is not in the still");
         var (code, said) = Tool($"click {app.Handle} {square.X} {square.Y}");
-        Assert.Equal((0, "clicked"), (code, said));
+        Answers((0, "clicked"), (code, said));
         Assert.Equal("1", app.Next("clicked "));
     }
 
@@ -208,7 +224,7 @@ public sealed class OneWindowToolUiTests : IDisposable
         var square = Find("still.png", Red);
         var other = Open(OverTheSquare);
         var (code, said) = Tool($"click {app.Handle} {square.X} {square.Y}");
-        Assert.Equal((1, $"Another window, {other.Handle} of subject, is at that place. Nothing was pressed."), (code, said));
+        Answers((1, $"Another window, {other.Handle} of subject, is at that place. Nothing was pressed."), (code, said));
         Assert.Equal("", other.End());
         Assert.Equal("", app.End());
     }
@@ -223,7 +239,7 @@ public sealed class OneWindowToolUiTests : IDisposable
         app.Tell("dialog");
         app.Next("dialog ");
         var (code, said) = Tool($"click {app.Handle} {square.X} {square.Y}");
-        Assert.Equal((1, $"The window {app.Handle} is waiting for another window of its app. Nothing was pressed."), (code, said));
+        Answers((1, $"The window {app.Handle} is waiting for another window of its app. Nothing was pressed."), (code, said));
         Assert.Equal("", app.End());
     }
 
@@ -239,10 +255,10 @@ public sealed class OneWindowToolUiTests : IDisposable
         foreach (var (kind, handle) in screen)
         {
             var refused = (1, $"The handle {handle} is the desktop, the taskbar or another part of Windows, not an app's window.");
-            Assert.Equal(refused, said[kind]);
-            Assert.Equal(refused, Tool($"record {kind}.mp4 1 {handle}"));
+            Answers(refused, said[kind]);
+            Answers(refused, Tool($"record {kind}.mp4 1 {handle}"));
             Assert.False(File.Exists(Path.Combine(_folder, kind + ".mp4")), kind + " was recorded");
-            Assert.Equal(refused, Tool($"click {handle} 5 5"));
+            Answers(refused, Tool($"click {handle} 5 5"));
         }
     }
 
@@ -254,9 +270,9 @@ public sealed class OneWindowToolUiTests : IDisposable
         app.Tell("minimise");
         app.Next("minimised");
         var refused = (1, $"The window {app.Handle} is minimised. Bring it back first. Nothing was done.");
-        Assert.Equal(refused, Tool($"click {app.Handle} 5 5"));
-        Assert.Equal(refused, Tool($"still still.png {app.Handle}"));
-        Assert.Equal(refused, Tool($"record take.mp4 1 {app.Handle}"));
+        Answers(refused, Tool($"click {app.Handle} 5 5"));
+        Answers(refused, Tool($"still still.png {app.Handle}"));
+        Answers(refused, Tool($"record take.mp4 1 {app.Handle}"));
         Assert.Empty(Directory.GetFiles(_folder, "*.png").Concat(Directory.GetFiles(_folder, "*.mp4")));
     }
 
@@ -271,7 +287,7 @@ public sealed class OneWindowToolUiTests : IDisposable
             Process recorder = Record(change + ".mp4", 4, app.Handle);
             app.Tell(change);
             app.Next("sized");
-            Assert.Equal((1, "The window changed size while its picture was being taken. Take it again."), Finish(recorder));
+            Answers((1, "The window changed size while its picture was being taken. Take it again."), Finish(recorder));
             Assert.False(File.Exists(Path.Combine(_folder, change + ".mp4")), "the refused video was kept");
             app.End();
         }
@@ -288,8 +304,9 @@ public sealed class OneWindowToolUiTests : IDisposable
         var waiting = Open("app 480 240 480 320");
         waiting.Tell("dialog");
         waiting.Next("dialog ");
+        Assert.True(IsOver(waiting.Handle, app.Handle), "the waiting window is not over the app, so there is nothing to try");
         var (code, said) = Tool($"click {app.Handle} {square.X} {square.Y}");
-        Assert.Equal((1, $"Another window, {waiting.Handle} of subject, is at that place. Nothing was pressed."), (code, said));
+        Answers((1, $"Another window, {waiting.Handle} of subject, is at that place, waiting for its own dialog. Nothing was pressed."), (code, said));
         Assert.Equal("", app.End());
     }
 
@@ -298,7 +315,7 @@ public sealed class OneWindowToolUiTests : IDisposable
     {
         Build();
         var app = Open("app -300 160 480 320");
-        Assert.Equal((1, "That place is off the screen. Move the window so that all of it shows. Nothing was pressed."), Tool($"click {app.Handle} 20 200"));
+        Answers((1, "That place is off the screen. Move the window so that all of it shows. Nothing was pressed."), Tool($"click {app.Handle} 20 200"));
     }
 
     [UiFact]
@@ -311,7 +328,7 @@ public sealed class OneWindowToolUiTests : IDisposable
         bool before = SwapMouseButton(true);
         try
         {
-            Assert.Equal((0, "clicked"), Tool($"click {app.Handle} {square.X} {square.Y}"));
+            Answers((0, "clicked"), Tool($"click {app.Handle} {square.X} {square.Y}"));
             Assert.Equal("1", app.Next("clicked "));
         }
         finally { SwapMouseButton(before); }
@@ -331,7 +348,7 @@ public sealed class OneWindowToolUiTests : IDisposable
         var square = Find("still.png", Red);
         var (marked, about) = OneWindowTool.Run(Path.Combine(Environment.SystemDirectory, "icacls.exe"), $"\"{_tool}\" /setintegritylevel low", _folder);
         Assert.True(marked == 0, about);
-        Assert.Equal((1, $"The app of the window {app.Handle} is running as administrator, or Windows will not say. Nothing was pressed."),
+        Answers((1, $"The app of the window {app.Handle} is running as administrator, or Windows will not say. Nothing was pressed."),
                      Tool($"click {app.Handle} {square.X} {square.Y}"));
         Assert.Equal("", app.End());
     }

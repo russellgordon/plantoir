@@ -23,6 +23,7 @@ internal sealed class Subject : Form
     [StructLayout(LayoutKind.Sequential)] private struct Margins { public int Left, Right, Top, Bottom; }
 
     [DllImport("dwmapi.dll")] private static extern int DwmFlush();
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
     [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(IntPtr window, ref Margins margins);
 
@@ -80,13 +81,24 @@ internal sealed class Subject : Form
         Console.Out.Flush();
     }
 
+    /// <summary>
+    /// Over every other window, without being the one in use. Windows lets only
+    /// the program in use bring a window forward by making it the one in use, so
+    /// a dialog opened from here could leave its window under another app's.
+    /// </summary>
+    private static void ToTheFront(IntPtr window)
+    {
+        const uint sameSize = 0x1, samePlace = 0x2, notInUse = 0x10;
+        SetWindowPos(window, new IntPtr(-1), 0, 0, 0, 0, sameSize | samePlace | notInUse);   // HWND_TOPMOST
+    }
+
     private void Do(string word)
     {
         if (word == "dialog")
         {
             var dialog = new Form { Text = "Dialog", StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(Left + 40, Top + 180, 200, 120),
                                     BackColor = Color.Cyan, TopMost = true, ShowInTaskbar = false };
-            dialog.Shown += delegate { dialog.Refresh(); Say("dialog " + dialog.Handle.ToInt64()); };
+            dialog.Shown += delegate { ToTheFront(Handle); ToTheFront(dialog.Handle); dialog.Refresh(); Say("dialog " + dialog.Handle.ToInt64()); };
             dialog.ShowDialog(this);
         }
         if (word == "minimise") { WindowState = FormWindowState.Minimized; Say("minimised"); }
