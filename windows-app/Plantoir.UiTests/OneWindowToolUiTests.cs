@@ -96,6 +96,9 @@ public sealed class OneWindowToolUiTests : IDisposable
     private static extern bool IsZoomed(IntPtr window);
 
     [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
     private static extern int GetWindowLong(IntPtr window, int which);
 
     private static bool IsAlwaysInFront(Subject subject) => (GetWindowLong(new IntPtr(subject.Handle), -20) & 0x8) != 0;   // GWL_EXSTYLE, WS_EX_TOPMOST
@@ -166,7 +169,7 @@ public sealed class OneWindowToolUiTests : IDisposable
         {
             var name = new char[256];
             string kind = new(name, 0, GetClassName(new IntPtr(window), name, name.Length));
-            return $"{window} {kind} process {ProcessOf(window)} owner {GetWindow(new IntPtr(window), 4)}";
+            return $"{window} {kind} process {ProcessOf(window)} owner {GetWindow(new IntPtr(window), 4)}{((GetWindowLong(new IntPtr(window), -20) & 0x8) != 0 ? " kept in front" : "")}{(window == GetForegroundWindow().ToInt64() ? " in use" : "")}";
         });
         Assert.Fail($"{when} they do not lie as {string.Join(", ", expected)} but: {string.Join("; ", lie)}");
     }
@@ -200,7 +203,14 @@ public sealed class OneWindowToolUiTests : IDisposable
         return (recorder.ExitCode, said);
     }
 
-    private (int Code, string Said) Tool(string arguments) => OneWindowTool.Run(_tool, arguments, _folder);
+    private (int Code, string Said) Tool(string arguments)
+    {
+        var clock = Stopwatch.StartNew();
+        var answer = OneWindowTool.Run(_tool, arguments, _folder);
+        // Every way out of the tool prints something first. Seen once all the same (2027-01-02): this tells that from a wrong answer.
+        Assert.True(answer != (0, ""), $"window.exe {arguments} ended with 0 and said nothing after {clock.ElapsedMilliseconds} ms: no way out of the tool does that, so it was ended from outside or never began");
+        return answer;
+    }
 
     public void Dispose()
     {
@@ -598,10 +608,16 @@ public sealed class OneWindowToolUiTests : IDisposable
     public void AMaximisedWindowComesBackMaximisedAndBehind()
     {
         Build();
+        // The app is in use before the other fills the screen: opened after it, the app was found under it.
+        var app = Open(App);
+        Answers((0, "clicked"), Tool($"click {app.Handle} 200 200"));
+        app.Tell("use");
+        app.Next("in use");
         var behind = Open(Behind);
         behind.Tell("maximise");
         behind.Next("maximised");
-        var app = Open(App);
+        LieInThisOrder("before the take, so that there is nothing to try,", app, behind);
+        Assert.False(IsAlwaysInFront(behind), "the window behind is kept in front before the take, so there is nothing to try");
         Answers((0, "clicked"), Tool($"click {app.Handle} 200 200"));
         app.Tell("use");
         app.Next("in use");
