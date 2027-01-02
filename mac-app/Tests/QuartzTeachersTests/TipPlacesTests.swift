@@ -689,6 +689,74 @@ final class TipPlacesTests: XCTestCase {
         assertDrawnAndRead(.seeWhatYourCourseCovers, on: screen)
     }
 
+    /// The whole main window with the tip at the foot of its sidebar: the
+    /// split view keeps the window's height and the courses are in view. A
+    /// split view taller than its window has the sidebar's top and foot
+    /// outside it, and the teacher sees an empty column (#1283).
+    func testTheCoursesStayInViewWithATipAtTheFootOfTheSidebar() throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        fixtures.append(made.root)
+        let workspace: WorkspaceModel = emptyWorkspace()
+        workspace.chooseWorkspace(at: made.root)
+        let model: TipsModel = try model(leaving: .findAnswersInHelp)
+        // The frame the app's own window group gives its contents.
+        let page: some View = MainWindowView().frame(
+            minWidth: WindowChrome.minimumWindowWidth, idealWidth: 1100, maxWidth: .infinity,
+            minHeight: WindowChrome.minimumWindowHeight, idealHeight: 720, maxHeight: .infinity
+        )
+        let screen: ScreenUnderTest = show(page, workspace: workspace, model: model)
+        screen.window.setContentSize(NSSize(width: 900, height: 620))
+        assertDrawnAndRead(.findAnswersInHelp, on: screen)
+        settle()
+
+        let content: NSView = try XCTUnwrap(screen.window.contentView)
+        let split: NSSplitView = try XCTUnwrap(splitView(under: content))
+        XCTAssertLessThanOrEqual(split.frame.height, content.frame.height, "the split view is taller than its window")
+        let inWindow: CGRect = content.convert(content.bounds, to: nil)
+        let list: NSTableView = try XCTUnwrap(coursesList(under: content))
+        XCTAssertGreaterThan(list.numberOfRows, 0, "the folder's course has no row")
+        let firstRow: CGRect = list.convert(list.rect(ofRow: 0), to: nil)
+        XCTAssertTrue(inWindow.contains(firstRow), "the first row is outside the window: \(firstRow) in \(inWindow)")
+        let read: AccessibilityTree = tree(screen)
+        let tip: CGRect = try XCTUnwrap(read.elements(identifiedAs: "tip-findAnswersInHelp").first).frame
+        XCTAssertTrue((60...300).contains(tip.height), "the tip is as tall as its words: \(tip)")
+    }
+
+    /// With no tip to show, the foot of the sidebar takes none of the room
+    /// the courses have.
+    func testTheFootOfTheSidebarTakesNoRoomWithoutATip() throws {
+        let model: TipsModel = try model(leaving: nil)
+        let host: NSHostingController = NSHostingController(
+            rootView: TipsAtTheFootOfTheSidebar().environment(emptyWorkspace()).environment(model)
+        )
+        XCTAssertEqual(host.sizeThatFits(in: NSSize(width: 220, height: 600)).height, 0)
+    }
+
+    func splitView(under view: NSView) -> NSSplitView? {
+        if let split = view as? NSSplitView {
+            return split
+        }
+        for child in view.subviews {
+            if let found = splitView(under: child) {
+                return found
+            }
+        }
+        return nil
+    }
+
+    /// The first list under `view`, which in the main window is the courses'.
+    func coursesList(under view: NSView) -> NSTableView? {
+        if let list = view as? NSTableView {
+            return list
+        }
+        for child in view.subviews {
+            if let found = coursesList(under: child) {
+                return found
+            }
+        }
+        return nil
+    }
+
     /// With the sidebar hidden its foot is not on screen: no tip comes there,
     /// and one that is there goes.
     func testNoTipInAHiddenSidebar() throws {

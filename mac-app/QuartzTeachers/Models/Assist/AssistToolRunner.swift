@@ -712,7 +712,7 @@ final class AssistToolRunner {
             await readTheTokenStore()
             return scheduleDeploy(arguments)
         case "cancel_scheduled_deploy":
-            return cancelScheduledDeploy(arguments)
+            return await cancelScheduledDeploy(arguments)
         case "read_remembered_timetable":
             return readRememberedTimetable(arguments)
         case "plan_remember_timetable":
@@ -4682,7 +4682,7 @@ final class AssistToolRunner {
         )
     }
 
-    private func cancelScheduledDeploy(_ arguments: [String: Any]) -> AssistToolOutcome {
+    private func cancelScheduledDeploy(_ arguments: [String: Any]) async -> AssistToolOutcome {
         let found: Result<Located, AssistToolRefusal> = locate(arguments)
         guard case .success(let located) = found else {
             return AssistToolOutcome.refused(refusal(from: found).message)
@@ -4710,7 +4710,7 @@ final class AssistToolRunner {
                 inWorkingFolder: workspace.workspaceURL ?? located.course.directoryURL
             )
             if !ours.isEmpty {
-                ScheduledDeploy.cancelScheduledDeploy(
+                await ScheduledDeploy.cancelScheduledDeployOffTheMainActor(
                     courseCode: located.course.code,
                     sectionNumber: located.sectionNumber,
                     inWorkingFolder: workspace.workspaceURL ?? located.course.directoryURL,
@@ -4724,7 +4724,7 @@ final class AssistToolRunner {
             )
         }
 
-        if let problem = ScheduledDeploy.cancelScheduledDeploy(
+        if let problem = await ScheduledDeploy.cancelScheduledDeployOffTheMainActor(
             courseCode: located.course.code,
             sectionNumber: located.sectionNumber,
             inWorkingFolder: workspace.workspaceURL ?? located.course.directoryURL,

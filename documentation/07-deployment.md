@@ -6070,6 +6070,16 @@ latter strips `/private`, and two spellings of one folder comparing as
 DIFFERENT would scope every job out silently, so nothing would be cancelled or
 shown at all.
 
+**Removing one never waits on the Mac's main thread (#1284).** The removal
+waits for `launchctl`, and `Process.waitUntilExit` turns the run loop of the
+thread it waits on; asked for from the Section menu while the window was being
+laid out, that crashed Plantoir once in ten removals in a rehearsal. The
+sidebar and the assistant now await
+`ScheduledDeploy.cancelScheduledDeployOffTheMainActor`, and the three commands
+about that section's schedule are greyed (left out of the row's own menu) until
+it is done. SETTING one still waits on the main thread, from the sheet's button
+and the assistant's tool.
+
 **A working folder that has MOVED loses its clock and its Cancel item.**
 `nextRun` answers nil when the plist's stored path no longer resolves to the
 open folder, and the context menu offers "Remove Scheduled Deploy…" ("Cancel Deploy at …" until #987) only when it does

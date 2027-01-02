@@ -216,6 +216,19 @@ same window. The comment lived on the view it was written for; the test file
 was named after that view; and neither of them was anywhere the next person
 would look. That is what this section is for.
 
+**An eighth was found in the rehearsal of the 2.0.0 pre-release** (#1283,
+2027-01-02), and nobody had written the modifier: "Find answers in Help", at
+the foot of the SIDEBAR (`TipsAtTheFootOfTheSidebar`), is drawn by TipKit's
+own `TipView`, whose words do not give up height. In the real `MainWindowView`
+in a 900 x 620 window the split view was laid out **1,254** points tall, with
+the first course's row 288 points above the window. It was seen once, at the
+first open after an update, because a tip is shown once and the next open has
+none. The foot of the sidebar now has `minHeight: 0`, so it claims nothing of
+its own, and `layoutPriority(1)`, so the tip is offered its room before the
+courses' list, which scrolls. `TipPlacesTests` lays out the whole window with
+the tip up. **A view of Apple's can be the rigid one**: measure it in its
+column, as you would a sentence of your own.
+
 ### How to test for it — and why the obvious test cannot
 
 Three measurements, and they answer different questions:

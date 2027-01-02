@@ -875,6 +875,9 @@ class WorkspaceModel {
     /// run (`askTheSidebar`, #523).
     var sidebarCommandRequest: SidebarCommandRequest?
 
+    /// The sections whose scheduled deploy is being removed now (#1284).
+    var scheduledDeploysBeingRemoved: Set<SidebarSelection> = []
+
     /// This window's runner for the Section menu's functions, made the first
     /// time one is used (`sectionVerbs()`), so its undo list is the window's.
     private(set) var sectionVerbsIfMade: SectionVerbs?

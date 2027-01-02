@@ -217,6 +217,9 @@ nonisolated enum SubjectMenuRules {
         var folderRenameUnderWay: Bool = false
         /// The selected section has a deploy scheduled.
         var hasSchedule: Bool = false
+        /// That deploy is being removed now: the three commands about it wait
+        /// (#1284). The Mac's own, not the contract's.
+        var scheduleIsBeingRemoved: Bool = false
         /// The selected section's last build left a links checklist (#379).
         var hasLinksOffer: Bool = false
         /// Revise items greyed for a reason (#458).
@@ -472,10 +475,10 @@ nonisolated enum SubjectMenuRules {
             // ruling on the implementation review, #457). Plantoir turns off a
             // schedule a kept course still has on its own
             // (`ScheduledDeployCleanup.Reason.theCourseIsKeptForReference`).
-            if isLive && !situation.hasSchedule {
+            if isLive && !situation.hasSchedule && !situation.scheduleIsBeingRemoved {
                 enabled.insert(.scheduleDeploy)
             }
-            if isLive && situation.hasSchedule {
+            if isLive && situation.hasSchedule && !situation.scheduleIsBeingRemoved {
                 enabled.insert(.changeDeployTime)
                 enabled.insert(.cancelScheduledDeploy)
             }

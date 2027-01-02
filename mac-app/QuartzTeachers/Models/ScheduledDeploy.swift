@@ -3514,8 +3514,11 @@ enum ScheduledDeploy {
     /// to another folder is LEFT ALONE and reported as success**, deliberately
     /// — there is nothing of this folder's to turn off, which is the same
     /// answer as "there was never one set".
+    ///
+    /// It waits for `launchctl`, so nothing on the main actor calls it:
+    /// `cancelScheduledDeployOffTheMainActor` is for that.
     @discardableResult
-    static func cancelScheduledDeploy(
+    nonisolated static func cancelScheduledDeploy(
         courseCode: String,
         sectionNumber: Int,
         inWorkingFolder workingFolderURL: URL,
@@ -3551,20 +3554,46 @@ enum ScheduledDeploy {
         return nil
     }
 
+    /// `cancelScheduledDeploy` for a caller on the main actor: made on a
+    /// thread of its own, which alone waits for `launchctl` and for the Undo
+    /// list's lock. `Process.waitUntilExit` turns the run loop of the thread
+    /// it waits on, and the window was being laid out on that one (#1284).
+    /// A thread, not a task, as for `JournaledStep.makeOffTheMainActor()`.
+    @discardableResult
+    static func cancelScheduledDeployOffTheMainActor(
+        courseCode: String,
+        sectionNumber: Int,
+        inWorkingFolder workingFolderURL: URL,
+        maker: UndoStepMaker? = nil,
+        runner: LaunchControlRunning = UndoScheduledDeploys.runnerOverride.value ?? LaunchControl()
+    ) async -> String? {
+        return await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
+            let thread: Thread = Thread {
+                let problem: String? = ScheduledDeploy.cancelScheduledDeploy(
+                    courseCode: courseCode, sectionNumber: sectionNumber,
+                    inWorkingFolder: workingFolderURL, maker: maker, runner: runner
+                )
+                continuation.resume(returning: problem)
+            }
+            thread.name = "Plantoir: removing a scheduled deploy"
+            thread.start()
+        }
+    }
+
     /// The action keys of the steps (#899 u7-9, ruling 23). The teacher's
     /// Change Deploy Time… has a key of its own, since Edit > Undo names the
     /// command that was chosen (#525, ruling 143).
-    static let setActionKey: String = "scheduleDeploy"
+    nonisolated static let setActionKey: String = "scheduleDeploy"
 
-    static let changeActionKey: String = "changeDeployTime"
+    nonisolated static let changeActionKey: String = "changeDeployTime"
 
-    static let cancelActionKey: String = "cancelScheduledDeploy"
+    nonisolated static let cancelActionKey: String = "cancelScheduledDeploy"
 
     /// A teacher's cancel as ONE step (#899 u7-9, ruling 23): each of this
     /// folder's jobs for the section, by the label it really has, from its
     /// plist and script to not set, made through the door, so Undo sets it
     /// again while its moment is ahead and Redo cancels it again.
-    private static func cancelAsAStep(
+    nonisolated private static func cancelAsAStep(
         _ ours: [Agent],
         courseCode: String,
         sectionNumber: Int,
@@ -3611,7 +3640,7 @@ enum ScheduledDeploy {
     /// own plist, read off disk — rather than one rebuilt from the course,
     /// which for a job set before #237 would name a job that does not exist.
     @discardableResult
-    static func cancel(agent: Agent, runner: LaunchControlRunning) -> String? {
+    nonisolated static func cancel(agent: Agent, runner: LaunchControlRunning) -> String? {
         runner.bootOut(label: agent.label)
         // The script goes with the alarm. A cancelled deploy that left its
         // command behind would leave a runnable copy of itself on disk.

@@ -204,7 +204,14 @@ struct TipsAtTheFootOfTheSidebar: View {
                     .padding(.vertical, 6)
             }
         }
-        .frame(maxWidth: .infinity)
+        // TipKit's words do not give up height, and a split view asks its
+        // sidebar how short it can be at hardly any width: with the tip up
+        // the split view was 1,254 points tall in a window of 620, and the
+        // courses were outside it (#1283). So the foot claims no height, and
+        // is offered its room before the courses' list, which scrolls
+        // (documentation 09, "A blank window").
+        .frame(maxWidth: .infinity, minHeight: 0)
+        .layoutPriority(1)
         .onAppear {
             model.placeIsHere(helpPlace, for: .findAnswersInHelp, in: workspace, isReady: true)
             tellAboutTheSection()

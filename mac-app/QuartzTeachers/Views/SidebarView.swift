@@ -1127,20 +1127,29 @@ struct SidebarView: View {
 
     /// Removes the section's scheduled deploy at once, as one Undo step
     /// (#1091, Russell's Round 37 number 9): no question first, since Edit
-    /// > Undo brings the schedule back.
+    /// > Undo brings the schedule back. The window never waits for it: the
+    /// commands about the section's schedule do, until it is done (#1284).
     func cancelScheduledDeploy(_ request: ScheduledDeployRequest) {
         guard let workspaceURL = workspace.workspaceURL else {
             return
         }
-        if let problem = ScheduledDeploy.cancelScheduledDeploy(
-            courseCode: request.course.code,
-            sectionNumber: request.sectionNumber,
-            inWorkingFolder: workspaceURL,
-            maker: UndoStepMaker(madeBy: "menu", action: ScheduledDeploy.cancelActionKey)
-        ) {
-            scheduleProblem = problem
+        let section: SidebarSelection = .section(request.course.code, request.sectionNumber)
+        if !workspace.scheduledDeploysBeingRemoved.insert(section).inserted {
+            return
         }
-        scheduleGeneration += 1
+        Task { @MainActor in
+            let problem: String? = await ScheduledDeploy.cancelScheduledDeployOffTheMainActor(
+                courseCode: request.course.code,
+                sectionNumber: request.sectionNumber,
+                inWorkingFolder: workspaceURL,
+                maker: UndoStepMaker(madeBy: "menu", action: ScheduledDeploy.cancelActionKey)
+            )
+            workspace.scheduledDeploysBeingRemoved.remove(section)
+            if let problem {
+                scheduleProblem = problem
+            }
+            scheduleGeneration += 1
+        }
     }
 
     /// "Copy a Page from This Course…" — on EVERY course row, live and kept
@@ -2059,7 +2068,10 @@ struct SidebarView: View {
         // Deploy at…" always is — an alarm
         // set before the course was kept
         // must still be turnable off.
-        if let scheduledFor {
+        // None of them while that deploy is being removed (#1284).
+        if workspace.scheduledDeploysBeingRemoved.contains(row) {
+            EmptyView()
+        } else if let scheduledFor {
             // #525: the same sheet, already holding the time that was set.
             // Not on a reference course, which can only have its deploy
             // removed.
@@ -2370,6 +2382,7 @@ struct SidebarView: View {
             sectionNumber = number
             scheduledFor = scheduledDeployTime(courseCode: code, sectionNumber: number, generation: scheduleGeneration)
             situation.hasSchedule = scheduledFor != nil
+            situation.scheduleIsBeingRemoved = workspace.scheduledDeploysBeingRemoved.contains(.section(code, number))
         case .backup:
             situation.row = .backup
             if let item = workspace.selectedBackupItem {
