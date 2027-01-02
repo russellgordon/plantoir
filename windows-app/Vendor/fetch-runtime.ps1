@@ -42,6 +42,8 @@ Windows pieces, and the app ships the folder the same way it ships llama/.
                         0.17.0, its typesetting files and line-breaking rules,
                         and the Noto Sans fonts, all by
                         scripts\typesetting_files.py, with Pygments 2.21.1)
+                        and poppler\ (pdfinfo and pdftoppm, which count and
+                        show a PDF's pages)
     runtime\manifest.json
 
 Pins mirror the Dockerfile deliberately: Node 22.23.4 because that is the
@@ -375,6 +377,18 @@ $NodeTikzjaxTexFiles = [ordered]@{
     "tex\tex_files.tar.gz" = "492271c589ab2d7b64c22a09f927ea09cd5ee3fc696a46067ddea2da4693c86f"
 }
 
+# Poppler for Windows (#1254, ruling 366). NOT PINNED YET: no version, address
+# or hash had been measured when this was written, and a hash is never guessed.
+# Fill all five together from what a PC measures, and give the contract's
+# popplerUtils pin the same. $PopplerUrls is asked in order, and plantoir.app's
+# copy is last (#1273). $PopplerSource is where the source of this very
+# version is offered, as its licence asks.
+$PopplerVersion = ""
+$PopplerUrls = @()
+$PopplerZipSha256 = ""
+$PopplerZipLength = 0
+$PopplerSource = ""
+
 $VendorDir  = $PSScriptRoot
 $RepoRoot   = (Resolve-Path (Join-Path $VendorDir "..\..")).Path
 $Runtime    = Join-Path $VendorDir "runtime"
@@ -415,6 +429,7 @@ $VendorPins = [ordered]@{
     lineBreakRules = $LineBreakRulesVersion
     translationFonts = $TranslationFontsVersion
     pygments     = $PygmentsVersion
+    poppler      = $PopplerVersion
 }
 $BasePins   = [ordered]@{
     node     = $NodeVersion
@@ -486,6 +501,12 @@ if (Test-Path $Manifest) {
     else {
         Write-Host "The runtime predates the current page-feature pins: fetching runtime\vendor only." -ForegroundColor Cyan
     }
+}
+
+# Before anything is deleted or downloaded.
+if (-not $vcRuntimeOnly -and (-not $PopplerVersion -or $PopplerUrls.Count -eq 0 -or -not $PopplerZipSha256 -or
+                              -not $PopplerZipLength -or -not $PopplerSource)) {
+    throw "Poppler for Windows is not pinned yet (#1254): fill the five `$Poppler lines in this script first. Nothing was changed."
 }
 
 $Temp = Join-Path ([IO.Path]::GetTempPath()) ("plantoir-runtime-" + [Guid]::NewGuid().ToString("N"))
@@ -1319,6 +1340,44 @@ if missing:
     Remove-Item "$typesetDir\fonts.conf" -Force
     if (Test-Path "$typesetDir\font-cache") { Remove-Item "$typesetDir\font-cache" -Recurse -Force }
     Write-Host ("Typesetting took {0:N0} s." -f $typesetClock.Elapsed.TotalSeconds)
+
+    # Poppler (#1254, ruling 366): the two programs scripts\typeset.py runs,
+    # the libraries beside them, and share\poppler, where a PDF's Chinese,
+    # Japanese and Korean letters are looked up when it does not carry them.
+    # Poppler looks for it from its own folder: ..\share\poppler.
+    $popplerZip = Join-Path $Temp "poppler.zip"
+    $popplerFetched = $false
+    foreach ($popplerAddress in $PopplerUrls) {
+        try {
+            Fetch $popplerAddress $popplerZip $PopplerZipSha256 $ggbCurl
+            $popplerFetched = $true
+            break
+        }
+        catch {
+            Write-Host "$popplerAddress did not give Poppler's pinned file ($($_.Exception.Message))" -ForegroundColor Yellow
+            Remove-Item -LiteralPath $popplerZip -Force -ErrorAction SilentlyContinue
+        }
+    }
+    if (-not $popplerFetched) { throw "No address gave Poppler's pinned file." }
+    Assert-Sha256 $popplerZip $PopplerZipSha256 $PopplerZipLength
+    $popplerWork = Join-Path $Temp "poppler"
+    Expand-Archive $popplerZip -DestinationPath $popplerWork -Force
+    $popplerFound = @(Get-ChildItem $popplerWork -Recurse -File -Filter "pdfinfo.exe")
+    $popplerLetters = @(Get-ChildItem $popplerWork -Recurse -Directory -Filter "cMap")
+    if ($popplerFound.Count -ne 1 -or $popplerLetters.Count -ne 1) {
+        throw "Poppler's zip is not laid out as expected: $($popplerFound.Count) pdfinfo.exe, $($popplerLetters.Count) cMap folders."
+    }
+    $popplerDir = Join-Path $VendorOut "poppler"
+    New-Item -ItemType Directory -Force "$popplerDir\bin", "$popplerDir\share" | Out-Null
+    $popplerFrom = $popplerFound[0].DirectoryName
+    Copy-Item "$popplerFrom\pdfinfo.exe", "$popplerFrom\pdftoppm.exe", "$popplerFrom\*.dll" "$popplerDir\bin"
+    Copy-Item $popplerLetters[0].Parent.FullName "$popplerDir\share\poppler" -Recurse
+    Copy-Item (Join-Path $RepoRoot "support\typesetting\licences\GPL-2") "$popplerDir\GPL-2"
+    [IO.File]::WriteAllText("$popplerDir\README.txt", "Poppler $PopplerVersion (GNU GPL version 2 or 3). Source: $PopplerSource`n")
+    # Through cmd: it says its version on standard error.
+    $popplerSays = (& "$env:SystemRoot\System32\cmd.exe" /c "`"$popplerDir\bin\pdfinfo.exe`" -v 2>&1" | Out-String)
+    if (-not $popplerSays.Contains("version $PopplerVersion")) { throw "Poppler does not run, or is another version: $popplerSays" }
+
     Write-Host ("Vendor phase took {0:N0} s." -f $vendorClock.Elapsed.TotalSeconds)
 
     # ---- Manifest ------------------------------------------------------------

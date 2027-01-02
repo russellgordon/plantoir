@@ -7169,10 +7169,11 @@ stripped before parsing now.
 | 15 | `verify-deploy.ps1` | inherits the above | opt-in, not run by bundle 6b |
 
 **The MCP write gate** reads each tool's OWN `ReadOnly` flag off its
-`[McpServerTool]` attribute, over all 44 tools plantoir-mcp serves (not the
-mac's 22), and takes the three exemptions from the contract. A test adds a
-fake write tool and sees it gated without being named. `undo_last_change` is
-the only write tool with no course argument and is gated by the course its
+`[McpServerTool]` attribute, over all 46 tools plantoir-mcp serves (not the
+mac's 22), and takes the four exemptions from the contract. A test adds a
+fake write tool and sees it gated without being named. `typeset_pdf` names no
+course and refuses a place inside one itself. `undo_last_change` is the only
+other write tool with no course argument and is gated by the course its
 newest recorded change touched. The local window is told nothing about a
 reference course in `list_courses`; an outside session is told its folder,
 code, kind and year. A bare code with no live course is refused naming the
@@ -17111,7 +17112,7 @@ contract's sentences, and `list_pages` for ICS3U lists Section 1.
   and `addClassesNeedsACount` (a count of 0 or less included). Another tool that requires `unit` keeps the
   SDK's answer. A named section is untouched, one that is not there
   included. What a tool requires is read off its own parameters by
-  reflection: 36 of the 44 tools require a section (`back_up_course`
+  reflection: 36 of the 46 tools require a section (`back_up_course`
   among them on Windows; on the mac it is course-wide).
 - **Rejected: `int? section`.** It would change `tools/list`, which the
   built-in assistant's window reads too (its surface is frozen), and the
@@ -20686,3 +20687,44 @@ Tests: `WebsiteCheckContractTests`, `WebsiteCheckRunTests`, `WebsiteChecksTests`
 `WebsiteCheckSourceTests`, and `WebsiteCheckPageTests`, which runs the saved
 pages of `browser-checks/fixtures/` through `Plantoir.GuardProbe` on the real
 WebView2; `WebsiteCheckUiTests` for the menu and the band.
+
+## Handouts as PDFs, with no container (#1254, v2.0.0)
+
+`typeset_pdf` and `picture_of_pdf_page` are the mac's tools with the mac's words
+(`10-local-ai-assistant.md`; `assist-cases.json` → `outsideAssistantTools.materials`).
+On a Mac `setup.sh` runs `scripts/typeset.py` in a container of its own. Here
+`plantoir-mcp.exe` runs the same file on the Python in `runtime\python`:
+
+- **`AssistMaterials`** decides where a PDF may be made, and holds the sentences
+  the app says; **`AssistMaterialsMaker`** runs the program and puts what it made
+  in its place (a PDF is copied beside its place first, so a failure leaves the
+  one that was there); **`AssistMaterialsProgram`** is the process. A picture goes
+  to `%TEMP%\plantoir-pages`, where one of more than three days ago is removed.
+- **The script comes from `Toolchain\scripts` beside the program**, never the
+  working folder's copy, as `read_guide` reads its guides.
+- **That Python ignores `PYTHON…` variables and does not look beside the script**
+  (it is the embeddable build, with a `._pth` file). So `-X utf8` and `-B` are on
+  the command line, and the two scripts add their own folder to `sys.path`.
+- **Every program it starts is held with it** (`LauncherTree`): a cancelled call,
+  or the end of the server, ends Tectonic and what Tectonic started.
+- **`runtime\vendor\typesetting`** is made by `scripts/typesetting_files.py`, the
+  Dockerfile's own recipe, run by `fetch-runtime.ps1`. Three things differ on a
+  PC. Tectonic is the project's Windows build. The list of fonts is written for
+  each page, because one made with the installer names that computer's folders.
+  And minted's `pygmentize` is a two-line `programs\pygmentize.cmd`, because pip's
+  `pygmentize.exe` holds the whole path of the Python it was installed with.
+- **`runtime\vendor\poppler`** holds `pdfinfo`, `pdftoppm`, their libraries and
+  `share\poppler`. They are run by their whole path.
+
+**What a PC does not have: the container's walls.** minted needs Tectonic's
+`shell-escape`, which lets a `.tex` file run programs. In the container such a
+program has no network and sees one folder, read-only. On a PC it runs as the
+teacher, with the teacher's files and network. An outside assistant can already
+run programs there by its own permission rules; this tool is a way round them
+for an assistant that was given a `.tex` file from elsewhere. There is no limit
+of memory either, so `neededTooMuchMemory` is never said, and
+`folderNotReachable` has nothing to mean.
+
+Tests: `AssistMaterialsTests` (two start the runtime's own Python),
+`ToolchainContractTests`, and `scripts/test_typeset.py` and
+`scripts/test_typesetting_files.py` for the PC's half of the two scripts.

@@ -8495,7 +8495,9 @@ MCP only. On a Mac `AssistMaterialsLauncher` runs the working folder's
 folder. `typeset_pdf` names no course, so the gates on a course let it by, and
 it keeps itself out of one: a folder and file that come to a place inside a
 course, of this working folder or another, are refused before the launcher is
-asked (a file in a course can reach the class website).
+asked (a file in a course can reach the class website). On Windows there is no
+launcher and no container: `12-windows-app.md` → "Handouts as PDFs, with no
+container".
 
 **`read_guide` hands over a guide's text (ruling 347).** Those sentences send an
 assistant to a guide, and Codex on Windows could not open the guide's file. The
@@ -8989,7 +8991,7 @@ teaching (#765, v2.0.0)".
 
 ## A course kept for reference: the write gate, and the seam it is NOT gated on
 
-> **On Windows** the gate is a call-tool filter in plantoir-mcp (`Plantoir.Mcp/ReferenceWriteGate.cs`), reading each tool's own `ReadOnly` flag over all 44 tools it serves, so it covers the local window (which reaches its tools through plantoir-mcp) and every outside session alike. The local assistant also refuses a deploy before it shows a card or stops a preview. Details: `12-windows-app.md` → "The fifteen doors on Windows".
+> **On Windows** the gate is a call-tool filter in plantoir-mcp (`Plantoir.Mcp/ReferenceWriteGate.cs`), reading each tool's own `ReadOnly` flag over all 46 tools it serves, so it covers the local window (which reaches its tools through plantoir-mcp) and every outside session alike. The local assistant also refuses a deploy before it shows a card or stops a preview. Details: `12-windows-app.md` → "The fifteen doors on Windows".
 
 A reference course is read-only to every tool on both surfaces. The gate is one
 check at the top of `AssistToolRunner.run(call:)`, and three decisions in it are

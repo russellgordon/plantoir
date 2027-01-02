@@ -374,11 +374,26 @@ public class ToolchainContractTests
         Assert.True(programs > 0 && programs < pygments && pygments < files,
             "a page with coloured code is typeset while the files are fetched, so Pygments is there first");
         var pins = System.Text.RegularExpressions.Regex.Match(recipe, @"(?ms)^\$VendorPins\s*=\s*\[ordered\]@\{(.*?)^\}");
-        foreach (string key in new[] { "tectonic", "lineBreakRules", "translationFonts", "pygments" })
+        foreach (string key in new[] { "tectonic", "lineBreakRules", "translationFonts", "pygments", "poppler" })
         {
             Assert.Matches(@"(?m)^\s*" + key + @"\s*=\s*\$\w+", pins.Groups[1].Value);
             Assert.Contains($"_PlantoirRuntimeManifest.Contains('&quot;{key}&quot;')", project);
         }
+    }
+
+    /// <summary>
+    /// Red until Poppler for Windows is measured and pinned (#1254): without
+    /// it nothing counts a PDF's pages or shows one, so nothing ships.
+    /// </summary>
+    [Fact]
+    public void PopplerForWindowsIsPinned()
+    {
+        string recipe = File.ReadAllText(Path.Combine(RepoRoot, "windows-app", "Vendor", "fetch-runtime.ps1"));
+        Assert.Matches(@"(?m)^\$PopplerVersion = ""\d+\.\d+\.\d+""\r?$", recipe);
+        Assert.Matches(@"(?m)^\$PopplerZipSha256 = ""[0-9a-f]{64}""\r?$", recipe);
+        Assert.Matches(@"(?m)^\$PopplerZipLength = [1-9]\d+\r?$", recipe);
+        Assert.Matches(@"(?m)^\$PopplerSource = ""https://[^""]+""\r?$", recipe);
+        Assert.Matches(@"(?ms)^\$PopplerUrls = @\(\s*""https://", recipe);
     }
 
     /// <summary>The typesetting folder on THIS machine makes nothing of the computer it was made on.</summary>
@@ -390,6 +405,8 @@ public class ToolchainContractTests
                                         @"fonts\NotoSansSC-Regular.otf", @"line-breaks\LICENSE", @"tectonic-licences\GPL-2" })
             Assert.True(File.Exists(Path.Combine(folder, name)),
                 $"{folder} has no {name}: re-run windows-app\\Vendor\\fetch-runtime.ps1 (it fetches only runtime\\vendor).");
+        foreach (string name in new[] { @"bin\pdfinfo.exe", @"bin\pdftoppm.exe", @"share\poppler\cMap", "GPL-2", "README.txt" })
+            Assert.True(Path.Exists(Path.Combine(NativeRuntime.Folder!, "vendor", "poppler", name)), $@"runtime\vendor\poppler has no {name}");
         Assert.False(File.Exists(Path.Combine(folder, "fonts.conf")), "a list of fonts on another computer");
         Assert.False(Directory.Exists(Path.Combine(folder, "pygments", "bin")), "a program that names another computer's Python");
     }
