@@ -400,7 +400,7 @@ struct ProblemsTableView: View {
         for said in words {
             widest = max(widest, (said as NSString).size(withAttributes: [.font: font]).width)
         }
-        // A cell keeps a few points clear at each side of its words.
+        // A few points to spare, so that no word stands at the very edge.
         return widest.rounded(.up) + 8
     }
 

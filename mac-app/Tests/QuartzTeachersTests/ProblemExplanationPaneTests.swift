@@ -203,7 +203,9 @@ final class ProblemExplanationPaneTests: XCTestCase {
     /// Nothing is cut in any column, from the smallest window with the widest
     /// sidebar up: every kind, page, problem and date, and the repair button's
     /// title. Words with no room beside them go on to another line, and the
-    /// row is high enough for them.
+    /// row is high enough for them. Measured on macOS 26, the words have the
+    /// whole width of the column, and the button's title the whole of the
+    /// button: neither keeps anything clear at its sides.
     func testNothingIsCutInAnyColumn() throws {
         let sidebar: CGFloat = WindowChrome.sidebarIdealWidth + WindowChrome.splitViewGutter
         let usual: CGFloat = WindowChrome.minimumWindowWidth - sidebar
@@ -233,16 +235,16 @@ final class ProblemExplanationPaneTests: XCTestCase {
                 XCTAssertEqual(button != nil, row.fixable)
                 let problem: String = row.name
                 var heights: [CGFloat] = [
-                    size(of: kind, in: widths[1] - 8).height,
-                    size(of: SectionProblemsWording.pageColumn(for: row, section: 1), in: widths[2] - 8).height,
-                    size(of: ProblemsTableView.dateText(try XCTUnwrap(row.firstSeen)), in: widths[4] - 8).height,
+                    size(of: kind, in: widths[1]).height,
+                    size(of: SectionProblemsWording.pageColumn(for: row, section: 1), in: widths[2]).height,
+                    size(of: ProblemsTableView.dateText(try XCTUnwrap(row.firstSeen)), in: widths[4]).height,
                 ]
-                var problemHeight: CGFloat = size(of: problem, in: widths[3] - 8).height
+                var problemHeight: CGFloat = size(of: problem, in: widths[3]).height
                 if let button {
                     let frame: NSRect = button.convert(button.bounds, to: table)
                     let cell: NSRect = table.frameOfCell(atColumn: 3, row: place)
                     XCTAssertTrue(cell.insetBy(dx: -1, dy: -1).contains(frame), "the button \(frame) is outside \(cell) at \(width)")
-                    let title: NSSize = size(of: "Put the Media folder back", in: frame.width - 12, points: NSFont.smallSystemFontSize)
+                    let title: NSSize = size(of: "Put the Media folder back", in: frame.width, points: NSFont.smallSystemFontSize)
                     XCTAssertGreaterThanOrEqual(frame.height, title.height, "the button's title is cut at \(width): \(frame)")
                     print("BUTTON at \(width): \(frame) in \(cell), title \(title)")
                     let isUnderTheWords: Bool = frame.minX - cell.minX < 20
