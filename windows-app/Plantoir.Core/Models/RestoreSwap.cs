@@ -279,12 +279,15 @@ public static class RestoreSwap
         private readonly Dictionary<string, ArchiveEntry> _files = new(StringComparer.Ordinal);
         private readonly HashSet<string> _folders = new(StringComparer.Ordinal);
 
+        /// <summary>The materials beside the course (#1257): not in the course, and unpacked with it.</summary>
+        private long _materialsBytes;
+
         /// <summary>The zip's uncompressed total, every file it lists (<c>unpackedBytes</c> in <c>spaceCases</c>).</summary>
         public long UncompressedBytes
         {
             get
             {
-                long total = 0;
+                long total = _materialsBytes;
                 foreach (var entry in _files.Values) total += entry.Size;
                 return total;
             }
@@ -319,6 +322,11 @@ public static class RestoreSwap
                     string name = entry.FullName.Replace('\\', '/');
                     int first = name.IndexOf('/');
                     if (first < 0) continue; // nothing inside the course folder
+                    if (MaterialsInAZip.IsAmongThem(name))
+                    {
+                        listing._materialsBytes += entry.Length;
+                        continue;
+                    }
                     string inside = name[(first + 1)..].Normalize(NormalizationForm.FormC);
                     bool isAFolder = inside.EndsWith('/');
                     inside = inside.TrimEnd('/');
@@ -1258,7 +1266,7 @@ public static class RestoreSwap
             {
                 string entryName = entry.FullName.Replace('\\', '/');
                 int firstSlash = entryName.IndexOf('/');
-                if (firstSlash > 0)
+                if (firstSlash > 0 && !MaterialsInAZip.IsAmongThem(entryName))
                 {
                     pictureNames.CountAsTaken(entryName.Substring(firstSlash + 1),
                         Path.Combine(root, entryName.Substring(0, firstSlash)));
@@ -1270,7 +1278,7 @@ public static class RestoreSwap
                 // under a name it does, before the path is read (#912 night-4w); every other entry is as written.
                 string entryName = entry.FullName.Replace('\\', '/');
                 int firstSlash = entryName.IndexOf('/');
-                if (firstSlash > 0)
+                if (firstSlash > 0 && !MaterialsInAZip.IsAmongThem(entryName))
                 {
                     string courseFolderName = entryName.Substring(0, firstSlash);
                     string pathInCourse = entryName.Substring(firstSlash + 1);

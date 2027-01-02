@@ -242,6 +242,7 @@ public static partial class CourseRestorer
             foreach (var entry in zip.Entries)
             {
                 string name = entry.FullName.Replace('\\', '/');
+                if (MaterialsInAZip.IsAmongThem(name)) continue;
                 if (!name.EndsWith("/" + RestoreSwap.SettingsFileName, StringComparison.Ordinal) || name.Count(letter => letter == '/') != 1) continue;
                 using var reader = new StreamReader(entry.Open());
                 return System.Text.Json.Nodes.JsonNode.Parse(reader.ReadToEnd())?["kept_for_reference"] is System.Text.Json.Nodes.JsonValue marker
@@ -898,7 +899,7 @@ public static partial class CourseRestorer
     {
         if (RestoreSwap.ArchiveListing.Read(zipPath) is not { } listing) return null;
         long? courseBytes = null;
-        if (courseFolder is not null) courseBytes = CourseArchiver.SizeOfWhatAnArchiveHolds(courseFolder);
+        if (courseFolder is not null) courseBytes = CourseArchiver.SizeOfWhatAnArchiveHolds(courseFolder) + MaterialsInAZip.Bytes(courseFolder);
         if (FreeSpace(coursesDirectory) is not { } free) return null;
         return Shortfall(courseBytes, listing.UncompressedBytes, free);
     }
@@ -2562,7 +2563,7 @@ public static partial class CourseRestorer
         if (!Directory.Exists(payload))
         {
             var entries = Directory.EnumerateFileSystemEntries(staging)
-                .Where(e => !Path.GetFileName(e).StartsWith('.'))
+                .Where(e => !Path.GetFileName(e).StartsWith('.') && Path.GetFileName(e) != MaterialsInAZip.NameInTheZip)
                 .ToList();
             if (entries.Count == 1) payload = entries[0];
             else throw new BackupHoldsNoCopy(expectedName);
