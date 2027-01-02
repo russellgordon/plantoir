@@ -2094,6 +2094,8 @@ public sealed partial class SidebarPane : UserControl
         // Which folder this removal belongs to, taken BEFORE any question.
         string? askedIn = Workspace.WorkspacePath;
         if (askedIn is null) return;
+        // Being copied or removed already: its commands are greyed, and this stands for a press that came first.
+        if (IsZipping(askedIn, course.Code)) return;
 
         // A reference course's section is never removed on its own
         // (interface.whatIsWithheld: "Remove Section N (removing the whole
@@ -2149,7 +2151,7 @@ public sealed partial class SidebarPane : UserControl
                     stillRunning: () => FolderActions.ObsidianIsRunning,
                     reopen: FolderActions.ReopenVaults,
                     stillHere: () => !TheFolderMovedUnderThisConfirmation(askedIn),
-                    remove: () => stoppedWithIt = removal.Run(course, coursesDirectory),
+                    remove: async () => stoppedWithIt = await RunTheRemoval(removal, course, coursesDirectory, askedIn),
                     trail: line => ActivityTrail.Note(ActivityTrail.Event.RemovalBlocked, line));
                 if (ended == RemoveCourseObsidianQuestion.Ended.ObsidianDidNotClose)
                 {
@@ -2169,7 +2171,9 @@ public sealed partial class SidebarPane : UserControl
 
         try
         {
-            ShowRemoved(removal, course, removal.Run(course, coursesDirectory));
+            IReadOnlyList<int> deploysTurnedOff = await RunTheRemoval(removal, course, coursesDirectory, askedIn);
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            ShowRemoved(removal, course, deploysTurnedOff);
         }
         catch (MaterialsNotCopiedException stopped) { await SayTheRemovalStopped(stopped); }
         catch (Exception error)
@@ -2181,6 +2185,32 @@ public sealed partial class SidebarPane : UserControl
         {
             if (await AskToTryAgainAfterTheMaterials(stopped, MaterialsNotCopiedException.NotRemovedTitle(ReferenceCourse.ShownCode(course)), askedIn!))
                 await Remove(course, sectionNumber);
+        }
+    }
+
+    /// <summary>
+    /// Archives and takes out what the teacher asked to remove. A whole course
+    /// goes off the window's thread, since its zip holds its materials too
+    /// (#1257), and is marked meanwhile as Back Up Now marks it
+    /// (<see cref="BackUpCourse"/>). A section carries none and is quick, and
+    /// its removal changes the settings of the course on show, so it stays here.
+    /// </summary>
+    private async Task<IReadOnlyList<int>> RunTheRemoval(CourseRemoval removal, Course course, string coursesDirectory, string askedIn)
+    {
+        if (removal.SectionNumber is not null) return removal.Run(course, coursesDirectory);
+        string zipKey = ZipKey(askedIn, course.Code);
+        try
+        {
+            lock (_zipping) _zipping.Add(zipKey);
+            CopyMarkChanged?.Invoke();
+            _window.ApplyMenuEnablement();
+            return await Task.Run(() => removal.Run(course, coursesDirectory));
+        }
+        finally
+        {
+            lock (_zipping) _zipping.Remove(zipKey);
+            CopyMarkChanged?.Invoke();
+            _window.ApplyMenuEnablement();
         }
     }
 

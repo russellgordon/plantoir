@@ -37,6 +37,33 @@ public class BackgroundFinishFolderTests
             new[] { "Workspace.IsShowingBackups = true;", "Workspace.Reload();", "_window.ApplyState();" });
     }
 
+    /// <summary>
+    /// A whole course's zip holds its materials, so it is made off the window's
+    /// thread, marked as Back Up Now marks it (#1257). A second press while it
+    /// is made does nothing, and the window then asks which folder it shows.
+    /// </summary>
+    [Fact]
+    public void RemoveCourseZipsOffTheWindowsThreadAndAsksWhichFolderTheWindowShows()
+    {
+        string run = MethodBody("private async Task<IReadOnlyList<int>> RunTheRemoval(");
+        int marked = run.IndexOf("_zipping.Add(zipKey);", StringComparison.Ordinal);
+        int zipped = run.IndexOf("return await Task.Run(() => removal.Run(course, coursesDirectory));", StringComparison.Ordinal);
+        int cleared = run.IndexOf("_zipping.Remove(zipKey);", StringComparison.Ordinal);
+        Assert.True(marked > 0 && zipped > marked && cleared > zipped, "the course is not marked while it is zipped off the window's thread");
+        string body = MethodBody("private async Task Remove(Course course, int? sectionNumber)");
+        Assert.Contains("if (IsZipping(askedIn, course.Code)) return;", body);
+        Assert.DoesNotContain("removal.Run(", body);
+        int start = 0;
+        for (int shows = 0; shows < 2; shows++)
+        {
+            int ran = body.IndexOf("await RunTheRemoval(", start, StringComparison.Ordinal);
+            int shown = body.IndexOf("ShowRemoved(", Math.Max(ran, 0), StringComparison.Ordinal);
+            Assert.True(ran > 0 && shown > ran, "a removal does not show its result");
+            Assert.Contains(Guard, body[ran..shown]);
+            start = shown;
+        }
+    }
+
     [Fact]
     public void RestoreSectionNAsksWhichFolderTheWindowShowsBeforeItReloadsAndSelects()
     {

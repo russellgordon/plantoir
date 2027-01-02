@@ -63,7 +63,12 @@ public sealed class RemoveCourseAsksAboutObsidianTests : IDisposable
             ask: () => { _calls.Add("asked"); return Task.FromResult(sayYes); },
             Fakes,
             stillHere: () => stillHere,
-            remove: () => _calls.Add("archive written"),
+            remove: async () =>
+            {
+                // The zip is made on another thread: Obsidian's other vaults wait for it (#1257).
+                await Task.Yield();
+                _calls.Add("archive written");
+            },
             trail: line => _trail.Add(line));
 
     // ---- Functions: 1. When Remove Course asks -------------------------------------

@@ -558,7 +558,7 @@ public sealed partial class SidebarPane
         return folder is null ? null : Plantoir.Core.Assist.TaskScheduling.NextRunAsLastRead(folder, courseCode, section);
     }
 
-    /// <summary>Courses this app is zipping right now (Back Up Now, the one-section restore, the whole-course restore's archive), by folder and code (#351's "copying").</summary>
+    /// <summary>Courses this app is zipping right now (Back Up Now, Remove Course, the one-section restore, the whole-course restore's archive), by folder and code (#351's "copying").</summary>
     private static readonly HashSet<string> _zipping = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>

@@ -242,10 +242,10 @@ public sealed class WholeCourseRestoreInTheBackgroundTests : IDisposable
         string sidebar = Sidebar();
         int adds = System.Text.RegularExpressions.Regex.Matches(sidebar, @"_zipping\.Add\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);").Count;
         int removes = System.Text.RegularExpressions.Regex.Matches(sidebar, @"_zipping\.Remove\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);").Count;
-        // Back Up Now, Restore Section N, the whole course, and Restore from Archive (#1162).
-        Assert.Equal(4, adds);
-        Assert.Equal(4, removes);
-        Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(sidebar, @"_zipping\.Add\(").Count);
+        // Back Up Now, Remove Course (#1257), Restore Section N, the whole course, and Restore from Archive (#1162).
+        Assert.Equal(5, adds);
+        Assert.Equal(5, removes);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(sidebar, @"_zipping\.Add\(").Count);
         string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs"));
         Assert.Contains("SidebarPane.CopyMarkChanged += ActivityChanged;", window);
         Assert.Contains("SidebarPane.CopyMarkChanged += RestorePaneChanged;", window);

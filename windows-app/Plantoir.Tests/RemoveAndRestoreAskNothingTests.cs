@@ -360,7 +360,7 @@ public sealed class RemoveAndRestoreAskNothingTests : IDisposable
         Assert.Equal(2, remove.Split("new ContentDialog").Length);
         Assert.True(remove.IndexOf("RemoveCourseObsidianQuestion.Asks(", StringComparison.Ordinal) < remove.IndexOf("new ContentDialog", StringComparison.Ordinal));
         Assert.Contains("ShowRemoved(removal, course, stoppedWithIt);", remove);
-        Assert.Contains("ShowRemoved(removal, course, removal.Run(course, coursesDirectory));", remove);
+        Assert.Contains("ShowRemoved(removal, course, deploysTurnedOff);", remove);
 
         string restore = Method(sidebar, "private async Task RestoreFromTheArchive(ArchivedItem item)");
         Assert.DoesNotContain("ContentDialog", restore);
