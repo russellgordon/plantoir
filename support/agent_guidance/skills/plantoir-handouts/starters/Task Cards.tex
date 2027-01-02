@@ -1,0 +1,244 @@
+% Plantoir house style: a set of task cards. ONE source, two outputs:
+%   this file                  -> Task Cards.pdf            double-sided cards, each answer on its card's back
+%   "Task Cards - Answers.tex" -> Task Cards - Answers.pdf  the teacher set: single-sided, with each
+%                                 card's answer and a note to the teacher on its face
+% Copy BOTH files to where the teacher keeps them, rename them, and change
+% the \input line in the second to match. Fill in the lines marked "Fill in".
+%
+% Print the cards double-sided, flipping on the long edge, then cut along the
+% frames. The backs are set in mirrored order, so each answer lands behind its
+% own card: \cardsheet does that, and no card is ever placed by hand.
+%
+% This starter is a WORKING EXAMPLE: a wide first card with a picture and
+% three short steps, then cards with one ask each, then an extension card.
+% Keep those forms and change the content. The skill's sections 11 and 13 say
+% what makes a good card. For code on a card, see patterns/code.tex: save the
+% code with savecode ABOVE the \definecard lines, and write \showcode inside.
+\documentclass[11pt]{article}
+\usepackage[letterpaper, margin=0.75in, bottom=0.9in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath, amssymb}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{array}
+\usepackage{pifont}   % the card suits
+\usepackage[most]{tcolorbox}
+\usepackage{nicematrix}
+
+% ---------- Fill in ----------
+\newcommand{\coursecode}{COURSE}        % the course code, in capitals
+\newcommand{\cardstitle}{Cards Title}
+
+% ---------- Cards or teacher set ----------
+\newif\ifanswers
+\ifdefined\showanswers \answerstrue \fi
+\newcommand{\qa}[2]{\ifanswers #2\else #1\fi}
+\newcommand{\onlyq}[1]{\ifanswers\else #1\fi}
+\newcommand{\onlya}[1]{\ifanswers #1\fi}
+\ifanswers
+  \newcommand{\doctitle}{\cardstitle{} --- Teacher Set}
+\else
+  \newcommand{\doctitle}{\cardstitle}
+\fi
+
+% ---------- The page: a footer only, since nobody writes on a card ----------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\small\sffamily\color{gray}\doctitle\ $\cdot$ \coursecode}
+\fancyfoot[R]{\small\sffamily\color{gray}Page \thepage}
+\setlength{\parindent}{0pt}
+\definecolor{why}{gray}{0.4}
+\definecolor{sub}{RGB}{200,30,30}
+\definecolor{tablehead}{RGB}{225,232,245}
+\newcommand{\pagehead}[2]{{\LARGE\bfseries\sffamily #1}\par\medskip{\color{why}#2}\par\vspace{0.2in}}
+
+% ---------- A card ----------
+% \definecard{key}{label}{face}{answer}{note to the teacher}
+% The face has one ask. The answer is printed on the back, and in red on the
+% teacher set; the note is printed on the teacher set alone.
+\newcommand{\definecard}[5]{%
+  \expandafter\def\csname card@label@#1\endcsname{#2}%
+  \expandafter\def\csname card@face@#1\endcsname{#3}%
+  \expandafter\def\csname card@answer@#1\endcsname{#4}%
+  \expandafter\def\csname card@note@#1\endcsname{#5}}
+\newcommand{\cardpart}[2]{\csname card@#1@#2\endcsname}
+
+\newlength{\cardheight}\setlength{\cardheight}{2.72in}   % three rows of cards on a letter page
+\newcommand{\cardlabel}[1]{\node[anchor=north west, font=\large\bfseries\sffamily] at ([xshift=4mm, yshift=-3mm]frame.north west) {#1};}
+\tcbset{cardbase/.style={enhanced, nobeforeafter, width=#1, colback=white, colframe=black!55,
+  boxrule=0.6pt, arc=3mm, left=4mm, right=4mm, top=9mm, bottom=4mm, boxsep=1mm}}
+% A card that holds too much spills over its frame, and TeX says nothing: so
+% what goes on a card is measured, and a card too full stops the page.
+\newsavebox{\cardwords}
+\newcommand{\fitted}[2]{%
+  \setbox\cardwords=\vbox{#2\par}%
+  \ifdim\dimexpr\ht\cardwords+\dp\cardwords\relax>\dimexpr\cardheight-15mm-1.2pt\relax
+    \PackageError{card-height}{#1 is \the\dimexpr\ht\cardwords+\dp\cardwords-\cardheight+15mm+1.2pt\relax\space too tall for its card: cut words, or use a wide card}{}%
+  \fi
+  \unvbox\cardwords}
+\newcommand{\answerstyle}{\frenchspacing\hyphenpenalty=10000\exhyphenpenalty=10000 }
+\newcommand{\cardface}[2]{%
+  \ifanswers
+    \begin{tcolorbox}[cardbase=#1, halign=flush left, valign=top, box align=top, height from={\cardheight} to 8in,
+      overlay={\cardlabel{\cardpart{label}{#2}}}]
+    \small\cardpart{face}{#2}\par\medskip{\color{sub}\rule{\linewidth}{0.4pt}}\par\smallskip
+    {\centering\small\answerstyle\color{sub}\cardpart{answer}{#2}\par}\smallskip
+    {\centering\footnotesize\color{why}\cardpart{note}{#2}\par}
+    \end{tcolorbox}%
+  \else
+    \begin{tcolorbox}[cardbase=#1, halign=flush left, valign=center, height=\cardheight,
+      overlay={\cardlabel{\cardpart{label}{#2}}}]
+    \fitted{The face of card #2}{\cardpart{face}{#2}}
+    \end{tcolorbox}%
+  \fi}
+\newcommand{\cardback}[2]{%
+  \begin{tcolorbox}[cardbase=#1, halign=center, valign=center, height=\cardheight,
+    overlay={\cardlabel{\cardpart{label}{#2} --- answer}}]
+  \def\cardbackhere{}% an answer may print here, on the students' cards too
+  \fitted{The answer of card #2}{\large\answerstyle\cardpart{answer}{#2}}
+  \end{tcolorbox}}
+\newcommand{\cardwidth}{0.485\linewidth}
+% The key "none" leaves an empty place, on a sheet with fewer cards.
+\def\nonekey{none}
+\newcommand{\front}[1]{\def\thiskey{#1}\ifx\thiskey\nonekey\hspace*{\cardwidth}\else\cardface{\cardwidth}{#1}\fi}
+\newcommand{\back}[1]{\def\thiskey{#1}\ifx\thiskey\nonekey\hspace*{\cardwidth}\else\cardback{\cardwidth}{#1}\fi}
+\newcommand{\cardrow}{\par\vspace{0.14in}}
+
+% ---------- Sheets: a page of fronts, then the page of their backs ----------
+\newcommand{\printnote}{Print double-sided, flipping on the long edge. Cut along the frames.}
+\newcommand{\backsnote}{Answers for the cards on the other side of this sheet.}
+% A sheet is two pages and no more, or every later back lands behind the wrong
+% card. So the heading has a fixed height, a title too long for one line stops
+% the page, and so does a sheet that runs on to another page.
+\newsavebox{\titleline}
+\AtBeginDocument{%
+  \sbox{\titleline}{\LARGE\bfseries\sffamily \cardstitle{} --- Teacher Set}%
+  \ifdim\wd\titleline>\textwidth
+    \PackageError{card-title}{The title of the cards is \the\dimexpr\wd\titleline-\textwidth\relax\space too long for one line: shorten it}{}%
+  \fi}
+\newcommand{\sheethead}[2]{\parbox[t][0.7in][t]{\linewidth}{{\LARGE\bfseries\sffamily\strut #1}\par\medskip{\color{why}\strut #2}}\par}
+\newcounter{sheetpage}
+\newcommand{\sheetstart}{\newpage\ifodd\value{page}\else\null\newpage\fi\setcounter{sheetpage}{\value{page}}}
+\newcommand{\sheetturn}{\newpage\stepcounter{sheetpage}%
+  \ifnum\value{page}=\value{sheetpage}\else
+    \PackageError{card-sheet}{This side of a sheet of cards takes more than one page, so the backs would land behind the wrong cards: give \string\cardheight\space back its height}{}%
+  \fi}
+% Six cards, in rows of two: \cardsheet{1}{2}{3}{4}{5}{6}.
+\newcommand{\cardsheet}[6]{%
+  \sheetstart\sheethead{\doctitle}{\printnote}
+  \front{#1}\hfill\front{#2}\cardrow\front{#3}\hfill\front{#4}\cardrow\front{#5}\hfill\front{#6}\sheetturn
+  \sheethead{\doctitle{} --- Backs}{\backsnote}
+  \back{#2}\hfill\back{#1}\cardrow\back{#4}\hfill\back{#3}\cardrow\back{#6}\hfill\back{#5}\sheetturn}
+% One card as wide as the page, then four: \widesheet{1}{2}{3}{4}{5}.
+\newcommand{\widesheet}[5]{%
+  \sheetstart\sheethead{\doctitle}{\printnote}
+  \cardface{\linewidth}{#1}\cardrow\front{#2}\hfill\front{#3}\cardrow\front{#4}\hfill\front{#5}\sheetturn
+  \sheethead{\doctitle{} --- Backs}{\backsnote}
+  \cardback{\linewidth}{#1}\cardrow\back{#3}\hfill\back{#2}\cardrow\back{#5}\hfill\back{#4}\sheetturn}
+% The teacher set: two cards to a page, or one wide card, under a line that
+% says what the page is for.
+\newcommand{\teacherpage}[3]{\pagehead{\doctitle}{#1}\front{#2}\hfill\front{#3}\newpage}
+\newcommand{\teacherwide}[2]{\pagehead{\doctitle}{#1}\cardface{\linewidth}{#2}\newpage}
+
+% ---------- Playing cards ----------
+% \suit{h} \suit{s} \suit{d} \suit{c} print a suit in a sentence;
+% \playingcard{x}{7}{h} draws a card x units along, inside a tikzpicture.
+\definecolor{suitred}{RGB}{200,30,30}
+\newcommand{\suit}[1]{\csname suit@#1\endcsname}
+\expandafter\newcommand\csname suit@h\endcsname{{\color{suitred}\ding{170}}}
+\expandafter\newcommand\csname suit@s\endcsname{{\color{black}\ding{171}}}
+\expandafter\newcommand\csname suit@d\endcsname{{\color{suitred}\ding{169}}}
+\expandafter\newcommand\csname suit@c\endcsname{{\color{black}\ding{168}}}
+\newcommand{\playingcard}[3]{%
+  \begin{scope}[shift={(#1,0)}]
+    \draw[rounded corners=3pt, fill=white, draw=black!60] (0,0) rectangle (1,1.45);
+    \node[anchor=north west, inner sep=1.5pt, font=\bfseries\sffamily\footnotesize] at (0.05,1.4) {#2};
+    \node at (0.5,0.6) {\scalebox{1.5}{\suit{#3}}};
+  \end{scope}}
+
+% ---------- Tables on a card: a full border, every value centred ----------
+\newcommand{\tablestrut}{\rule[-0.45em]{0pt}{1.5em}}
+
+% =====================================================================
+% The cards. Core cards first, then extension cards.
+% =====================================================================
+\definecard{1}{1}{%
+  \begin{minipage}[t]{0.42\linewidth}\vspace{0pt}\raggedright
+  Here are five playing cards.\par\medskip
+  {\centering\begin{tikzpicture}[scale=0.72]
+    \playingcard{0}{4}{h}\playingcard{1.15}{9}{s}\playingcard{2.3}{7}{h}\playingcard{3.45}{2}{c}\playingcard{4.6}{6}{d}
+  \end{tikzpicture}\par}\medskip
+  The cards are turned face down and mixed. You turn over \textbf{one} card.
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.52\linewidth}\vspace{0pt}\raggedright
+  \textbf{1.} Draw the five cards on your whiteboard.\par\medskip
+  \textbf{2.} Circle each card that is a heart (\suit{h}).\par\medskip
+  \textbf{3.} Write a fraction that compares the number of hearts with the number of cards.
+  \end{minipage}}
+  {The cards 4\,\suit{h} and 7\,\suit{h} are hearts, so 2 of the 5 cards are circled.\par\medskip
+  The fraction is $\dfrac{2}{5}$.}
+  {Groups keep the drawing for cards 2 to 4. Stuck: How many cards are on the table in all? Fast: Which
+  fraction compares the number of red cards with the number of cards? (Three of the five are red.)}
+
+\definecard{2}{2}{%
+  Look at your five cards.\par\medskip
+  The \textbf{probability} of turning over a heart is the fraction that you wrote.\par\medskip
+  What is the probability of turning over a \textbf{black} card?}
+  {Two of the five cards are black: 9\,\suit{s} and 2\,\suit{c}.\par\medskip
+  The probability of turning over a black card is $\dfrac{2}{5}$.}
+  {The word \emph{probability} is given here, after groups have met the idea. Stuck: Which suits are black?
+  Fast: Name another result with the same probability.}
+
+\definecard{3}{3}{%
+  A student says,\par\smallskip
+  ``There are two colours, so the probability of turning over a red card is $\frac{1}{2}$.''\par\medskip
+  Use your five cards to show whether the student is right.}
+  {Three of the five cards are red, so the probability of turning over a red card is $\dfrac{3}{5}$.\par\medskip
+  The student is not right. The two colours do not have the same number of cards.}
+  {Listen for ``two results, so a half each''. Stuck: Count the red cards, then the black cards. Fast: Which
+  one card could you take away to make the student right? (Any red card.)}
+
+\definecard{4}{4}{%
+  The card 9\,\suit{s} is taken away. Four cards are left.\par\medskip
+  Copy the table and complete it.\par\medskip
+  {\centering\begin{NiceTabular}{|c|c|c|}[hvlines]
+  \CodeBefore \rowcolor{tablehead}{1} \Body
+  \tablestrut Suit & Cards & Probability \\
+  \tablestrut \suit{h} & 2 & \\
+  \tablestrut \suit{d} & & \\
+  \tablestrut \suit{c} & & \\
+  \end{NiceTabular}\par}}
+  {There are now four cards, so the denominator of each fraction is 4.\par\medskip
+  \begin{NiceTabular}{|c|c|c|}[hvlines]
+  \CodeBefore \rowcolor{tablehead}{1} \Body
+  \tablestrut Suit & Cards & Probability \\
+  \tablestrut \suit{h} & 2 & $\frac{2}{4}$ \\
+  \tablestrut \suit{d} & 1 & $\frac{1}{4}$ \\
+  \tablestrut \suit{c} & 1 & $\frac{1}{4}$ \\
+  \end{NiceTabular}}
+  {Accept $\frac{1}{2}$ for hearts. Stuck: How many cards can you turn over now? Fast: Add the three
+  probabilities. Why is the total 1?}
+
+\definecard{5}{5 (extension)}{%
+  Make your own set of \textbf{six} cards.\par\medskip
+  The probability of turning over a club (\suit{c}) must be $\dfrac{1}{3}$.\par\medskip
+  How many clubs does your set have? Show that your set fits.}
+  {Two of the six cards are clubs.\par\medskip
+  The probability is $\dfrac{2}{6}$, which equals $\dfrac{1}{3}$.\par\medskip
+  The other four cards can be any cards that are not clubs.}
+  {For groups that move quickly. Stuck: Try one club. Which fraction does it give? Fast: Can a set of
+  seven cards fit? (No: one third of seven is not a whole number of cards.)}
+
+\begin{document}
+
+\ifanswers
+\teacherwide{Card 1: draw the five cards and keep the drawing, 4 min. Cards 2 and 3: probability, 4 min. Card 4: the table, 4 min.}{1}
+\teacherpage{Cards 2 and 3: the word \emph{probability}, then a mistake to put right.}{2}{3}
+\teacherpage{Card 4 finishes the sequence. Card 5 is for groups that move quickly.}{4}{5}
+\else
+\widesheet{1}{2}{3}{4}{5}
+\fi
+
+\end{document}

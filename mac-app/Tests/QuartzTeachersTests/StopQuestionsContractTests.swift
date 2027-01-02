@@ -25,7 +25,7 @@ final class StopQuestionsContractTests: XCTestCase {
 
     override func tearDown() async throws {
         for suiteName in suiteNames {
-            UserDefaults.standard.removePersistentDomain(forName: suiteName)
+            TestDefaults.removeStore(named: suiteName)
         }
         suiteNames = []
     }
@@ -37,7 +37,7 @@ final class StopQuestionsContractTests: XCTestCase {
 
     /// Settings of this test's own, never the teacher's.
     func freshSettings() throws -> AppSettings {
-        let suiteName: String = "StopQuestionsContractTests-" + UUID().uuidString
+        let suiteName: String = TestDefaults.makeStoreName()
         suiteNames.append(suiteName)
         return AppSettings(store: .suite(name: suiteName))
     }

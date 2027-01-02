@@ -360,11 +360,11 @@ final class TemporaryFoldersTests: XCTestCase {
     }
 
     /// The shapes are read from this run's own folders, where the names are
-    /// made: all five end in the pid and the run's UUID. Every run folder of
+    /// made: all six end in the pid and the run's UUID. Every run folder of
     /// this run is recognised as this run's.
     func testTheSweepKnowsTheRunsFolderNames() {
         let shapes: [TemporaryFolderSweeper.RunFolderNameShape] = TemporaryFolderSweeper.runFolderNameShapes()
-        XCTAssertEqual(shapes.count, 5, "home, builds, assistant support, the resting folder and the trail")
+        XCTAssertEqual(shapes.count, 6, "home, builds, assistant support, the resting folder, the trail and the test stores")
         XCTAssertTrue(shapes.contains(TemporaryFolderSweeper.RunFolderNameShape(stem: "plantoir-home-under-test-", endsWithUUID: true)))
         XCTAssertTrue(shapes.contains(TemporaryFolderSweeper.RunFolderNameShape(stem: "Plantoir-tests-", endsWithUUID: true)))
         let ownProcess: Int32 = ProcessInfo.processInfo.processIdentifier

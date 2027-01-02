@@ -396,6 +396,8 @@ public sealed class DeployedFolderShowsTests : IDisposable
         Directory.Delete(folder, recursive: true);
         Fetch(outcome.Address!);
         DeployedFolderServerTests.WaitFor(() => _shows.Count == 0 && Happened().LastOrDefault() is DeployedFolderHappening.Stopped, TimeSpan.FromSeconds(60));
+        // Changed is raised after Happened, on the listener's thread: the stop's own is waited for before Dismiss raises another.
+        DeployedFolderServerTests.WaitFor(() => Volatile.Read(ref changed) >= 1, TimeSpan.FromSeconds(60));
         Assert.Equal(0, _shows.Count);
         Assert.True(_shows.FolderWentAway("ICS3U", 1, _workingFolder));
         Assert.Equal(DeployedFolderStopReason.FolderGone, Assert.IsType<DeployedFolderHappening.Stopped>(Happened().Last()).Reason);

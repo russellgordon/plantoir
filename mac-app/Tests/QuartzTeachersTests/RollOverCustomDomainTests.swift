@@ -551,7 +551,7 @@ final class RollOverCustomDomainTests: XCTestCase {
                 code: made.course.code, directoryURL: made.course.directoryURL,
                 configuration: try CourseConfiguration(contentsOf: made.course.configFileURL)
             )
-            let model: WorkspaceModel = WorkspaceModel(defaults: try XCTUnwrap(UserDefaults(suiteName: "RollOverCustomDomainTests")))
+            let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
             model.courses = [other]
             let autosave: SettingsAutosave = CourseSettingsSession().autosave(for: other)
             let field: UUID = UUID()
@@ -574,7 +574,7 @@ final class RollOverCustomDomainTests: XCTestCase {
             code: made.course.code, directoryURL: made.course.directoryURL,
             configuration: try CourseConfiguration(contentsOf: made.course.configFileURL)
         )
-        let model: WorkspaceModel = WorkspaceModel(defaults: try XCTUnwrap(UserDefaults(suiteName: "RollOverCustomDomainTests")))
+        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         model.courses = [other]
         let autosave: SettingsAutosave = CourseSettingsSession().autosave(for: other)
         let field: UUID = UUID()

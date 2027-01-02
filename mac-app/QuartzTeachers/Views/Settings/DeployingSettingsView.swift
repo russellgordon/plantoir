@@ -341,7 +341,8 @@ nonisolated enum SettingsPane: String, CaseIterable, Sendable {
 
     /// Asks the Settings window to show this pane the next time it is drawn
     /// — and at once, if it is already open (it reads the same key).
-    @MainActor static func select(_ pane: SettingsPane) {
-        PlantoirDefaults.shared.set(pane.rawValue, forKey: SettingsPane.storageKey)
+    /// A test hands in a store of its own (#1270).
+    @MainActor static func select(_ pane: SettingsPane, in store: UserDefaults = PlantoirDefaults.shared) {
+        store.set(pane.rawValue, forKey: SettingsPane.storageKey)
     }
 }

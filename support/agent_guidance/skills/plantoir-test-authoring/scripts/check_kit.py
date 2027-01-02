@@ -24,7 +24,7 @@ prose, so a name typed inside a value is not seen, and it says so.
 
 The paper is read the way the plantoir-handouts Quiz.tex starter writes it:
 each question's `\\score{T 4}` and the slash totals on the front
-(`T \\rule[...]{...}{...}\\,/\\,6`). The Marking Guide is read from its
+(`\\slashtotal{T 6}`). The Marking Guide is read from its
 `\\catrow{K}{4}{...}` rows and `\\totalrow{16}`. A paper laid out another
 way is reported as unreadable rather than passed.
 Standard library only.
@@ -531,7 +531,7 @@ def check_paper(version_key, path, version_keys, counts, per_question, problems)
                 if each[index] != question_counts:
                     problems.append(f"Version {version_key}: question {question_id} is marked {describe(each[index])} on the paper and has {describe(question_counts)} in the kit [paper-marks]")
                 index += 1
-    totals = re.findall(r"([A-Za-z]+)\s*\\rule(?:\[[^\]]*\])?\{[^}]*\}\{[^}]*\}\s*\\,\s*/\s*\\,\s*(\d+(?:\.\d+)?)", text)
+    totals = re.findall(r"\\slashtotal\{\s*([A-Za-z]+)\s*(\d+(?:\.\d+)?)\s*\}", text)
     if not totals:
         problems.append(f"Version {version_key}: found no slash totals on the front, so they could not be compared [paper-totals]")
     elif as_counts(totals) != without_zeros(counts):

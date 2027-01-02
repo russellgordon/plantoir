@@ -31,7 +31,7 @@ final class TipsContractTests: XCTestCase {
         UndoJournalLocation.folderOverride = nil
         try? FileManager.default.removeItem(at: listFolder)
         for suiteName in suiteNames {
-            UserDefaults.standard.removePersistentDomain(forName: suiteName)
+            TestDefaults.removeStore(named: suiteName)
         }
         suiteNames = []
     }
@@ -64,7 +64,7 @@ final class TipsContractTests: XCTestCase {
 
     /// A store of this test's own, never the teacher's.
     func freshSuite() -> String {
-        let suiteName: String = "TipsContractTests-" + UUID().uuidString
+        let suiteName: String = TestDefaults.makeStoreName()
         suiteNames.append(suiteName)
         return suiteName
     }
@@ -496,7 +496,7 @@ final class TipsContractTests: XCTestCase {
     /// A tip left open for days stays: the next one waits for it to go.
     func testNothingReplacesTheTipThatIsShowing() {
         let suite: String = freshSuite()
-        UserDefaults(suiteName: suite)?.set("1.9.0", forKey: TipsModel.firstReleaseKey)
+        TestDefaults.open(.suite(name: suite)).set("1.9.0", forKey: TipsModel.firstReleaseKey)
         let model: TipsModel = model(suite)
         _ = trailLines {
             model.showWhatIsDue(placesReady: [.planYourUnits], now: now)
@@ -623,7 +623,7 @@ final class TipsContractTests: XCTestCase {
     /// Show Tips Again takes the tip away, and it is due again at once.
     func testShowTipsAgainTakesAwayTheTipAndNothingFollows() {
         let suite: String = freshSuite()
-        UserDefaults(suiteName: suite)?.set("1.9.0", forKey: TipsModel.firstReleaseKey)
+        TestDefaults.open(.suite(name: suite)).set("1.9.0", forKey: TipsModel.firstReleaseKey)
         let model: TipsModel = model(suite)
         let lines: [String] = trailLines {
             model.showWhatIsDue(placesReady: [.seeWhatYourCourseCovers], now: now)

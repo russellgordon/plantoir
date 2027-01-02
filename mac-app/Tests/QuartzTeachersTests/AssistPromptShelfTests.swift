@@ -11,11 +11,6 @@ final class AssistPromptShelfTests: XCTestCase {
 
     private let key: String = "AssistPromptShelfOpenGroups"
 
-    override func tearDown() {
-        UserDefaults.standard.removeObject(forKey: key)
-        super.tearDown()
-    }
-
     /// Remembered across windows and launches, not per window.
     ///
     /// `@SceneStorage` would restore THIS window when it came back, but
@@ -23,9 +18,10 @@ final class AssistPromptShelfTests: XCTestCase {
     /// teacher who opened a group would find it shut again, which is the
     /// opposite of remembering it.
     func testTheOpenGroupsAreRememberedAppWide() {
-        UserDefaults.standard.set("Checking|Taking it back", forKey: key)
+        let defaults: UserDefaults = TestDefaults.make()
+        defaults.set("Checking|Taking it back", forKey: key)
 
-        let stored: String = UserDefaults.standard.string(forKey: key) ?? ""
+        let stored: String = defaults.string(forKey: key) ?? ""
         var titles: Set<String> = []
         for piece in stored.split(separator: "|") {
             titles.insert(String(piece))
@@ -36,8 +32,8 @@ final class AssistPromptShelfTests: XCTestCase {
     /// Nothing stored means everything shut — the shelf costs four lines
     /// until a teacher asks for more.
     func testNothingStoredMeansEverythingIsShut() {
-        UserDefaults.standard.removeObject(forKey: key)
-        let stored: String = UserDefaults.standard.string(forKey: key) ?? ""
+        let defaults: UserDefaults = TestDefaults.make()
+        let stored: String = defaults.string(forKey: key) ?? ""
         XCTAssertTrue(stored.split(separator: "|").isEmpty)
     }
 
