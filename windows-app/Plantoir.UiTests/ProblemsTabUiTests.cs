@@ -683,6 +683,41 @@ public class ProblemsTabUiTests
         WindowPicture.IfAsked(app.Window, "274-front-page-in-problems");
     }
 
+    /// <summary>Two sketches on one page that did not open, with one short name: UI Automation is given a name of its own for each row and each box (#1271).</summary>
+    [UiFact]
+    public void TwoAlikeProblemsOnOnePageHaveNamesOfTheirOwn()
+    {
+        const string page = "Unit 1/Circles", name = "Did not open on the website";
+        static string IdOf(int sketch) => $"sketchNotOpenOnTheWebsite|{page}|{sketch}";
+        using var app = new DrivenApp(TwoSections, beforeLaunch: workspace =>
+        {
+            var record = JsonNode.Parse(SeededRecord(Code, 1, "ALERT-ALIKE", 2, DateTime.UtcNow))!;
+            for (int sketch = 1; sketch <= 2; sketch++)
+            {
+                var row = record["rows"]![sketch - 1]!;
+                row["id"] = IdOf(sketch);
+                row["kind"] = "sketchNotOpenOnTheWebsite";
+                row["page"] = page;
+                row["name"] = name;
+                row["place"] = $"{page}, sketch {sketch}";
+            }
+            Seed(workspace, Code, 1, record.ToJsonString());
+            // Its line was answered, so no line comes over the tabs.
+            var kept = ProblemsAcknowledgements.Read(workspace);
+            kept.RememberAnswered("ALERT-ALIKE", Code, 1);
+            kept.Write(workspace);
+        });
+        app.SelectSection(Code, 1);
+        app.ClickOnceShown("sectionTabProblems", "the Problems tab");
+        string kind = SectionProblemsWording.LabelOfKind("sketchNotOpenOnTheWebsite");
+        for (int sketch = 1; sketch <= 2; sketch++)
+        {
+            Assert.Equal($"{kind}, Circles, {name}, {page}, sketch {sketch}", app.Find("problemRow-" + IdOf(sketch), $"sketch {sketch}'s row").Name);
+            Assert.Equal($"{SectionProblemsWording.ColumnIncluded}: {kind}, {page}, sketch {sketch}, {name}",
+                         app.Find("problemTick-" + IdOf(sketch), $"sketch {sketch}'s box").Name);
+        }
+    }
+
     /// <summary>
     /// Opening a section whose last build — one this window did not watch —
     /// found a new problem and left an offer of hidden pages (#991): two

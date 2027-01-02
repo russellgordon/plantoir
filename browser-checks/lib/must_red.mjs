@@ -1,3 +1,5 @@
+import { saidByTheRow } from "./why_it_failed.mjs"
+
 // The rows a sabotage must turn red beside the one it aims at (rendered_rows.json
 // -> mustRed, #1237). Each must fail for the sabotage's own reason, as the aimed
 // row must: a row that ran out of time or threw proves nothing. `mustRedReason`
@@ -8,7 +10,7 @@ export function mustRedProblems(sabotage, outcomes) {
   for (const name of sabotage.mustRed ?? []) {
     const one = outcomes.find((outcome) => outcome.row === name)
     if (one?.state !== "FAIL") problems.push(`${name} ${one ? "was " + one.state : "did not run"}, and this sabotage must turn it red (${one?.detail ?? "no answer"})`)
-    else if (!one.detail.includes(wanted)) problems.push(`${name} failed, but not for this sabotage's reason (wanted "${wanted}", it said: ${one.detail})`)
+    else if (!saidByTheRow(one.detail).includes(wanted)) problems.push(`${name} failed, but not for this sabotage's reason (wanted "${wanted}", it said: ${one.detail})`)
   }
   return problems
 }

@@ -14,6 +14,8 @@ let said = judge(broken, "FAIL", "nothing of the model is in the picture after R
 expect("red for the sabotage's own reason is no problem", said === "", said)
 said = judge(broken, "FAIL", "no answer within 3 minutes")
 expect("red for another reason is a problem", said.includes("not for this sabotage's reason"), said)
+said = judge(broken, "FAIL", `locator.click: Timeout 15000ms exceeded. Its last steps: locator resolved to <p>in the picture after Reset</p> > element is not stable`)
+expect("the reason found only in a call log is a problem", said.includes("not for this sabotage's reason"), said)
 said = judge(broken, "OK", "zoomed")
 expect("a row that passed is a problem", said.includes("was OK"), said)
 said = mustRedProblems(broken, []).join("; ")

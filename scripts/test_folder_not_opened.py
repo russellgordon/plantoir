@@ -36,7 +36,34 @@ contracts.reset_cache()
 import build_site  # noqa: E402
 import test_embeds_and_watcher  # noqa: E402
 
-CAN_CLOSE_A_FOLDER = os.name == "nt" or os.geteuid() != 0
+
+def icacls(folder, *rule: str) -> None:
+    """Changes who may list a folder on Windows; a refusal is raised with icacls's own words."""
+    ran = subprocess.run(["icacls", str(folder), *rule], capture_output=True, text=True, errors="replace")
+    if ran.returncode != 0:
+        raise AssertionError(f"icacls {' '.join(rule)} exited {ran.returncode}: {(ran.stdout + ran.stderr).strip()}")
+
+
+def a_deny_rule_bites(account: str, change=icacls, listing=os.listdir) -> bool:
+    """Whether a rule against listing stops this account (#1269). It does not
+    stop a Windows administrator whose token may read past it, as over SSH.
+    Tried, never assumed, as `DenyBitesFactAttribute` does for the C# tests;
+    if icacls itself fails, that is raised: it is no reason to skip."""
+    with tempfile.TemporaryDirectory() as folder:
+        change(folder, "/deny", f"{account}:(RD)")
+        try:
+            listing(folder)
+            return False
+        except PermissionError:
+            return True
+        finally:
+            change(folder, "/remove:d", account)
+
+
+def this_account_can_close_a_folder() -> bool:
+    if os.name == "nt":
+        return a_deny_rule_bites(os.environ["USERNAME"])
+    return os.geteuid() != 0
 
 
 def rule(*keys):
@@ -83,17 +110,11 @@ class ACourseWithAFolderThatIsClosed(unittest.TestCase):
         if os.name == "nt":
             # A mode does not stop a listing there; a rule against listing does.
             account = os.environ["USERNAME"]
-            self.icacls(folder, "/deny", f"{account}:(RD)")
-            self.addCleanup(self.icacls, folder, "/remove:d", account)
+            icacls(folder, "/deny", f"{account}:(RD)")
+            self.addCleanup(icacls, folder, "/remove:d", account)
             return
         folder.chmod(0)
         self.addCleanup(folder.chmod, 0o755)
-
-    def icacls(self, folder: Path, *rule: str) -> None:
-        """Changes who may list a folder on Windows; a refusal is failed with icacls's own words."""
-        ran = subprocess.run(["icacls", str(folder), *rule], capture_output=True, text=True, errors="replace")
-        if ran.returncode != 0:
-            self.fail(f"icacls {' '.join(rule)} exited {ran.returncode}: {(ran.stdout + ran.stderr).strip()}")
 
     def build(self, build_only=True, host_os="mac"):
         """What was printed, and how the build ended: its exit status, or
@@ -129,8 +150,9 @@ class ACourseWithAFolderThatIsClosed(unittest.TestCase):
     def the_words(self, build_only: bool) -> dict:
         return rule("words") if build_only else rule("words", "preview")
 
-    @unittest.skipUnless(CAN_CLOSE_A_FOLDER, "this account can open every folder")
     def test_every_case(self):
+        if not this_account_can_close_a_folder():
+            self.skipTest("this account can open every folder")
         self.assertGreaterEqual(len(rule("whichFolders", "cases")), 15)
         for build_only in (True, False):
             for case in rule("whichFolders", "cases"):
@@ -168,6 +190,33 @@ class ACourseWithAFolderThatIsClosed(unittest.TestCase):
                     self.assertIn(words["reason"].replace("{folder}", "Handouts") + "\n", output)
                     for computer, advice in words["advice"].items():
                         self.assertEqual(advice in output, computer == host_os, computer)
+
+
+class WhetherThisAccountCanCloseAFolder(unittest.TestCase):
+    """The probe `test_every_case` asks first (#1269), on any computer: icacls and the listing are stand-ins."""
+
+    def setUp(self):
+        self.rules = []
+
+    def note_the_rule(self, folder, *rule):
+        self.rules.append(rule)
+
+    def refused(self, folder):
+        raise PermissionError(13, "Access is denied")
+
+    def test_a_refused_listing_is_a_folder_that_closes(self):
+        self.assertTrue(a_deny_rule_bites("teacher", change=self.note_the_rule, listing=self.refused))
+        self.assertEqual(self.rules, [("/deny", "teacher:(RD)"), ("/remove:d", "teacher")])
+
+    def test_a_listing_that_goes_through_is_an_account_that_opens_every_folder(self):
+        self.assertFalse(a_deny_rule_bites("teacher", change=self.note_the_rule, listing=lambda folder: []))
+        self.assertEqual(self.rules, [("/deny", "teacher:(RD)"), ("/remove:d", "teacher")])
+
+    def test_icacls_failing_is_said_and_never_a_skip(self):
+        def failing(folder, *rule):
+            raise AssertionError("icacls /deny exited 5")
+        with self.assertRaisesRegex(AssertionError, "icacls /deny exited 5"):
+            a_deny_rule_bites("teacher", change=failing, listing=self.refused)
 
 
 class WhenAFolderCannotBeOpened(unittest.TestCase):
