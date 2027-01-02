@@ -143,8 +143,8 @@ final class TickToldTests: XCTestCase {
 
     /// The watcher itself: a box nothing touches tells nobody, so "told" in
     /// the other tests means the change was. Says too whether this program
-    /// had Accessibility permission: whether the watcher needs it is not yet
-    /// known, since every run so far had it.
+    /// had Accessibility permission. The watcher does not need it: the tests
+    /// pass on a Mac where this program has none (2027-01-01).
     func testAnUntouchedBoxTellsNobody() throws {
         print("TickToldTests: Accessibility permission \(AXIsProcessTrusted()), VoiceOver running \(NSWorkspace.shared.isVoiceOverEnabled)")
         try showProblems()
