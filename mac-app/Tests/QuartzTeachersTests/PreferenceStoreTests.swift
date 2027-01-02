@@ -77,9 +77,9 @@ final class PreferenceStoreTests: XCTestCase {
     /// store, on another thread, is shown by Settings: it follows every
     /// store's change notice and reads its own store again.
     func testSettingsShowsAChangeWrittenThroughAnotherInstanceOfItsStore() throws {
-        let suiteName: String = "PreferenceStoreTests-\(UUID().uuidString)"
+        let suiteName: String = TestDefaults.makeStoreName()
         defer {
-            UserDefaults.standard.removePersistentDomain(forName: suiteName)
+            TestDefaults.removeStore(named: suiteName)
         }
         let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
         XCTAssertEqual(settings.previewOpensAt, .frontPage, "nothing stored is the front page")

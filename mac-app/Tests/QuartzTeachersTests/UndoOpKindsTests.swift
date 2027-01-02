@@ -71,10 +71,10 @@ final class UndoOpKindsTests: XCTestCase {
         // A store of the test's own, never the app's (the hard review of
         // U2b, MEDIUM 6: under the unit suite PlantoirDefaults.shared is the
         // real preferences of ca.russellgordon.Plantoir).
-        let suiteName: String = "UndoOpKindsTests-\(UUID().uuidString)"
-        let store: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName: String = TestDefaults.makeStoreName()
+        let store: UserDefaults = TestDefaults.open(.suite(name: suiteName))
         defer {
-            store.removePersistentDomain(forName: suiteName)
+            TestDefaults.removeStore(named: suiteName)
         }
         let places: UndoAppPreferences = UndoAppPreferences(store: .suite(name: suiteName))
         let key: String = "aPreference"

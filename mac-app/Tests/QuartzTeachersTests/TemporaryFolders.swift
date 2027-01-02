@@ -297,6 +297,7 @@ final class TemporaryFolderSweeper: NSObject, XCTestObservation, Sendable {
             ClaudeCodeLauncher.supportDirectoryWhileTesting,
             ProblemReportStore.throwawayFolderURL,
             restingFolderURLForThisRun,
+            TestDefaults.storesFolderForThisRun,
         ]
     }
 
@@ -335,14 +336,22 @@ final class TemporaryFolderSweeper: NSObject, XCTestObservation, Sendable {
             inFolder: FileManager.default.temporaryDirectory,
             exceptProcess: ProcessInfo.processInfo.processIdentifier
         )
+        // The test stores' own place (#1270), for a run that was ended part
+        // way and so never removed them.
+        TemporaryFolderSweeper.removeWhatFinishedRunsLeft(
+            inFolder: TestDefaults.storesFolderForThisRun.deletingLastPathComponent(),
+            exceptProcess: ProcessInfo.processInfo.processIdentifier
+        )
     }
 
     func testCaseDidFinish(_ testCase: XCTestCase) {
         removePendingFolders()
+        TestDefaults.removeStoresThisTestMade()
     }
 
     func testBundleDidFinish(_ testBundle: Bundle) {
         removePendingFolders()
+        TestDefaults.removeStoresThisTestMade()
         for folderURL in TemporaryFolderSweeper.runFolders {
             TemporaryFolders.unlockAndRemove(folderURL)
         }

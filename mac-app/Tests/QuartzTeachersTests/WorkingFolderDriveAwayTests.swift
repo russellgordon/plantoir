@@ -752,7 +752,8 @@ final class WorkingFolderDriveAwayTests: XCTestCase {
             ("Views/Section/ChangeLeftPartWayNoticeView.swift", "canBeSettledNow(change) && !workspace.folderIsAway,", 1),
             // Fix with…, and a row's own repair.
             ("Views/Section/ProblemsTableView.swift", "hasRows: hasRows) || workspace.folderIsAway)", 1),
-            ("Views/Section/ProblemsTableView.swift", ".disabled(workspace.folderIsAway)", 1),
+            // The repair button, and the same button where its column is narrow.
+            ("Views/Section/ProblemsTableView.swift", ".disabled(workspace.folderIsAway)", 2),
             // The unit word's Rename…, and How I Teach.
             ("Views/CourseSettings/CourseSettingsView.swift", "unitWordRenameWaits != nil || folderIsAway)", 1),
             ("Views/CourseSettings/CourseSettingsView.swift", "howITeachWait.isWaiting || folderIsAway)", 1),

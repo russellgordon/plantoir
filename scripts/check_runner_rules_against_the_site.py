@@ -899,7 +899,7 @@ def run_the_isolation_cases_through_the_publish() -> list:
 
 
 def run_the_quartz_patches(folder: Path) -> list:
-    """Both of #583's edits to Quartz, made on copies of the image's own
+    """Both of #583's edits to Quartz, and #1261's, made on copies of the image's own
     files three times over: each marker once, and each file still valid."""
     failures = []
     quartz = toolchain_paths.QUARTZ_DIR / "quartz"
@@ -909,6 +909,7 @@ def run_the_quartz_patches(folder: Path) -> list:
         # CommonJS.
         (quartz / "cli" / "handlers.js", build_site._wire_isolation_serve, build_site.ISOLATION_SERVE_MARKER, "handlers.mjs"),
         (quartz / "components" / "scripts" / "spa.inline.ts", build_site._wire_isolation_nav, build_site.ISOLATION_NAV_MARKER, "spa.inline.ts"),
+        (quartz / "components" / "scripts" / "darkmode.inline.ts", build_site._wire_print_theme, build_site.PRINT_THEME_MARKER, "darkmode.inline.ts"),
     ):
         target = folder / name
         target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
@@ -924,7 +925,7 @@ def run_the_quartz_patches(folder: Path) -> list:
                                      capture_output=True, text=True)
         if checked.returncode != 0:
             failures.append(f"{name}: no longer valid once patched: {checked.stderr.strip()[:300]}")
-    print("Quartz's preview server and router: patched once each, and still valid")
+    print("Quartz's preview server, router and dark-mode script: patched once each, and still valid")
     return failures
 
 

@@ -62,6 +62,14 @@ document.addEventListener("nav", async () => {
   const mermaid = mermaidImport.default
 
   async function renderMermaid() {
+    const computedStyleMap = cssVars.reduce(
+      (acc, key) => {
+        acc[key] = window.getComputedStyle(document.documentElement).getPropertyValue(key)
+        return acc
+      },
+      {} as Record<(typeof cssVars)[number], string>,
+    )
+
     const darkMode = document.documentElement.getAttribute("saved-theme") === "dark"
     mermaid.initialize({
       startOnLoad: false,
@@ -77,6 +85,8 @@ document.addEventListener("nav", async () => {
   }
 
   await renderMermaid()
+  document.addEventListener("themechange", renderMermaid)
+  window.addCleanup(() => document.removeEventListener("themechange", renderMermaid))
 })
 '''
 
@@ -331,6 +341,57 @@ class PatchTests(Workspace):
         self.assertIsNone(self.patch())
         self.assertEqual(self.text(), before)
 
+    def test_two_looks_come_after_the_others_once_and_all_or_none(self):
+        """#1261, #1272."""
+        def others():
+            build_site.patch_mermaid_font_wait(self.path)
+            build_site.patch_mermaid_pie_title_fit(self.path)
+            build_site.patch_mermaid_pie_colours(self.path)
+
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            self.patch()
+            others()
+            before = self.text()
+            build_site.patch_mermaid_two_looks(self.path)
+            once = self.text()
+            # A section built before is built again: every patch, each time.
+            self.patch()
+            others()
+            build_site.patch_mermaid_two_looks(self.path)
+        self.assertNotIn("Could not", printed.getvalue())
+        self.assertNotEqual(once, before)
+        self.assertEqual(self.text(), once)
+        self.assertEqual(once.count(build_site.MERMAID_TWO_LOOKS_MARKER), 1)
+        self.assertIn('if (look === "dark") {', once)
+        self.assertNotIn("getComputedStyle(document.documentElement)", once)
+        # The site's own colours, never the last diagram's theme line.
+        self.assertIn("mermaid.mermaidAPI.getSiteConfig().themeVariables", once)
+        self.assertNotIn(".getConfig()", once)
+        own = Path(os.environ.get("PLANTOIR_QUARTZ_DIR") or "/opt/quartz") / "quartz/components/scripts/mermaid.inline.ts"
+        if own.is_file():
+            # Quartz's own file, in the image.
+            shutil.copyfile(own, self.path)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.patch()
+                others()
+                build_site.patch_mermaid_two_looks(self.path)
+            self.assertEqual(self.text().count(build_site.MERMAID_TWO_LOOKS_MARKER), 1)
+        moved = before.replace("await renderMermaid()", "await drawThem()")
+        self.path.write_text(moved, encoding="utf-8")
+        with contextlib.redirect_stdout(printed):
+            build_site.patch_mermaid_two_looks(self.path)
+        self.assertEqual(self.text(), moved)
+        self.assertIn("Could not give diagrams their light and dark looks", printed.getvalue())
+
+    def test_no_page_carries_a_print_mark_it_did_not_ask_for(self):
+        """Quartz writes this code into every page with a diagram, and a page that
+        did not ask to print carries nothing named data-plantoir (#454)."""
+        scripts = REPOSITORY / "support" / "quartz" / "components" / "scripts"
+        self.assertNotIn("data-plantoir", (scripts / "diagramLooks.ts").read_text(encoding="utf-8"))
+        for _, new in build_site._MERMAID_TWO_LOOKS_EDITS:
+            self.assertNotIn("data-plantoir", new)
+
     def test_a_file_that_changed_shape_is_left_alone_and_the_reason_given(self):
         changed = MERMAID_TS_V450.replace("11.4.0", "11.9.0")
         self.path.write_text(changed, encoding="utf-8")
@@ -383,6 +444,7 @@ class PatchTests(Workspace):
     def test_the_build_applies_the_patch_and_the_count(self):
         source = (REPOSITORY / "scripts" / "build_site.py").read_text(encoding="utf-8")
         self.assertIn("\n    mermaid_not_served = patch_mermaid_local(\n        mermaid_ts, toolchain_paths.QUARTZ_DIR /", source)
+        self.assertIn("\n    patch_mermaid_pie_colours(mermaid_ts)\n    patch_mermaid_two_looks(mermaid_ts)\n", source)
         self.assertIn("\n    gated_counts.update(_mermaid_for_the_gate(content_root, mermaid_not_served, report=say_diagrams))\n", source)
         self.assertIn('report=lambda engine, reason: say_diagrams("notCopied", reason)', source)
 

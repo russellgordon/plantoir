@@ -38,6 +38,9 @@ nonisolated enum DeployTokenDestination: String, CaseIterable, Equatable {
         return rawValue
     }
 
+    /// The services that say when a token ends. Netlify does not.
+    nonisolated static let thatSayWhenATokenEnds: [DeployTokenDestination] = [.cloudflare, .github]
+
     /// The steps the Change Token sheet shows: the deploy's own, one source.
     @MainActor var credentialRequest: CredentialRequest {
         switch self {
@@ -173,10 +176,10 @@ nonisolated enum DeployTokenEndDate {
     }
 }
 
-/// The end date a deploy to Cloudflare said its token has, read from
+/// The end date a deploy to Cloudflare or GitHub said its token has, read from
 /// `deploy.sh`'s `PLANTOIR_TOKEN_ENDS:` line (`deployTokens.endDate.marker`)
 /// and kept so the section's Deploy screen can warn without asking
-/// Cloudflare each time it opens (review MUST 2).
+/// the service each time it opens (review MUST 2). One date for each service.
 nonisolated enum DeployTokenEndReport {
 
     // MARK: - Stored properties
@@ -200,9 +203,12 @@ nonisolated enum DeployTokenEndReport {
         case cleared
     }
 
-    /// The last report in a stretch of output, or nil when it says nothing
-    /// in the marker's exact shape.
-    nonisolated static func said(in text: String) -> Said? {
+    /// The last report about a service's token in a stretch of output, or nil
+    /// when it says nothing in the marker's exact shape.
+    nonisolated static func said(in text: String, about destination: DeployTokenDestination) -> Said? {
+        if !DeployTokenDestination.thatSayWhenATokenEnds.contains(destination) {
+            return nil
+        }
         var found: Said? = nil
         for line in text.split(separator: "\n") {
             guard let prefixRange = line.range(of: markerPrefix) else {
@@ -212,7 +218,7 @@ nonisolated enum DeployTokenEndReport {
             for word in line[prefixRange.upperBound...].split(separator: " ", omittingEmptySubsequences: true) {
                 words.append(String(word).trimmingCharacters(in: .whitespacesAndNewlines))
             }
-            guard words.count == 2, words[0] == DeployTokenDestination.cloudflare.launcherTarget else {
+            guard words.count == 2, words[0] == destination.launcherTarget else {
                 continue
             }
             if words[1] == "none" {
@@ -229,23 +235,53 @@ nonisolated enum DeployTokenEndReport {
     /// Keeps what a stretch of a deploy's output said, if it said anything.
     /// `source` says which kind of deploy, for the trail.
     nonisolated static func remember(from text: String, source: Source) {
-        guard let said = said(in: text) else {
-            return
-        }
-        Task { @MainActor in
-            keep(said, source: source, in: AppSettings.shared)
+        for destination in DeployTokenDestination.thatSayWhenATokenEnds {
+            guard let said = said(in: text, about: destination) else {
+                continue
+            }
+            Task { @MainActor in
+                keep(said, for: destination, source: source, in: AppSettings.shared)
+            }
         }
     }
 
     /// Keeps a report. A cleared token takes its date with it, with no trail
     /// line: there is no token left to have an end date (#926).
     @MainActor
-    static func keep(_ said: Said, source: Source, in settings: AppSettings) {
+    static func keep(
+        _ said: Said, for destination: DeployTokenDestination, source: Source, in settings: AppSettings
+    ) {
         switch said {
         case .endsOn(let endsOn):
-            keep(endsOn: endsOn, source: source, in: settings)
+            keep(endsOn: endsOn, for: destination, source: source, in: settings)
         case .cleared:
-            settings.cloudflareTokenEndsOn = ""
+            write("", for: destination, in: settings)
+        }
+    }
+
+    /// The end date kept for a service's token, or empty for none.
+    @MainActor
+    static func kept(for destination: DeployTokenDestination, in settings: AppSettings) -> String {
+        switch destination {
+        case .cloudflare:
+            return settings.cloudflareTokenEndsOn
+        case .github:
+            return settings.githubTokenEndsOn
+        case .netlify:
+            return ""
+        }
+    }
+
+    /// Keeps an end date, or empty for none, and writes nothing on the trail.
+    @MainActor
+    static func write(_ endsOn: String, for destination: DeployTokenDestination, in settings: AppSettings) {
+        switch destination {
+        case .cloudflare:
+            settings.cloudflareTokenEndsOn = endsOn
+        case .github:
+            settings.githubTokenEndsOn = endsOn
+        case .netlify:
+            return
         }
     }
 
@@ -254,23 +290,30 @@ nonisolated enum DeployTokenEndReport {
     /// report about a warning or a stopped deploy can say what date Plantoir
     /// held, when it learned it and from where. Never the token.
     @MainActor
-    static func keep(endsOn: String?, source: Source, in settings: AppSettings) {
-        let kept: String = endsOn ?? ""
-        if settings.cloudflareTokenEndsOn == kept {
+    static func keep(
+        endsOn: String?, for destination: DeployTokenDestination, source: Source, in settings: AppSettings
+    ) {
+        let read: String = endsOn ?? ""
+        if kept(for: destination, in: settings) == read {
             return
         }
-        settings.cloudflareTokenEndsOn = kept
-        ActivityTrail.note(.deployTokenEndDateLearned, trailLine(endsOn: endsOn, source: source))
+        write(read, for: destination, in: settings)
+        ActivityTrail.note(
+            .deployTokenEndDateLearned, trailLine(endsOn: endsOn, for: destination, source: source)
+        )
     }
 
     /// The trail line for a newly kept end date.
-    nonisolated static func trailLine(endsOn: String?, source: Source) -> String {
+    nonisolated static func trailLine(
+        endsOn: String?, for destination: DeployTokenDestination, source: Source
+    ) -> String {
+        let service: String = destination.serviceName
         let sourceWords: String = DeployTokenPanel.trailLines[source.rawValue] ?? ""
         if let endsOn, !endsOn.isEmpty {
             let sentence: String = DeployTokenPanel.trailLines["endDateLearned"] ?? ""
-            return DeployTokenWording.filled(sentence, ["date": endsOn, "source": sourceWords])
+            return DeployTokenWording.filled(sentence, ["service": service, "date": endsOn, "source": sourceWords])
         }
         let sentence: String = DeployTokenPanel.trailLines["endDateNone"] ?? ""
-        return DeployTokenWording.filled(sentence, ["source": sourceWords])
+        return DeployTokenWording.filled(sentence, ["service": service, "source": sourceWords])
     }
 }

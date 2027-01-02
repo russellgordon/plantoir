@@ -65,15 +65,17 @@ import { outsidePins, pinnedButNotAsked, sortAsked, stoppedFailing } from "./lib
 import { whoseRefusal } from "./lib/frame_refusals.mjs"
 import { INDEX_WAIT_CEILING_MS, indexWaitNote, untilFetchDataSettles } from "./lib/index_wait.mjs"
 import { byDesignFor, hashOf, inlineScriptsIn, isRefusalLine, judgeRefusals, loaderIn, namedHash, refusalMessages, runsAsScript, sortRefusedScripts } from "./lib/refused_by_design.mjs"
+import { COLOURS_TOLD_APART, tooAlike } from "./lib/diagram_colours.mjs"
 import { keepWhatIsDrawn } from "./lib/kept_drawing.mjs"
-import { hasInk, modelIn, readPng, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
+import { hasInk, inkFromBehind, modelIn, readPng, SAME_VIEW_AT_MOST, shareApart } from "./lib/model_picture.mjs"
 import { mustRedProblems } from "./lib/must_red.mjs"
 import { judgeMistake, judgePlots, MEASURE, PLOTS, THE_MISTAKE } from "./lib/plots_on_the_page.mjs"
-import { answersFrom, pathAsked } from "./lib/site_path.mjs"
+import { answersFrom, isThePage, pathAsked } from "./lib/site_path.mjs"
 import { startSiteServer } from "./lib/site_server.mjs"
 import { LinesJudge, readTheLines, watchTheLines } from "./lib/sketch_lines.mjs"
 import { judgeThisDeploy, saidOfThisDeploy } from "./lib/this_deploy.mjs"
 import { SABOTAGE_LIMIT_MS, withinLimit } from "./lib/time_limit.mjs"
+import { saidByTheRow, whyItFailed } from "./lib/why_it_failed.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROWS = JSON.parse(readFileSync(join(HERE, "rendered_rows.json"), "utf-8"))
@@ -639,8 +641,10 @@ ROW_CHECKS["diagram paper"] = async ({ page }) => {
         const left = column.getBoundingClientRect().left
         // The column each box of the drawing starts and ends in.
         const columns = new Set()
-        for (const box of pre.querySelectorAll("code.mermaid svg g.node")) {
+        for (const box of pre.querySelectorAll("code svg g.node")) {
           const place = box.getBoundingClientRect()
+          // On a dark page two drawings, one of them on paper (#1261).
+          if (place.width === 0) continue
           columns.add(Math.floor((place.left - left) / wide)).add(Math.floor((place.right - left) / wide))
         }
         if (pre.getClientRects().length !== 1 || columns.size !== 1) cut += 1
@@ -1554,7 +1558,7 @@ async function whyEmpty(canvas) {
       box: `${Math.round(box.width)} by ${Math.round(box.height)}`,
       paper: canvas.closest("figure").querySelector(":scope > .pl-model-print")?.src ?? "",
     }
-  }).catch((error) => ({ error: String(error.message ?? error).split("\n")[0] }))
+  }).catch((error) => ({ error: whyItFailed(error) }))
   if (facts.error) return ` (why could not be asked: ${facts.error})`
   const told = facts.paper.startsWith("data:image/png;base64,") ? standing(modelIn(Buffer.from(facts.paper.split(",")[1], "base64"))) : "no picture"
   const context = facts.lost === null ? "gone" : facts.lost ? "LOST" : "alive"
@@ -2215,7 +2219,7 @@ const DIAGRAM_WORDS = `((doc) => {
   const offMiddle = []
   let words = 0
   let contrast = Infinity
-  for (const node of doc.querySelectorAll("code.mermaid svg g.node")) {
+  for (const node of doc.querySelectorAll(":is(code.mermaid, .plantoir-diagram-for-paper) svg g.node")) {
     const shape = node.querySelector("rect, polygon")
     const label = node.querySelector("foreignObject p")
     if (!shape || !label || shape.getBoundingClientRect().width === 0) continue
@@ -2271,7 +2275,7 @@ const PRINT_PROBE = `(() => {
 })()`
 
 // The browser's own Print on a printable page (#1252), from a light page and
-// from a dark one, whose diagram is turned to light as it prints.
+// from a dark one, which prints the light drawing kept beside the dark one (#1261).
 ROW_CHECKS["handout diagram"] = async ({ page }) => {
   const problems = []
   for (const theme of ["light", "dark"]) {
@@ -2284,8 +2288,8 @@ ROW_CHECKS["handout diagram"] = async ({ page }) => {
       await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
       seen = await page.evaluate(`${DIAGRAM_WORDS}(document)`)
       // What the styles say is not yet what is printed: a browser darkens light
-      // words for white paper unless told not to, and these are then inverted.
-      seen.asDrawn = await page.evaluate(() => Array.from(document.querySelectorAll("code.mermaid svg g.node p")).every((word) => getComputedStyle(word).getPropertyValue("print-color-adjust") === "exact"))
+      // words for white paper unless told not to, also those on a dark box.
+      seen.asDrawn = await page.evaluate(() => Array.from(document.querySelectorAll(":is(code.mermaid, .plantoir-diagram-for-paper) svg g.node p")).every((word) => getComputedStyle(word).getPropertyValue("print-color-adjust") === "exact"))
     } finally {
       await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
       await page.emulateMedia({ media: null })
@@ -2293,12 +2297,406 @@ ROW_CHECKS["handout diagram"] = async ({ page }) => {
     if (seen.words === 0) return { fail: "the diagram has no box with words in it, so the row would prove nothing" }
     if (seen.offMiddle.length > 0) problems.push(`printed from a ${theme} page, a diagram's words are not in the middle of their boxes: ${seen.offMiddle.join(", ")}`)
     if (seen.contrast < 4.5) problems.push(`printed from a ${theme} page, a diagram's words are only ${seen.contrast} to 1 from their box`)
-    if (theme === "dark" && !seen.asDrawn) problems.push("printed from a dark page, a diagram's light words may be darkened before they are inverted, and come out pale")
+    if (!seen.asDrawn) problems.push(`printed from a ${theme} page, a diagram's light words may be darkened, and lost on a dark box`)
   }
   await page.locator("button.darkmode, .darkmode").first().click({ timeout: 10000 })
   await waitInPage(page, () => document.querySelectorAll("article code.mermaid > svg g.node").length > 0, 30000)
   if (problems.length > 0) return { fail: problems.join("; ") }
   return { ok: "under the browser's own Print, from a light page and a dark one, a diagram's words are in the middle of their boxes and can be read" }
+}
+
+// A page's look through a print (#1261, #577). On a computer in dark mode a
+// browser says the computer is light while it prints, and dark again afterwards:
+// Safari before `afterprint`, Chrome and Edge after it (both measured). The row
+// says the same things in the same order, since a headless browser told what look
+// the computer has says nothing of its own as it prints.
+async function theComputerSays(page, look, media) {
+  // Until the page has heard it, so that it answers nothing later on.
+  await page.evaluate((wanted) => {
+    const dark = matchMedia("(prefers-color-scheme: dark)")
+    window.__plantoirRenderedLook = dark.matches === (wanted === "dark") ? true : new Promise((resolve) => dark.addEventListener("change", () => resolve(true), { once: true }))
+  }, look)
+  await page.emulateMedia({ media, colorScheme: look })
+  await page.evaluate(() => window.__plantoirRenderedLook)
+}
+const LOOK = () => ({ shown: document.documentElement.getAttribute("saved-theme"), kept: localStorage.getItem("theme"), turned: window.__plantoirRenderedTurned })
+ROW_CHECKS["print theme"] = async ({ page, record, base }) => {
+  const problems = []
+  const drawn = () => document.querySelectorAll("article code.mermaid:not([data-diagram-drawing]) > svg g.node").length > 0
+  // The colour of a diagram's first box where it is to be seen, and how many
+  // drawings of that one diagram are; and the colour of a link of the page.
+  const seen = () => {
+    const shown = Array.from(document.querySelectorAll("article pre:has(> code.mermaid)")[0].querySelectorAll(":scope > code > svg")).filter((svg) => svg.getBoundingClientRect().width > 0)
+    return { drawings: shown.length, box: shown.length === 0 ? "" : getComputedStyle(shown[0].querySelector("g.node rect")).fill, link: getComputedStyle(document.querySelector("footer a, .breadcrumb-container a")).color }
+  }
+  const light = {}
+  const open = async (name, chosen) => {
+    await untilTheIndexHasArrived(page, record)
+    await page.evaluate((theme) => (theme === null ? localStorage.removeItem("theme") : localStorage.setItem("theme", theme)), chosen)
+    await page.goto(pageUrl(base, name), { waitUntil: "load", timeout: 60000 })
+    if (!(await waitInPage(page, drawn, 30000))) throw new Error(`no diagram drawn on the ${name} page`)
+    await page.evaluate(() => {
+      window.__plantoirRenderedTurned = 0
+      document.addEventListener("themechange", () => { window.__plantoirRenderedTurned += 1 })
+    })
+  }
+  try {
+    await theComputerSays(page, "dark", null)
+    for (const name of ["Handout", "Diagrams"]) for (const chosen of ["light", "dark", null]) for (const told of ["before", "after"]) {
+      const what = `the ${name} page, ${chosen === null ? "no look chosen" : `${chosen} chosen`}, told the computer is dark again ${told} the print's end`
+      await open(name, chosen)
+      const was = await page.evaluate(LOOK)
+      if (was.shown !== (chosen ?? "dark")) return { fail: `${what}: it opened ${was.shown}, so the row would prove nothing` }
+      const onScreen = await page.evaluate(seen)
+      if (chosen === "light") light[name] = onScreen
+      else if (onScreen.box === light[name].box) return { fail: `${what}: its diagram is drawn light, so the row would prove nothing` }
+      if (onScreen.drawings !== 1) problems.push(`${what}: ${onScreen.drawings} drawings of one diagram on the screen`)
+      const linkAtOnce = await page.evaluate(() => {
+        window.dispatchEvent(new Event("beforeprint"))
+        return getComputedStyle(document.querySelector("footer a, .breadcrumb-container a")).color
+      })
+      await theComputerSays(page, "light", "print")
+      const paper = await page.evaluate(LOOK)
+      if (paper.shown !== "light") problems.push(`${what}: it prints ${paper.shown}`)
+      if (paper.turned > 0) problems.push(`${what}: its diagram is drawn again while it prints`)
+      else {
+        const words = await page.evaluate(`${DIAGRAM_WORDS}(document)`)
+        if (words.words === 0 || words.contrast < 4.5) problems.push(`${what}: a diagram's words are only ${words.contrast} to 1 from their box`)
+        const onPaper = await page.evaluate(seen)
+        if (onPaper.drawings !== 1) problems.push(`${what}: ${onPaper.drawings} drawings of one diagram on paper`)
+        if (onPaper.box !== light[name].box) problems.push(`${what}: its diagram's boxes are ${onPaper.box} on paper, not the light page's ${light[name].box}`)
+      }
+      if (linkAtOnce !== light[name].link) problems.push(`${what}: a link is still ${linkAtOnce} as it prints, not the light page's ${light[name].link}`)
+      if (told === "after") await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+      await theComputerSays(page, "dark", null)
+      if (told === "before") await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+      const now = await page.evaluate(LOOK)
+      if (now.shown !== was.shown) problems.push(`${what}: it is ${now.shown} after the print`)
+      if (now.kept !== was.kept) problems.push(`${what}: ${now.kept} is kept as the visitor's choice after the print`)
+    }
+    // A diagram first drawn in the middle of a print: drawn light, and drawn again
+    // for the dark page afterwards.
+    await open("Diagrams", "dark")
+    const box = () => getComputedStyle(document.querySelector("article code.mermaid > svg g.node rect")).fill
+    const dark = await page.evaluate(box)
+    await untilTheIndexHasArrived(page, record)
+    let release
+    const released = new Promise((resolve) => { release = resolve })
+    const held = async (route) => { await released; await route.continue() }
+    await page.route("**/static/mermaid/mermaid.min.js", held)
+    try {
+      await page.goto(pageUrl(base, "Diagrams"), { waitUntil: "commit", timeout: 60000 })
+      if (!(await waitInPage(page, () => document.querySelector('script[src*="mermaid.min.js"]') !== null && document.querySelector(".center pre > code.mermaid") !== null, 30000))) return { fail: "the Diagrams page never asked for the diagram engine" }
+      await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
+      release()
+      if (!(await waitInPage(page, drawn, 30000))) return { fail: "no diagram drawn in the middle of a print, so the row would prove nothing" }
+      if ((await page.evaluate(box)) === dark) problems.push("a diagram first drawn in the middle of a print is drawn dark")
+      await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+      await theComputerSays(page, "dark", null)
+      const again = (wanted) => { const shape = document.querySelector("article code.mermaid > svg g.node rect"); return shape !== null && getComputedStyle(shape).fill === wanted }
+      if (!(await waitInPage(page, again, 10000, dark))) problems.push("a diagram first drawn in the middle of a print stays light on the dark page")
+    } finally {
+      release()
+      await page.unroute("**/static/mermaid/mermaid.min.js", held, { behavior: "wait" })
+    }
+    // A change of the computer's own look is still followed, also after a print.
+    for (const look of ["light", "dark"]) {
+      await theComputerSays(page, look, null)
+      const followed = await page.evaluate(LOOK)
+      if (followed.shown !== look || followed.kept !== look) problems.push(`the computer's own change to ${look} is not followed`)
+    }
+  } finally {
+    // The page as the rows after this one expect it.
+    await theComputerSays(page, "light", null)
+    await open("Handout", null)
+  }
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: "on a dark computer a page prints light without drawing its diagram again, and is afterwards as the visitor left it; the computer's own change is still followed" }
+}
+
+// Every kind of diagram, in both looks and on paper (#1261, #1272). What is behind
+// a word is a shape of its own, drawn anywhere before it, so pictures are read: the
+// page, and the page again without the diagrams' words.
+const EVERY_DRAWN = () => {
+  const diagrams = Array.from(document.querySelectorAll("article code.mermaid"))
+  return diagrams.length > 0 && diagrams.every((diagram) => diagram.querySelector(":scope > svg") !== null && !diagram.hasAttribute("data-diagram-drawing"))
+}
+const DIAGRAM_PICTURE = { fullPage: true, scale: "css", animations: "disabled", timeout: 30000 }
+async function wordsOfDiagrams(page) {
+  const words = await page.evaluate(() => {
+    const found = []
+    for (const drawing of document.querySelectorAll("article pre:has(> code.mermaid) > code > svg")) {
+      const walker = document.createTreeWalker(drawing, NodeFilter.SHOW_TEXT)
+      while (walker.nextNode()) {
+        const node = walker.currentNode
+        if (node.textContent.trim() === "" || node.parentElement.closest("style, title, desc, defs")) continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const box = range.getBoundingClientRect()
+        if (box.width < 1 || box.height < 1) continue
+        found.push({ kind: drawing.getAttribute("aria-roledescription"), text: node.textContent.trim(), left: box.left + scrollX, top: box.top + scrollY, right: box.right + scrollX, bottom: box.bottom + scrollY })
+      }
+    }
+    return found
+  })
+  const picture = readPng(await page.screenshot(DIAGRAM_PICTURE))
+  await page.evaluate(() => {
+    const away = document.createElement("style")
+    away.id = "plantoir-rendered-no-words"
+    // The ink alone: a word on an arrow has its patch of colour on the same element.
+    away.textContent = "html:not(#a):not(#b) article pre > code svg :is(text, tspan) { fill: transparent !important; stroke: transparent !important } html:not(#a):not(#b) article pre > code svg foreignObject * { color: transparent !important }"
+    document.head.append(away)
+    // A colour written on the word itself outranks any sheet.
+    window.__plantoirRenderedInk = Array.from(document.querySelectorAll('article pre > code svg :is(text, tspan, foreignObject *)[style*="important"]')).map((word) => [word, word.getAttribute("style")])
+    for (const [word] of window.__plantoirRenderedInk) for (const ink of ["fill", "color"]) word.style.removeProperty(ink)
+  })
+  const without = readPng(await page.screenshot(DIAGRAM_PICTURE))
+  await page.evaluate(() => {
+    document.getElementById("plantoir-rendered-no-words").remove()
+    for (const [word, style] of window.__plantoirRenderedInk) word.setAttribute("style", style)
+  })
+  const kinds = new Set(words.map((one) => one.kind)).size
+  const unread = words.map((one) => ({ ...one, apart: inkFromBehind(picture, without, one) })).filter((one) => one.apart < 4.5)
+  const said = unread.map((one) => `${one.kind} "${one.text}" ${one.apart.toFixed(1)}`).join(", ")
+  return { words: words.length, kinds, unread: unread.length, said, picture }
+}
+
+ROW_CHECKS["diagram words"] = async ({ page }) => {
+  const problems = []
+  let seen
+  try {
+    // Turned dark, and light again while the diagrams are being drawn.
+    await theComputerSays(page, "light", null)
+    if (!(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: "not every diagram is drawn on a light page" }
+    await page.evaluate(() => {
+      const turnTo = (theme) => {
+        document.documentElement.setAttribute("saved-theme", theme)
+        document.dispatchEvent(new CustomEvent("themechange", { detail: { theme } }))
+      }
+      const run = window.mermaid.run
+      window.mermaid.run = async (options) => {
+        window.mermaid.run = run
+        await run.call(window.mermaid, options)
+        turnTo("light")
+      }
+      turnTo("dark")
+    })
+    if (!(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: "not every diagram is drawn after the look changed twice" }
+    const left = await page.evaluate(() => document.querySelectorAll(".plantoir-diagram-for-paper").length)
+    if (left > 0) problems.push(`a light page has ${left} diagrams twice, one of them for a dark page's paper`)
+    for (const look of ["light", "dark"]) {
+      await theComputerSays(page, look, null)
+      const turned = await waitInPage(page, (wanted) => document.documentElement.getAttribute("saved-theme") === wanted, 10000, look)
+      if (!turned || !(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: `not every diagram is drawn on a ${look} page` }
+      seen = await wordsOfDiagrams(page)
+      if (seen.kinds < 18) return { fail: `words in only ${seen.kinds} kinds of diagram on a ${look} page, so the row would prove nothing` }
+      if (seen.unread > 0) problems.push(`on a ${look} page ${seen.unread} of ${seen.words} words of a diagram cannot be read: ${seen.said}`)
+      // A name two drawings share: one takes the other's arrowheads.
+      const shared = await page.evaluate(() => {
+        const first = new Map()
+        const twice = new Set()
+        for (const drawing of document.querySelectorAll("article pre:has(> code.mermaid) > code > svg")) {
+          for (const named of [drawing, ...drawing.querySelectorAll("[id]")]) {
+            if (first.has(named.id) && first.get(named.id) !== drawing) twice.add(named.id)
+            first.set(named.id, drawing)
+          }
+        }
+        return [...twice]
+      })
+      const unnamed = await page.evaluate(() => {
+        const wanted = Array.from(document.querySelectorAll("article pre > code > svg[aria-labelledby]"))
+        const lost = wanted.filter((drawing) => [drawing.getAttribute("aria-labelledby"), drawing.getAttribute("aria-describedby")].some((name) => name === null || !drawing.contains(document.getElementById(name))))
+        return { wanted: wanted.length, lost: lost.length }
+      })
+      if (unnamed.wanted === 0) return { fail: "no diagram on the page has a title and a description for a screen reader, so the row would prove nothing" }
+      if (unnamed.lost > 0) problems.push(`on a ${look} page a diagram's title or description for a screen reader is lost`)
+      if (shared.length > 0) problems.push(`on a ${look} page two drawings share the name ${shared.slice(0, 3).join(", ")}`)
+    }
+  } finally {
+    await theComputerSays(page, "light", null)
+    await waitInPage(page, EVERY_DRAWN, 30000)
+  }
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: `on a light page and a dark one, all ${seen.words} words of ${seen.kinds} kinds of diagram can be read` }
+}
+
+// The colours each drawing was made with, a dark page's drawings for the paper among
+// them; not the last diagram's, which has a theme line of its own in the second round.
+const COLOURS_BUT_THE_LAST = () => {
+  const last = Array.from(document.querySelectorAll("article pre > code.mermaid")).at(-1).parentElement
+  return Array.from(document.querySelectorAll("article pre > code > svg"))
+    .filter((drawing) => !last.contains(drawing))
+    .map((drawing) => ({ kind: drawing.getAttribute("aria-roledescription"), colours: (drawing.querySelector("style")?.textContent ?? "").replaceAll(drawing.id, "") }))
+}
+// What a diagram tells apart by colour (#1272): lib/diagram_colours.mjs.
+const TOLD_APART_ON_THE_PAGE = { gantt: 4, gitGraph: 3, xychart: 3, timeline: 6, mindmap: 3, journey: 2, pie: 4 }
+ROW_CHECKS["diagram colours"] = async ({ page }) => {
+  const problems = []
+  let judged = 0
+  const turnTo = async (look) => {
+    await theComputerSays(page, look, null)
+    return (await waitInPage(page, (wanted) => document.documentElement.getAttribute("saved-theme") === wanted, 10000, look)) && (await waitInPage(page, EVERY_DRAWN, 30000))
+  }
+  const ordinary = {}
+  try {
+    for (const look of ["light", "dark"]) {
+      if (!(await turnTo(look))) return { fail: `not every diagram is drawn on a ${look} page` }
+      const found = await page.evaluate(COLOURS_TOLD_APART)
+      for (const [kind, wanted] of Object.entries(TOLD_APART_ON_THE_PAGE)) {
+        const most = Math.max(0, ...found.filter((one) => one.kind === kind).map((one) => one.colours.length))
+        if (most < wanted) return { fail: `only ${most} of ${wanted} colours found in a ${kind} on a ${look} page, so the row would prove nothing` }
+      }
+      const { alike, pairs } = tooAlike(found)
+      judged = pairs
+      if (alike.length > 0) problems.push(`on a ${look} page ${alike.map((one) => one.said).join(", ")}`)
+      ordinary[look] = await page.evaluate(COLOURS_BUT_THE_LAST)
+      if (ordinary[look].length < 18 || ordinary[look].some((one) => one.colours === "")) return { fail: `the colours of only ${ordinary[look].length} drawings found on a ${look} page, so the row would prove nothing` }
+    }
+    // A theme line a teacher pasted with the last diagram is that diagram's alone.
+    await page.evaluate(() => {
+      const run = window.mermaid.run
+      window.__plantoirRenderedRun = run
+      window.__plantoirRenderedThemed = 0
+      window.mermaid.run = (options) => {
+        const last = Array.from(document.querySelectorAll("article pre > code.mermaid")).at(-1)
+        if (Array.from(options.nodes).includes(last)) {
+          last.textContent = `%%{init: {"theme": "forest"}}%%\n${last.textContent}`
+          window.__plantoirRenderedThemed += 1
+        }
+        return run.call(window.mermaid, options)
+      }
+    })
+    for (const look of ["light", "dark", "light"]) {
+      if (!(await turnTo(look))) return { fail: `not every diagram is drawn on a ${look} page whose last one has a theme line` }
+      const now = await page.evaluate(COLOURS_BUT_THE_LAST)
+      const other = ordinary[look].filter((one, index) => one.colours !== now[index]?.colours).map((one) => one.kind)
+      if (now.length !== ordinary[look].length || other.length > 0) problems.push(`on a ${look} page the last diagram's theme line changes ${other.length} of ${ordinary[look].length} other drawings: ${[...new Set(other)].join(", ")}`)
+    }
+    if ((await page.evaluate(() => window.__plantoirRenderedThemed)) < 4) return { fail: "the last diagram was not drawn with its theme line, so the row would prove nothing" }
+  } finally {
+    await page.evaluate(() => {
+      if (window.__plantoirRenderedRun) window.mermaid.run = window.__plantoirRenderedRun
+    })
+    // Drawn once more without the theme line, for the rows after this one.
+    await turnTo("dark")
+    await theComputerSays(page, "light", null)
+    await waitInPage(page, EVERY_DRAWN, 30000)
+  }
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: `on a light page and a dark one, all ${judged} pairs of colours that ${Object.keys(TOLD_APART_ON_THE_PAGE).length} kinds of diagram tell things apart by can be told apart, and a theme line in one diagram changes no other` }
+}
+
+// Two pages drawing at once (#1261): a visitor follows a link before the diagram
+// engine has come, or while a page's diagrams are being drawn. Mermaid has one
+// setting of its colours for the whole visit.
+ROW_CHECKS["diagrams by link"] = async ({ page, record, base }) => {
+  const COLOURS = () => Array.from(document.querySelectorAll("article pre > .plantoir-diagram-for-paper > svg")).map((drawing) => (drawing.querySelector("style")?.textContent ?? "").replaceAll(drawing.id, ""))
+  const engine = /static\/mermaid\/mermaid\.min\.js/
+  let letGo
+  const held = new Promise((resolve) => { letGo = resolve })
+  const hold = async (route) => {
+    await held
+    await route.continue()
+  }
+  try {
+    await untilTheIndexHasArrived(page, record)
+    await theComputerSays(page, "dark", null)
+    await page.goto(pageUrl(base, "Every Diagram"), { waitUntil: "load", timeout: 60000 })
+    if (!(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: "not every diagram is drawn on a dark page" }
+    const wanted = await page.evaluate(COLOURS)
+    if (wanted.length < 18) return { fail: `only ${wanted.length} light drawings for the paper on a dark page, so the row would prove nothing` }
+    await untilTheIndexHasArrived(page, record)
+    await page.route(engine, hold)
+    await page.goto(pageUrl(base, "Diagrams"), { waitUntil: "domcontentloaded", timeout: 60000 })
+    if (!(await waitInPage(page, () => document.querySelector('script[src*="mermaid.min.js"]') !== null, 30000))) return { fail: "the Diagrams page never asked for the diagram engine" }
+    await untilTheIndexHasArrived(page, record)
+    await page.evaluate(() => { window.__plantoirRenderedByLink = true })
+    await pressALinkTo(page, pageUrl(base, "Every Diagram"))
+    if (!(await waitInPage(page, () => document.querySelectorAll("article code.mermaid").length > 18, 30000))) return { fail: "the link did not reach the Every Diagram page" }
+    if (!(await page.evaluate(() => window.__plantoirRenderedByLink === true && window.mermaid === undefined))) return { fail: "a new document, or the engine is here already, so the row would prove nothing" }
+    letGo()
+    if (!(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: "not every diagram is drawn on a page reached by a link" }
+    const seen = await page.evaluate(COLOURS)
+    const other = wanted.filter((colours, index) => colours !== seen[index]).length
+    if (other > 0) return { fail: `${other} of ${wanted.length} diagrams on a page reached by a link are not light for the paper` }
+    // And while the first page's are being drawn: its first drawing is held until
+    // the next page has asked for its own.
+    await untilTheIndexHasArrived(page, record)
+    await page.goto(pageUrl(base, "Diagrams"), { waitUntil: "load", timeout: 60000 })
+    if (!(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: "no diagram drawn on the Diagrams page" }
+    await untilTheIndexHasArrived(page, record)
+    await page.evaluate(() => {
+      const run = window.mermaid.run.bind(window.mermaid)
+      let held = new Promise((resolve) => {
+        new MutationObserver((_, watching) => {
+          if (document.querySelectorAll("article code.mermaid[data-diagram-drawing]").length < 18) return
+          watching.disconnect()
+          window.__plantoirRenderedBoth = true
+          resolve()
+        }).observe(document, { subtree: true, childList: true, attributes: true })
+      })
+      window.mermaid.run = async (options) => {
+        const waited = held
+        held = null
+        await waited
+        return run(options)
+      }
+      void window.plantoirDrawDiagrams(Array.from(document.querySelectorAll("article code.mermaid")))
+    })
+    await pressALinkTo(page, pageUrl(base, "Every Diagram"))
+    const both = await waitInPage(page, () => window.__plantoirRenderedBoth === true, 30000)
+    if (!both) return { fail: "the next page never asked for its diagrams while the first page's were being drawn" }
+    if (!(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: "not every diagram is drawn on a page reached while another page's were being drawn" }
+    const late = await page.evaluate(COLOURS)
+    const mixed = wanted.filter((colours, index) => colours !== late[index]).length
+    if (mixed > 0) return { fail: `${mixed} of ${wanted.length} diagrams on a page reached while another page's were being drawn are not light for the paper` }
+    return { ok: `by a link followed before the diagram engine is here, and while the first page's are being drawn, all ${wanted.length} diagrams of a dark page have their light drawing for the paper` }
+  } finally {
+    letGo()
+    await page.unroute(engine, hold, { behavior: "wait" })
+    await theComputerSays(page, "light", null)
+    await untilTheIndexHasArrived(page, record)
+    await page.goto(pageUrl(base, "Every Diagram"), { waitUntil: "load", timeout: 60000 })
+    await waitInPage(page, EVERY_DRAWN, 30000)
+  }
+}
+
+ROW_CHECKS["diagrams on paper"] = async ({ page }) => {
+  const problems = []
+  const papers = []
+  let seen
+  try {
+    for (const look of ["light", "dark"]) {
+      await theComputerSays(page, look, null)
+      const turned = await waitInPage(page, (wanted) => document.documentElement.getAttribute("saved-theme") === wanted, 10000, look)
+      if (!turned || !(await waitInPage(page, EVERY_DRAWN, 30000))) return { fail: `not every diagram is drawn on a ${look} page` }
+      await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
+      await theComputerSays(page, "light", "print")
+      seen = await wordsOfDiagrams(page)
+      papers.push(seen.picture)
+      if (seen.kinds < 18) problems.push(`words in only ${seen.kinds} kinds of diagram on paper from a ${look} page`)
+      if (seen.unread > 0) problems.push(`on paper from a ${look} page ${seen.unread} of ${seen.words} words of a diagram cannot be read: ${seen.said}`)
+      const corner = Array.from(seen.picture.pixels.slice(0, 3)).join(", ")
+      if (corner !== "255, 255, 255") problems.push(`the paper from a ${look} page is ${corner}, not white`)
+      await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+      await theComputerSays(page, look, null)
+    }
+  } finally {
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+    await theComputerSays(page, "light", null)
+    await waitInPage(page, EVERY_DRAWN, 30000)
+  }
+  const [light, dark] = papers
+  if (light.width !== dark.width || light.height !== dark.height) problems.push(`the paper from a dark page is ${dark.width} by ${dark.height}, from a light one ${light.width} by ${light.height}`)
+  else {
+    // WebKit sets a hairline a part of a dot aside now and then: 24 dots at most, and
+    // one word is more than 200.
+    let other = 0
+    for (let at = 0; at < light.pixels.length; at += light.channels) if ([0, 1, 2].some((part) => Math.abs(light.pixels[at + part] - dark.pixels[at + part]) > 48)) other += 1
+    if (other > 100) problems.push(`the paper from a dark page is not the light page's: ${other} dots are another colour`)
+  }
+  if (problems.length > 0) return { fail: problems.join("; ") }
+  return { ok: `from a dark page the same white paper as from a light one, and all ${seen.words} words of ${seen.kinds} kinds of diagram can be read on it` }
 }
 
 // What a printable page is set in on paper, by the browser's own Print (#577).
@@ -2361,12 +2759,11 @@ async function handoutWordsByLink(page, record, base) {
   await handoutByLink(page, record, base, "Diagrams")
   let missing = await theFacesCome(page)
   if (missing.length > 0) return { fail: `by a link from a page with a diagram, a face the paper needs never came: ${missing.join(", ")}` }
-  const address = pageUrl(base, "Handout").split("/").pop()
   const noDiagram = async (route) => {
     const answer = await route.fetch()
     await route.fulfill({ response: answer, body: (await answer.text()).replaceAll(/<code class="[^"]*mermaid[^"]*"/g, "<code") })
   }
-  const handout = (url) => url.pathname.split("/").pop().replace(/\.html$/, "") === address.replace(/\.html$/, "")
+  const handout = (url) => isThePage(url, pageUrl(base, "Handout"))
   await page.route(handout, noDiagram)
   try {
     await handoutByLink(page, record, base, "Wrapped Text")
@@ -3022,7 +3419,7 @@ async function runPage(browser, engine, base, pageName, rows, fullQuiet = true) 
     try {
       page = await openPage(context, record, pageUrl(base, pageName))
     } catch (error) {
-      for (const row of pageRows) outcomes.push({ row: row.name, state: "FAIL", detail: `the ${pageName} page did not load: ${String(error.message ?? error).split("\n")[0]}` })
+      for (const row of pageRows) outcomes.push({ row: row.name, state: "FAIL", detail: `the ${pageName} page did not load: ${whyItFailed(error)}` })
       return outcomes
     }
     for (const row of pageRows) {
@@ -3035,7 +3432,7 @@ async function runPage(browser, engine, base, pageName, rows, fullQuiet = true) 
           pause(180000).then(() => ({ fail: "no answer within 3 minutes" })),
         ])
       } catch (error) {
-        outcome = { fail: String(error.message ?? error).split("\n")[0] }
+        outcome = { fail: whyItFailed(error) }
       }
       const one = toOutcome(row.name, outcome)
       // Never silent: a wait for the page's index that reached its ceiling
@@ -3060,7 +3457,7 @@ async function runPage(browser, engine, base, pageName, rows, fullQuiet = true) 
         try {
           outcome = await judgeFonts(page)
         } catch (error) {
-          outcome = { fail: String(error.message ?? error).split("\n")[0] }
+          outcome = { fail: whyItFailed(error) }
         }
       } else if (row.name === "clean page") outcome = judgeClean(record, refusals)
       else if (row.name === "own host") outcome = judgeOwnHost(record, new URL(base).host, pageName)
@@ -3074,7 +3471,7 @@ async function runPage(browser, engine, base, pageName, rows, fullQuiet = true) 
     try {
       outcome = await coldVisit(browser, base)
     } catch (error) {
-      outcome = { fail: String(error.message ?? error).split("\n")[0] }
+      outcome = { fail: whyItFailed(error) }
     }
     outcomes.push(toOutcome("cold visit", outcome))
   }
@@ -3350,7 +3747,7 @@ async function redRun(engines) {
           const problems = []
           if (!target) problems.push(`${sabotage.aims} did not run`)
           else if (target.state !== "FAIL") problems.push(`${sabotage.aims} ${target.state === "OK" ? "PASSED" : "was " + target.state} on its sabotage (${target.detail})`)
-          else if (!target.detail.includes(sabotage.reason)) problems.push(`${sabotage.aims} failed, but not for its own reason (wanted "${sabotage.reason}", it said: ${target.detail})`)
+          else if (!saidByTheRow(target.detail).includes(sabotage.reason)) problems.push(`${sabotage.aims} failed, but not for its own reason (wanted "${sabotage.reason}", it said: ${target.detail})`)
           problems.push(...mustRedProblems(sabotage, outcomes))
           const others = []
           for (const one of outcomes) {
@@ -3366,7 +3763,7 @@ async function redRun(engines) {
           else say("OK", `sabotage ${sabotage.name}`, name, `${sabotage.aims} failed for its own reason: ${target.detail}${others.length ? `; ${others.join(", ")} still passed` : ""} (${took} s)`)
         }))
       } catch (error) {
-        say("FAIL", `sabotage ${sabotage.name}`, null, `could not be run: ${String(error.message ?? error).split("\n")[0]}`)
+        say("FAIL", `sabotage ${sabotage.name}`, null, `could not be run: ${whyItFailed(error)}`)
       } finally {
         await server?.close()
         rmSync(copy, { recursive: true, force: true })
@@ -3418,7 +3815,7 @@ if (Object.values(engines).some((engine) => engine !== null)) {
   try {
     timing = options.expectRed ? await redRun(engines) : await plainRun(engines)
   } catch (error) {
-    say("FAIL", "the check", null, String(error.message ?? error).split("\n")[0])
+    say("FAIL", "the check", null, whyItFailed(error))
   }
 }
 const failed = results.some((one) => one.state === "FAIL")

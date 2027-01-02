@@ -1592,7 +1592,12 @@ and the Netlify-refused pair — that last only because the old probe relied on
 Windows PowerShell 5.1 THROWS on a 4xx, and a refusal is read from the body.
 Redirects are not followed (`AllowAutoRedirect = $false`), so a portal's 302
 is heard as itself; the timeout is 20 s, as curl's `--max-time`; the token
-goes in the Authorization header only. The handler uses the system proxy, as
+goes in the Authorization header only. The request carries
+`User-Agent: Plantoir`: `HttpClient` sends none unless told to, where curl names
+itself, and GitHub answers a request without one 403, "Request forbidden by
+administrative rules", whatever its token. That is `unheard`, so until #669's
+mend every GitHub Pages deploy from Windows stopped there (measured on the PC,
+2027-01-01). The handler uses the system proxy, as
 `Invoke-WebRequest` does; a proxy that wants its own sign-in answers 407,
 which is `unheard` and keeps the token — reasoned, NOT measured, because
 there is no such proxy here. Matching is case-sensitive (`[regex]::IsMatch`,
@@ -1623,7 +1628,8 @@ a real tab reads the same in both. `windows-app/test_launcher_rules.ps1`
 runs every case through `Get-TokenCheckAnswer` with the patterns
 `deploy.ps1` carries (and checks they are the contract's), runs
 `Invoke-TokenCheck` against a listener on 127.0.0.1 (a 401 body read, a 302
-not followed, the Bearer header sent) and a closed port, and runs the real
+not followed, the Bearer header and the program's name sent, and a stand-in for
+GitHub that judges no token without the name) and a closed port, and runs the real
 `deploy.ps1` with its credential functions stubbed and its check pointed at a
 closed port: the token is kept, the two lines are said, exit 1. The app's
 `FailureExplainer` lifts all four cases (`TokenRefusedMarker`,
@@ -1773,7 +1779,7 @@ with a real token):
 |---|---|---|
 | Cloudflare | `GET /user/tokens/verify` → `result` | `status`: `active`, `disabled` or `expired`; `expires_on`: optional date-time ([developers.cloudflare.com/api/resources/user/subresources/tokens/methods/verify](https://developers.cloudflare.com/api/resources/user/subresources/tokens/methods/verify/)) |
 | Netlify | `GET /api/v1/user` | the account (id, email, site count…), nothing about the token; no documented endpoint returns a personal access token's expiry ([open-api.netlify.com](https://open-api.netlify.com/)) |
-| GitHub | | #669's to measure with a real token first (the first ruling); not in this piece |
+| GitHub | any answer, `GET /user` included | the header `github-authentication-token-expiration: 2027-01-09 00:30:58 UTC` (seen with a real token, 1 January 2027, #669's trial); absent for a token with no end date |
 
 To be measured by the director with a test token: the instant Cloudflare
 stores for an end date picked in its dashboard's TTL field (midnight UTC or
@@ -1781,6 +1787,21 @@ the teacher's local midnight), whether verify ever answers `success: true`
 with `status: expired`, and what `GET /accounts/{id}/pages/projects` answers
 for an account the token does not name (403 or 404; both are read as
 `tokenCannotUseAccount` only when the body is Cloudflare's refusal).
+
+**GitHub's account check says nothing of what the token may do (#1275).** A
+token made with "Public repositories", or without the link's permissions, signs
+in, so Settings said "Connected to GitHub." and the teacher learned of it when
+a deploy stopped. A **save** now also sends `POST /user/repos` with `{}`: a
+request for a repository with no name, which GitHub cannot make, so nothing
+can change. GitHub's own `403 "Resource not accessible by personal access
+token"` is `tokenCannotDoThis` and the token is not saved; every other answer,
+the 422 for the missing name included, says nothing of the token and the save
+goes on. Asked at a save only: a status check sends nothing that could be read
+as a change, and a token pasted at a deploy's own question is judged by that
+deploy moments later. GitHub documents the words
+([docs.github.com, "Resource not accessible"](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api));
+that it judges the permission BEFORE the missing name is not measured with a
+real token. Were it the other way round, a weak token would be saved as before.
 
 **The end date is an instant, shown as a local date.** The launcher keeps
 `expires_on` exactly as written when it is an ISO 8601 date and time with
@@ -1795,7 +1816,9 @@ standalone build of the Swift rule against the contract, in the scratchpad's
 fails "exactly 30 days"; the calendar left in UTC fails 11).
 
 **The Deploy screen warns from a remembered date (review MUST 2).** A
-deploy to Cloudflare prints `PLANTOIR_TOKEN_ENDS: cloudflare <date>` (or
+deploy to Cloudflare, or to GitHub since #1275 (`github` in the line, its date
+from `github_token_check`, kept as `githubTokenEndsOn`; everything below is the
+same), prints `PLANTOIR_TOKEN_ENDS: cloudflare <date>` (or
 `none`) after its token check is accepted. It costs no request of its own
 (review M4): the saved token's check asks `token_check_answer` with
 `TOKEN_CHECK_SAYS_THE_END=true`, which answers `accepted <date>` (or
@@ -3025,6 +3048,11 @@ address without its slash is redirected. The rule and its cases are
   (`addressesInData`). The rest may be a teacher's words: a quiz whose right
   answer is `..` must still mark `..` right. The check over the built site
   fails when any other value moved, and when one not named leads into `static/`.
+- **A page's own styles hold addresses too** (#1276, `addressesInStyles`). A page
+  that hands out its own PDF (`print_pdf`) declares its paper typefaces in a
+  `<style>` of its own, and a teacher may write `style="...url(...)"`. Each
+  `url(...)` that names a file of the site is written again. Without it such a
+  page printed in another typeface, with no word said.
 - **The site's scripts make addresses too** (sidebar, search and its previews,
   My Progress, and the site's root for quizzes, tasks, runnable code, KaTeX,
   diagrams and drawings). The folder's copy of `postscript.js` is edited. An
@@ -5770,6 +5798,79 @@ empty throwaway folder unless a test names one, and `LaunchControl.run` refuses
 there whether or not the override is set (`documentation/09-mac-app.md`, the
 #240 passage). `momentBeingReplaced`'s own guard stays, as the second of two.
 
+## One job with macOS for every scheduled deploy (#1062)
+
+Added 2027-01-01, ruling 357.1. **Nothing here applies on Windows.** Sections
+of this page written before it speak of a launchd job per section; read them
+with this one.
+
+**Why.** macOS shows an "App Background Activity" banner the first time it
+meets a job, and forgets a job whose file is gone at the next restart. Each
+deploy used to be a job of its own that deleted its file as it ran, so the
+banner came back. Measured in guests on 15.7.7, 26.6.2 and 27.2 (2027-01-01):
+one file that stays, rewritten with other dates or with none, gave one banner
+through changes and restarts. `AssociatedBundleIdentifiers` makes the banner
+and the row in System Settings say "Plantoir" instead of the developer's name.
+
+**The two kinds of file.**
+
+| File | What it is |
+|---|---|
+| `~/Library/LaunchAgents/ca.russellgordon.Plantoir.scheduled-deploys.plist` | The one job. Made at the first scheduled deploy, never at launch, never deleted. Holds the dates of what waits; an empty list when nothing does. |
+| `~/Library/Application Support/Plantoir/scheduled/waiting/<label>.plist` | One waiting deploy, written exactly as its own job was before. macOS never reads this folder. The clock, the card, Cancel, the sweep and Undo do. |
+
+`ScheduledDeployJob` is the whole of it. `LaunchControl` keeps its two calls
+(`bootstrap`, `bootOut`), which now mean "this one waits" and "this one no
+longer does"; both end in `bringUpToDate`, which rewrites the dates and gives
+the job to macOS again. When macOS refuses, the job goes back as it was, so the
+other sections keep their deploys.
+
+**When a date comes**, macOS starts `Plantoir --look-after-scheduled-deploys`.
+It reads the notes and starts a run for each deploy that is due: the same
+`--run-scheduled-deploy` process as before, side by side.
+
+- **It stays until they end.** macOS lets a run read a protected working folder
+  through the program it started. And launchd starts nothing for a job that is
+  already working, so a deploy whose time comes meanwhile is started from here.
+- **A change made while it works only rewrites the file**: taking the job out of
+  launchd would end it. As it ends it leaves `--settle-scheduled-deploys`, which
+  waits for the job's lock (held until its process ends) and gives macOS the
+  dates as they then stand.
+- **When macOS will not take the job back**, it is asked again at once. Refused
+  twice, each deploy left out gets a "scheduled deploy could not be set" line on
+  the trail, and Plantoir asks again when it next opens a folder
+  (`one-job.refused`); one whose time came meanwhile is then run late.
+- **What is due**: its time has come by the clock on the wall (so a Mac in
+  another time zone runs it at that time there, as launchd does), it has not
+  been started (`<label>.started`), and Plantoir had given macOS the job by
+  then (`PLANTOIR_JOB_LOADED_SINCE`). Turned off in System Settings over the
+  time and on again, the job goes out with it when macOS next loads it, at the
+  next login at the latest, unless a deploy was set or changed while it was
+  off: then it counts as missed.
+- **One missed while the Mac was off, or nobody was logged in, goes out at the
+  next login** (ruling 367.2, `scheduledDeployCancellation.missedOnTheMac`).
+  launchd never runs such a date by itself. The file that stays says
+  `RunAtLoad`, so macOS loading it at the login is what starts the job, with
+  Plantoir open or not. While Plantoir gives the job to macOS itself the file
+  says the opposite, and is put back at once: launchd keeps what it read, so
+  setting or changing a deploy starts nothing. REJECTED: `RunAtLoad` in both,
+  which starts the job at every change, and again each time the helper settles
+  it; and asking macOS's login record, which says when but starts nothing.
+- **A login with nothing to send leaves no helper**, or macOS would be given the
+  job again at every login.
+- **One that is too late by the login** is started too: its run cancels it and
+  tells the teacher. Plantoir may be open first, so the sweep at folder open
+  tells them as well, with the same record and notification.
+- Not tried with a real launchd or a Mac that was off when written: see #1062.
+- **Changing the job can swallow a start macOS was about to make** (a Mac waking
+  after the time), so after a change the job is kicked when something is due.
+- **Setting a section again, or cancelling it, while its run works** still ends
+  that run's process (#409): `endTheRun` finds it by its script.
+
+**Jobs set by 1.9 and before** are files of their own in `LaunchAgents`. They
+are found, shown, cancelled, swept, replaced and run under their own names, and
+not converted.
+
 ## A scheduled deploy that outlived its course
 
 Added 2026-09-20, [issue #236](https://github.com/russellgordon/plantoir/issues/236).
@@ -5782,7 +5883,7 @@ measurements.
 | | Fault | Reachable how |
 |---|---|---|
 | **A** | A job survives the removal of its course or section and fires once on its date, against whatever is in the folder by then. | The sidebar's **Remove**. |
-| **B** | A job that NEVER RAN — the Mac was off at the moment — stays on disk and comes due again a YEAR later, because `StartCalendarInterval` carries a month, a day, an hour and a minute and no year. | Any Mac that is off at half six. Independent of A. |
+| **B** | A job that NEVER RAN — the Mac was off at the moment — stays on disk and, until #1062, came due again a YEAR later, because `StartCalendarInterval` carries a month, a day, an hour and a minute and no year. | Any Mac that is off at half six. Independent of A. |
 
 Fault B is what makes A perennial rather than a one-off, which is why closing B
 is the load-bearing half.

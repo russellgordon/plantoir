@@ -32,12 +32,19 @@ struct PlantoirSettingsView: View {
 
     // MARK: - Stored properties
 
-    @AppStorage(SettingsPane.storageKey, store: PlantoirDefaults.shared)
-    var pane: String = SettingsPane.general.rawValue
+    @AppStorage var pane: String
 
     /// The screen the Settings window is on, and how tall a pane may be
     /// there (#997, D42).
     @State var placement: SettingsWindowPlacement = SettingsWindowPlacement()
+
+    // MARK: - Initializer
+
+    /// A test hands in a store of its own, so it never changes the pane the
+    /// installed Plantoir opens Settings on (#1270).
+    init(store: UserDefaults = PlantoirDefaults.shared) {
+        _pane = AppStorage(wrappedValue: SettingsPane.general.rawValue, SettingsPane.storageKey, store: store)
+    }
 
     // MARK: - Computed properties
 

@@ -1,8 +1,8 @@
 import Foundation
 
 /// A deploy set for later as an `external` target, `scheduledDeploy:<label>`
-/// (#899 U3b; #897 piece B, seam 2): the LaunchAgent's plist in
-/// `~/Library/LaunchAgents` (`ScheduledDeploy.plistURL(label:)`) and the
+/// (#899 U3b; #897 piece B, seam 2): the file it waits in
+/// (`ScheduledDeploy.plistURL(label:)`; macOS's one job reads it, #1062) and the
 /// wrapper script it runs (`ScheduledDeploy.scriptURL(label:)`). A rollover
 /// onto a new website removes the section's schedule as one op of its step;
 /// undoing that registers it again, but only while its moment is still
@@ -76,7 +76,7 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, Sendable {
             return .cannotTell
         }
         let plistData: Data
-        switch UndoItem.read(at: ScheduledDeploy.plistURL(label: label)) {
+        switch UndoItem.read(at: ScheduledDeploy.plistURLOnDisk(label: label)) {
         case .absent:
             return .notSet
         case .file(let data):
@@ -120,12 +120,11 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, Sendable {
         return writeSaying(target, value) != .notWritten
     }
 
-    /// Sets or removes the job. A job launchd refuses now whose plist cannot
-    /// be taken away again stays in LaunchAgents and loads at the next
-    /// login: neither set back (it will not run at its moment unless the
-    /// teacher logs out and in first) nor left apart (it will run), so it
-    /// has its own answer, `startsAtTheNextLogin` (the re-review of U3b's
-    /// fixes, LOW 2), and its own trail line, written only once the whole
+    /// Sets or removes the deploy. One macOS refuses now whose file cannot be
+    /// taken away again still waits (#1062: macOS does not read that file, the
+    /// one job does, and it reads it at the next login): neither set back nor
+    /// left apart, so it has its own answer, `startsAtTheNextLogin` (the
+    /// re-review of U3b's fixes, LOW 2), and its own trail line, written only once the whole
     /// swap has gone in (`noteItStartsAtTheNextLogin(_:)`, round four, LOW 4).
     func writeSaying(_ target: String, _ value: UndoJSON?) -> UndoExternalWrite {
         guard let label = UndoScheduledDeploys.label(of: target) else {
@@ -137,9 +136,11 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, Sendable {
             // The plist first: it is the one removal that can fail, and a
             // job whose plist is still there loads again at the next login,
             // so nothing else is touched until it has gone.
-            if FileManager.default.fileExists(atPath: plistURL.path) {
+            // Whichever file it has: this version's, or a released one's.
+            let onDisk: URL = ScheduledDeploy.plistURLOnDisk(label: label)
+            if FileManager.default.fileExists(atPath: onDisk.path) {
                 do {
-                    try FileManager.default.removeItem(at: plistURL)
+                    try FileManager.default.removeItem(at: onDisk)
                 } catch {
                     return .notWritten
                 }
@@ -157,7 +158,9 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, Sendable {
         // the newer one is booted out, once the new files are written and
         // just before the job is handed over. Nothing is loaded under a
         // label with no plist (a cancel, a removal), so nothing is asked.
-        let aJobMayBeLoaded: Bool = FileManager.default.fileExists(atPath: plistURL.path)
+        let aJobMayBeLoaded: Bool = FileManager.default.fileExists(
+            atPath: ScheduledDeploy.plistURLOnDisk(label: label).path
+        )
         do {
             if let script = files.script {
                 try FileManager.default.createDirectory(
@@ -186,13 +189,18 @@ nonisolated struct UndoScheduledDeploys: UndoExternalPlaces, Sendable {
         if aJobMayBeLoaded {
             runner.bootOut(label: label)
         }
+        // A released version's file under this name is replaced by the one
+        // just written (#1062), as writing over it did while both were one.
+        let ownJobURL: URL = ScheduledDeploy.ownJobURL(label: label)
+        if ownJobURL.path != plistURL.path {
+            try? FileManager.default.removeItem(at: ownJobURL)
+        }
         let refusal: String? = runner.bootstrap(plistURL: plistURL)
         if refusal != nil {
-            // launchd refused it now. If its plist cannot be taken away
-            // again, it stays in LaunchAgents and loads at the next login:
-            // never said to be left apart (it will run), never said to be
-            // back (it will not run at its moment unless the teacher logs
-            // out and in first). Its script stays with it.
+            // macOS refused it now. If its file cannot be taken away again,
+            // it still waits, and the one job reads it at the next login
+            // (#1062): never said to be left apart, never said to be
+            // back. Its script stays with it.
             // Its trail line waits for the whole swap (`noteItStartsAtTheNextLogin`).
             if (try? FileManager.default.removeItem(at: plistURL)) == nil
                 && FileManager.default.fileExists(atPath: plistURL.path) {

@@ -1934,8 +1934,8 @@ nonisolated protocol UndoExternalPlaces: Sendable {
     func canSet(_ target: String, _ value: UndoJSON?) -> Bool
     /// Sets the target as `write` does, and says how it went: written, not
     /// written, or written to start only at the next login (a deploy set
-    /// for later whose plist is back in LaunchAgents but which launchd
-    /// would not load now, and whose plist could not be taken away again:
+    /// for later whose file is written but which macOS would not take now,
+    /// and whose file could not be taken away again:
     /// the re-review of U3b's fixes, LOW 2). Every family but a deploy set
     /// for later answers from `write`.
     func writeSaying(_ target: String, _ value: UndoJSON?) -> UndoExternalWrite
@@ -2041,6 +2041,9 @@ nonisolated struct UndoAppPreferences: UndoExternalPlaces, Sendable {
 
     func write(_ target: String, _ value: UndoJSON?) -> Bool {
         guard let key = UndoAppPreferences.preferenceKey(target) else {
+            return false
+        }
+        if !PlantoirDefaults.mayChange(defaults) {
             return false
         }
         guard let value else {

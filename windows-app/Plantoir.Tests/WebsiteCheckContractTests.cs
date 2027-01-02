@@ -140,7 +140,7 @@ public class WebsiteCheckContractTests
                 Assert.True(Text(number, "means") == (outcome is { } said ? Named(said) : "askThePlayer"), number.ToJsonString() + " " + host);
             }
         foreach (var one in Cases(videos, "playerCases"))
-            Assert.True(Text(one, "outcome") == WebsiteCheckRules.VideoState(Text(one, "host")!, one["answered"]!.GetValue<int>(), Text(one, "status"),
+            Assert.True(Text(one, "outcome") == WebsiteCheckRules.VideoState(Text(one, "host")!, one["publicAnswered"]?.GetValue<int>(), one["answered"]!.GetValue<int>(), Text(one, "status"),
                                                                              one["video"]!.GetValue<bool>()), Text(one, "name"));
         foreach (var one in Cases(videos, "addressCases"))
             Assert.Equal(Text(one, "video"), WebsiteCheckRules.VideoAddress(Text(one, "player")!, Text(one, "host")!));
@@ -331,7 +331,11 @@ public class WebsiteCheckContractTests
         Assert.Equal("The picture may have been moved or renamed.", picture.LikelyCause);
 
         Assert.Equal("Python did not start on the website", Written(new WebsiteCheckItem("code", 1, "broken", Language: "python"), "a").Name);
-        Assert.Equal("A YouTube video did not load.", Written(new WebsiteCheckItem("video", 1, "broken", Host: "youtube"), "a").WhatWentWrong);
+
+        // Two videos on one page are told apart by their number (#1271).
+        var video = Written(new WebsiteCheckItem("video", 2, "broken", Host: "youtube"), "Unit 1/Welcome");
+        Assert.Equal("A YouTube video did not load.", video.WhatWentWrong);
+        Assert.Equal("Unit 1/Welcome, video 2", video.Place);
     }
 
     // ---- What the rows are handed on with -------------------------------------------------------

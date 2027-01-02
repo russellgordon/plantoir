@@ -22,7 +22,7 @@ final class UndoSettingsStepTests: XCTestCase {
 
     var suiteName: String = ""
 
-    var store: UserDefaults = UserDefaults.standard
+    var store: UserDefaults!
 
     var previousHook: (@Sendable (_ action: String, _ course: String, _ section: Int?, _ change: UndoUnrecordedChange, _ why: String) -> Void)?
 
@@ -33,15 +33,15 @@ final class UndoSettingsStepTests: XCTestCase {
         let unique: String = UUID().uuidString
         listFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("undo-settings-list-\(unique)", isDirectory: true)
-        suiteName = "UndoSettingsStepTests-\(unique)"
-        store = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        suiteName = TestDefaults.makeStoreName()
+        store = TestDefaults.open(.suite(name: suiteName))
         UndoJournalLocation.folderOverride = listFolder
     }
 
     override func tearDown() async throws {
         UndoJournalLocation.folderOverride = nil
         UndoTrailHook.couldNotRecordLine = previousHook
-        store.removePersistentDomain(forName: suiteName)
+        TestDefaults.removeStore(named: suiteName)
         try? FileManager.default.removeItem(at: listFolder)
     }
 
@@ -400,10 +400,12 @@ final class UndoSettingsStepTests: XCTestCase {
         settings.plansAccepted = 3
         settings.hasBeenToldAboutTheSetting = true
         settings.cloudflareTokenEndsOn = "2027-01-01T00:00:00Z"
+        settings.githubTokenEndsOn = "2027-02-01T00:00:00Z"
         XCTAssertEqual(try steps().count, 0)
         XCTAssertEqual(store.integer(forKey: AppSettings.plansAcceptedKey), 3, "still remembered")
         XCTAssertTrue(store.bool(forKey: AppSettings.toldAboutTheSettingKey))
         XCTAssertEqual(store.string(forKey: AppSettings.cloudflareTokenEndsOnKey), "2027-01-01T00:00:00Z")
+        XCTAssertEqual(store.string(forKey: AppSettings.githubTokenEndsOnKey), "2027-02-01T00:00:00Z")
     }
 
     /// Undo, then Redo: the store and `AppSettings` show the old value, then
@@ -451,7 +453,7 @@ final class UndoSettingsStepTests: XCTestCase {
         }
         XCTAssertEqual(keys, Set(AppSettings.keysThatAreSteps))
         XCTAssertEqual(AppSettings.keysThatAreSteps.count, 9)
-        for offList in [AppSettings.plansAcceptedKey, AppSettings.toldAboutTheSettingKey, AppSettings.cloudflareTokenEndsOnKey, TipsModel.seenKey, TipsModel.usedKey] {
+        for offList in [AppSettings.plansAcceptedKey, AppSettings.toldAboutTheSettingKey, AppSettings.cloudflareTokenEndsOnKey, AppSettings.githubTokenEndsOnKey, TipsModel.seenKey, TipsModel.usedKey] {
             XCTAssertFalse(keys.contains(offList), "\(offList) is never on the list")
         }
     }

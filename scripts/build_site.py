@@ -2301,6 +2301,57 @@ def _wire_served_case(script_ts: Path) -> None:
     script_ts.write_text(text, encoding="utf-8")
 
 
+# A print is not a change of the computer's own look (#1261). On a computer in
+# dark mode a browser tells the page the computer is light while it prints, and
+# dark again when it is done. Quartz took both for the computer changing: the
+# second was kept as the visitor's own choice, so a page they had switched to
+# light went dark after a print; and the first drew the diagrams again in the
+# middle of the print, where Chrome and Edge measure words wrongly (#577: cut
+# off) and a dark page's came out black under the rule that turns them to light.
+# What a dark page looks like on paper is print.inline.ts's (darkPageForPaper).
+PRINT_THEME_MARKER = "PLANTOIR-PRINT-THEME"
+_PRINT_THEME_EDITS = (
+    (
+        'document.addEventListener("nav", () => {\n  const switchTheme = () => {\n',
+        "// " + PRINT_THEME_MARKER + " (#1261): while it prints, a browser says a dark computer is light, and\n"
+        "// dark again afterwards: Safari before `afterprint`, Chrome and Edge after it.\n"
+        "const computerDark = window.matchMedia(\"(prefers-color-scheme: dark)\")\n"
+        "let computerIsDark = computerDark.matches\n"
+        "let printing = false\n"
+        "window.addEventListener(\"beforeprint\", () => {\n"
+        "  printing = true\n"
+        "})\n"
+        "window.addEventListener(\"afterprint\", () => {\n"
+        "  printing = false\n"
+        "})\n"
+        "\n"
+        'document.addEventListener("nav", () => {\n  const switchTheme = () => {\n',
+    ),
+    (
+        "  const themeChange = (e: MediaQueryListEvent) => {\n",
+        "  const themeChange = (e: MediaQueryListEvent) => {\n"
+        "    if (printing || computerDark.matches === computerIsDark) return\n"
+        "    computerIsDark = computerDark.matches\n",
+    ),
+)
+
+
+def _wire_print_theme(script_ts: Path) -> None:
+    """The site's dark-mode script (darkmode.inline.ts) tells a print from a
+    change of the computer's own look (#1261). Idempotent; both edits or
+    none: an anchor that has moved warns and leaves the file as it was."""
+    text = script_ts.read_text(encoding="utf-8")
+    if PRINT_THEME_MARKER in text:
+        return
+    for old, _ in _PRINT_THEME_EDITS:
+        if text.count(old) != 1:
+            print("⚠️ Could not keep a page's light or dark look through a print: the part of the site that switches light and dark has changed shape.")
+            return
+    for old, new in _PRINT_THEME_EDITS:
+        text = text.replace(old, new)
+    script_ts.write_text(text, encoding="utf-8")
+
+
 # Plantoir's emitters, each exported beside Quartz's own once: My Progress's
 # (#545), then the one that says what the site found (#567). Each has its own
 # check, so a section wired before #567 - which already exports the first -
@@ -2583,7 +2634,7 @@ def wire_quartz_additions(output_dir: Path) -> None:
     headers, and Quartz's router loads a page whole across the isolation
     line), and the served case's three (#628: the router, the link
     previews and search's result previews ask Netlify for a page's lower-case address, only on a page a
-    Netlify publish marked).
+    Netlify publish marked), and darkmode.inline.ts (#1261: a print is no change of the computer's look).
     Idempotent; an anchor that has moved warns and leaves the file alone.
 
     Deliberately NOT a third edit to mermaid.inline.ts (an event saying the
@@ -2617,6 +2668,7 @@ def wire_quartz_additions(output_dir: Path) -> None:
         (output_dir / "quartz" / "components" / "scripts" / "spa.inline.ts", _wire_served_case),
         (output_dir / "quartz" / "components" / "scripts" / "popover.inline.ts", _wire_served_case),
         (output_dir / "quartz" / "components" / "scripts" / "search.inline.ts", _wire_served_case),
+        (output_dir / "quartz" / "components" / "scripts" / "darkmode.inline.ts", _wire_print_theme),
     ):
         try:
             wire(path)
@@ -7541,6 +7593,139 @@ def patch_mermaid_pie_title_fit(mermaid_ts_path: Path):
         print("✅ Patched mermaid.inline.ts to re-fit pie chart titles")
     except Exception as e:
         print(f"⚠️ Error patching mermaid pie title fit: {e}")
+
+
+# Each place in mermaid.inline.ts patch_mermaid_two_looks edits, as the three
+# patches above leave it, and what it becomes.
+MERMAID_TWO_LOOKS_MARKER = "PLANTOIR-MERMAID-TWO-LOOKS"
+_MERMAID_TWO_LOOKS_EDITS = (
+    (_MERMAID_ESCAPE_IMPORT, _MERMAID_ESCAPE_IMPORT + """// PLANTOIR-MERMAID-TWO-LOOKS (#1261, #1272)
+import {
+  DRAWING,
+  everyKindsColours,
+  finishDrawings,
+  keepForPaper,
+  lookColour,
+  takeFromPaper,
+} from "./diagramLooks"
+import type { Look } from "./diagramLooks"
+"""),
+    ("  async function renderMermaid() {\n", "  async function drawIn(look: Look, nodes: HTMLElement[]) {\n"),
+    ("window.getComputedStyle(document.documentElement).getPropertyValue(key)", "lookColour(key, look)"),
+    ('const darkMode = document.documentElement.getAttribute("saved-theme") === "dark"', 'const darkMode = look === "dark"'),
+    # Started twice: what Mermaid makes of Quartz's colours is known only then.
+    # getSiteConfig, not getConfig: that still holds the last diagram's own theme line.
+    ("    mermaid.initialize({\n", "    const settings: any = {\n"),
+    ("        ...pieSliceColours,\n      },\n    })\n", """        ...pieSliceColours,
+      },
+    }
+    mermaid.initialize(settings)
+    Object.assign(settings.themeVariables, everyKindsColours(computedStyleMap, mermaid.mermaidAPI.getSiteConfig().themeVariables))
+    mermaid.initialize(settings)
+"""),
+    # Mermaid names a drawing by the clock, a thousandth of a second apart at
+    # best: two drawn sooner had one name, and one was put inside the other.
+    ("      startOnLoad: false,\n", """      startOnLoad: false,
+      deterministicIds: true,
+      deterministicIDSeed: " ".repeat(drawings),
+"""),
+    ("    await mermaid.run({ nodes })\n", "    drawings += nodes.length\n    await mermaid.run({ nodes })\n"),
+    ('document.addEventListener("nav", async () => {\n', """// How many have been drawn since the site was opened. Mermaid counts on from the
+// length of its seed.
+let drawings = 1
+// One drawing after another, for the whole visit: Mermaid has one setting of its
+// colours, and a link inside the site may be followed while a page still draws. A
+// diagram asked for again meanwhile is left to the later one: the site's links may
+// put the next page's diagram into the same element.
+const asked: WeakMap<HTMLElement, number> = new WeakMap()
+let times = 0
+let turn: Promise<void> = Promise.resolve()
+document.addEventListener("nav", async () => {
+  // Set as a link inside the site is followed from this page.
+  let left = false
+  window.addCleanup(() => {
+    left = true
+  })
+"""),
+    ("""  await renderMermaid()
+  document.addEventListener("themechange", renderMermaid)
+  window.addCleanup(() => document.removeEventListener("themechange", renderMermaid))
+""", """  // Each in the look the page had when it was asked for.
+  function drawDiagrams(wanted: HTMLElement[]): Promise<void> {
+    if (left) return Promise.resolve()
+    const look: Look = document.documentElement.getAttribute("saved-theme") === "dark" ? "dark" : "light"
+    times += 1
+    const mine = times
+    for (const node of wanted) {
+      asked.set(node, mine)
+      node.setAttribute(DRAWING, "")
+      takeFromPaper(node)
+    }
+    const drawn = turn.then(async () => {
+      const still = left ? [] : wanted.filter((node) => asked.get(node) === mine)
+      if (still.length === 0) return
+      // The drawing before this one may have left some.
+      still.forEach(takeFromPaper)
+      try {
+        if (look === "dark") {
+          // A diagram that cannot be drawn says so again below.
+          await drawIn("light", still).catch(() => {})
+          finishDrawings(still)
+          keepForPaper(still)
+        }
+        await drawIn(look, still)
+      } catch (error) {
+        // What a drawing stood in goes with the page that is left.
+        if (!left) throw error
+      } finally {
+        finishDrawings(still)
+        for (const node of still) {
+          if (asked.get(node) === mine) node.removeAttribute(DRAWING)
+        }
+      }
+    })
+    turn = drawn.catch(() => {})
+    return drawn
+  }
+  const renderMermaid = () => drawDiagrams(Array.from(nodes))
+  // For a quiz's explanation, drawn again as it is shown (quiz.inline.ts).
+  ;(window as any).plantoirDrawDiagrams = drawDiagrams
+  window.addCleanup(() => delete (window as any).plantoirDrawDiagrams)
+
+  await renderMermaid()
+  // What follows is for the page's own diagrams, and may find none of them.
+  if (left) return
+  document.addEventListener("themechange", renderMermaid)
+  window.addCleanup(() => document.removeEventListener("themechange", renderMermaid))
+"""),
+)
+
+
+def patch_mermaid_two_looks(mermaid_ts_path: Path):
+    """
+    Draw each diagram so that its words can be read in the light look and in
+    the dark (#1272), and on a dark page keep a light drawing of it ready for
+    paper (#1261, ruling 380). What it calls is in diagramLooks.ts.
+
+    After the three patches above, whose lines it edits. Idempotent; all of
+    its edits or none.
+    """
+    if not mermaid_ts_path.exists():
+        print(f"⚠️ mermaid.inline.ts not found at {mermaid_ts_path}")
+        return
+    try:
+        text = mermaid_ts_path.read_text(encoding="utf-8")
+        if MERMAID_TWO_LOOKS_MARKER in text:
+            return
+        for old, _ in _MERMAID_TWO_LOOKS_EDITS:
+            if text.count(old) != 1:
+                print("⚠️ Could not give diagrams their light and dark looks: the part of the site that draws diagrams has changed shape.")
+                return
+        for old, new in _MERMAID_TWO_LOOKS_EDITS:
+            text = text.replace(old, new)
+        mermaid_ts_path.write_text(text, encoding="utf-8")
+    except (OSError, UnicodeError) as error:
+        print(f"⚠️ Could not give diagrams their light and dark looks: {error}")
 
 
 # The five steps of the map, each as (fill, label). CHOSEN BY MEASUREMENT,
@@ -12945,6 +13130,7 @@ def build_section_site(
     patch_mermaid_font_wait(mermaid_ts)
     patch_mermaid_pie_title_fit(mermaid_ts)
     patch_mermaid_pie_colours(mermaid_ts)
+    patch_mermaid_two_looks(mermaid_ts)
 
     # Patch Explorer expansion behaviour (idempotent)
     explorer_tsx = output_dir / "quartz" / "components" / "Explorer.tsx"

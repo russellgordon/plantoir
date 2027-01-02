@@ -38,7 +38,7 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
 
     // MARK: - Stored properties
 
-    static let shared: AppUpdates = AppUpdates()
+    static let shared: AppUpdates = AppUpdates(defaults: PlantoirDefaults.shared)
 
     /// Whether an updater exists — false in every development build, which
     /// has no feed, and in the test host. The menu item is drawn only when
@@ -111,7 +111,7 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
     @ObservationIgnored private var teacherAskedForThisCheck: Bool = false
 
     /// A held scheduled offer, and the retries that bring it forward (#472).
-    @ObservationIgnored let reminders: UpdateReminders = UpdateReminders(defaults: PlantoirDefaults.shared)
+    @ObservationIgnored let reminders: UpdateReminders
 
     /// The standard driver's delegate: told, with the offer in hand, whether
     /// a scheduled offer is shown at once or held, and when the alert gets
@@ -151,6 +151,10 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
         return UpdateGate.currentFacts()
     }
 
+    /// Where the offer not yet answered, the updater's skipped versions and
+    /// the version being installed are kept.
+    @ObservationIgnored private let defaults: UserDefaults
+
     // MARK: - Computed properties
 
     /// This version, "1.3.1 (3100)".
@@ -165,6 +169,17 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
     /// that proves the suite never creates one.
     var hasAnUpdater: Bool {
         return updater != nil
+    }
+
+    // MARK: - Initializer
+
+    /// The store has no default, so a test cannot be given the settings of
+    /// the Plantoir installed on the computer running it by leaving it out
+    /// (#1270).
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        self.reminders = UpdateReminders(defaults: defaults)
+        super.init()
     }
 
     // MARK: - Functions
@@ -205,7 +220,10 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
 
     /// The flags that turn this binary into something other than an app.
     static var headlessFlags: [String] {
-        return [AssistMCPServer.flag, ScheduledDeploy.runFlag, AssistContract.flag]
+        return [
+            AssistMCPServer.flag, ScheduledDeploy.runFlag, ScheduledDeployJob.lookAfterFlag,
+            ScheduledDeployJob.settleFlag, AssistContract.flag,
+        ]
     }
 
     /// Creates the updater and starts its daily check. Called once, from
@@ -562,7 +580,7 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
             // has written them, at the end of the session.
             var saved: [String: Any?] = [:]
             for key in AppUpdates.skippedVersionKeys {
-                saved[key] = PlantoirDefaults.shared.object(forKey: key)
+                saved[key] = defaults.object(forKey: key)
             }
             skippedVersionsToRestore = saved
         }
@@ -588,11 +606,14 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
             return
         }
         skippedVersionsToRestore = nil
+        if !PlantoirDefaults.mayChange(defaults) {
+            return
+        }
         for (key, value) in saved {
             if let value {
-                PlantoirDefaults.shared.set(value, forKey: key)
+                defaults.set(value, forKey: key)
             } else {
-                PlantoirDefaults.shared.removeObject(forKey: key)
+                defaults.removeObject(forKey: key)
             }
         }
     }
@@ -624,8 +645,11 @@ final class AppUpdates: NSObject, SPUUpdaterDelegate {
             .updateInstalling,
             UpdateTrail.installingLine(from: AppUpdates.runningVersion, to: version, moment: moment)
         )
+        if !PlantoirDefaults.mayChange(defaults) {
+            return
+        }
         if let versionInHand {
-            PlantoirDefaults.shared.set(versionInHand, forKey: UpdateTrail.installingVersionKey)
+            defaults.set(versionInHand, forKey: UpdateTrail.installingVersionKey)
         }
     }
 

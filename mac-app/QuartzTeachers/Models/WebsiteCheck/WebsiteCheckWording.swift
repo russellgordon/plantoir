@@ -175,7 +175,7 @@ nonisolated enum WebsiteCheckWording {
             sentence: "A {host} video on “{page}” in {course} Section {section} did not load.",
             detail: "The video’s owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again.",
             name: "Did not load on the website",
-            place: "{page}",
+            place: "{page}, video {number}",
             whatWentWrong: "A {host} video did not load.",
             likelyCause: "The video’s owner may have removed it.",
             whatToDo: "Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."

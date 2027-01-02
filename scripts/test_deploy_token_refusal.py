@@ -360,9 +360,9 @@ THE_LAUNCHERS_NAMES = {
     },
 }
 
-# The token each call site passes, after the URL.
-THE_LAUNCHERS_TOKENS = {"cloudflare": "CF_TOKEN", "netlify": "TOKEN",
-                         "github": "GITHUB_TOKEN_FOR_THIS_DEPLOY"}
+# The token each call site passes, after the URL. GitHub's goes through
+# github_token_check, which reads the token's end date as well (#1275).
+THE_LAUNCHERS_TOKENS = {"cloudflare": "CF_TOKEN", "netlify": "TOKEN"}
 
 
 class TheSavedTokenRuleIsTheContracts(unittest.TestCase):
@@ -412,10 +412,15 @@ class TheSavedTokenRuleIsTheContracts(unittest.TestCase):
         for line in text.split("\n"):
             if "token_check_answer " in line and "#" not in line.split("token_check_answer")[0]:
                 calls.append(line.strip())
-        # A saved token for each of the three, GitHub's own paste, and the
-        # answer --token gives about GitHub's.
-        self.assertEqual(len(calls), 5, calls)
-        for service, names in THE_LAUNCHERS_NAMES.items():
+        self.assertEqual(len(calls), 2, calls)
+        # GitHub's saved token, its own paste, and the answer --token gives.
+        for token in ("GITHUB_TOKEN_FOR_THIS_DEPLOY", "github_pasted", "token"):
+            self.assertEqual(text.count(f'$(github_token_check "${token}")'), 1, token)
+        check = _cut_from_deploy_sh("github_token_check")
+        for variable in THE_LAUNCHERS_NAMES["github"].values():
+            self.assertIn(f'"${variable}"', check)
+        for service in THE_LAUNCHERS_TOKENS:
+            names = THE_LAUNCHERS_NAMES[service]
             with self.subTest(service=service):
                 expected = (
                     f'token_check_answer "${names["url"]}" "${THE_LAUNCHERS_TOKENS[service]}" '
@@ -433,10 +438,12 @@ class TheSavedTokenRuleIsTheContracts(unittest.TestCase):
         script = (
             _cut_from_deploy_sh("saved_token_check_rules")
             + _cut_from_deploy_sh("token_check_answer")
+            + _cut_from_deploy_sh("token_end_reading")
+            + _cut_from_deploy_sh("github_token_check")
             # The stub the class above uses: 000 when nothing answered, with
             # the exit code a timeout gives.
             + "curl() {\n"
-            "  printf '%s\\n%s' \"${FAKE_BODY:-}\" \"${FAKE_STATUS:-000}\"\n"
+            "  printf '%s\\n%s' \"${FAKE_BODY:-}${FAKE_ENDS:-}\" \"${FAKE_STATUS:-000}\"\n"
             "  [[ \"${FAKE_STATUS:-000}\" != 000 ]] || return 28\n"
             "}\n"
             'case "$1" in\n'
@@ -444,8 +451,8 @@ class TheSavedTokenRuleIsTheContracts(unittest.TestCase):
             '"$CLOUDFLARE_TOKEN_ACCEPTED" "$CLOUDFLARE_TOKEN_REFUSED" ;;\n'
             '  netlify) token_check_answer "$NETLIFY_TOKEN_CHECK_URL" a-token '
             '"$NETLIFY_TOKEN_ACCEPTED" "$NETLIFY_TOKEN_REFUSED" ;;\n'
-            '  github) token_check_answer "$GITHUB_TOKEN_CHECK_URL" a-token '
-            '"$GITHUB_TOKEN_ACCEPTED" "$GITHUB_TOKEN_REFUSED" ;;\n'
+            # The end date's line, as the format asks for it: none here.
+            "  github) FAKE_ENDS=$'\\n'; github_token_check a-token ;;\n"
             "esac\n"
         )
         self.assertTrue(rule["cases"], "the contract carries no cases to run")
@@ -455,7 +462,10 @@ class TheSavedTokenRuleIsTheContracts(unittest.TestCase):
                 environment = dict(os.environ, FAKE_STATUS=status, FAKE_BODY=case["body"])
                 code, said = self._bash(script, case["service"], environment=environment)
                 self.assertEqual(code, 0, said)
-                self.assertEqual(said.strip(), case["expect"])
+                expected = case["expect"]
+                if case["service"] == "github" and expected == "accepted":
+                    expected = "accepted none"
+                self.assertEqual(said.strip(), expected)
 
 
 if __name__ == "__main__":

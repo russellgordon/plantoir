@@ -179,7 +179,8 @@ final class PlanShareBarStopTests: XCTestCase {
         for button in ["planShareStopCancel", "planShareStopGoAhead"] {
             let planRunner: PlanShareRunner = PlanShareRunner()
             let screen: ScreenUnderTest = ScreenUnderTest(showing: PlanShareBar(
-                course: course, folder: withoutLaunchers, planRunner: planRunner, markerAwaitingStop: marker
+                course: course, folder: withoutLaunchers, settings: AppSettings(store: TestDefaults.makeStore()),
+                planRunner: planRunner, markerAwaitingStop: marker
             ))
             screen.wait("the question is asked") { return screen.window.attachedSheet != nil }
             screen.answer(button)

@@ -50,10 +50,10 @@ final class UpdateTrailTests: XCTestCase {
     /// own updater" only when the old version left the note for THIS version.
     /// A scratch defaults domain — never the app's own.
     func testAppUpdatedTellsTheUpdaterFromAHand() throws {
-        let suite: String = "UpdateTrailTests-\(UUID().uuidString)"
-        let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite: String = TestDefaults.makeStoreName()
+        let defaults: UserDefaults = TestDefaults.open(.suite(name: suite))
         defer {
-            defaults.removePersistentDomain(forName: suite)
+            TestDefaults.removeStore(named: suite)
         }
 
         XCTAssertNil(UpdateTrail.appUpdatedLine(current: "1.3.1 (3100)", defaults: defaults), "a first launch")

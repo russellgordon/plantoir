@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// The line above a section's site that says the Cloudflare token ends in
+/// The line above a section's site that says the Cloudflare or GitHub token ends in
 /// under 30 days, or has ended, with Open Settings… (#696, the first ruling:
 /// the course's Deploy screen says so too).
 ///
 /// Drawn from the end date the last check or deploy read and the app keeps
-/// (`AppSettings.cloudflareTokenEndsOn`), never from a request made when the
+/// (`DeployTokenEndReport.kept`), never from a request made when the
 /// screen opens (review MUST 2). No `fixedSize` on the sentence, for the
 /// reason `DeployedFolderNoticeView` gives.
 struct DeployTokenEndNoticeView: View {

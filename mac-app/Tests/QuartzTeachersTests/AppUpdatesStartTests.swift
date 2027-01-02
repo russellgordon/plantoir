@@ -23,7 +23,10 @@ final class AppUpdatesStartTests: XCTestCase {
     /// Each launch that is not an app, named by its own constant rather than
     /// retyped — so a renamed flag cannot leave this list behind.
     func testNeverForALaunchThatIsNotAnApp() {
-        let flags: [String] = [AssistMCPServer.flag, ScheduledDeploy.runFlag, AssistContract.flag]
+        let flags: [String] = [
+            AssistMCPServer.flag, ScheduledDeploy.runFlag, ScheduledDeployJob.lookAfterFlag,
+            ScheduledDeployJob.settleFlag, AssistContract.flag,
+        ]
         XCTAssertEqual(AppUpdates.headlessFlags, flags)
         for flag in flags {
             XCTAssertFalse(
@@ -179,7 +182,7 @@ final class AppUpdatesStartTests: XCTestCase {
             contentsOf: product.appendingPathComponent("App/QuartzTeachersApp.swift"), encoding: .utf8
         )
         XCTAssertFalse(app.contains("import Sparkle"))
-        XCTAssertFalse(app.contains("AppUpdates()"))
+        XCTAssertFalse(app.contains("AppUpdates("))
         XCTAssertFalse(app.contains("SPU"))
     }
 

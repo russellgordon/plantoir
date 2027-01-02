@@ -309,8 +309,10 @@ public class ScheduledWrapperRunTests : IDisposable
     }
 
     /// <summary>#921: the end date a deploy that ran by itself read reaches the app the next time it looks.</summary>
-    [Fact]
-    public void ACloudflareLegsTokenEndDateIsKept()
+    [Theory]
+    [InlineData("cloudflare", "cloudflare_pages")]
+    [InlineData("github", "github_pages")]   // #1275
+    public void ALegsTokenEndDateIsKept(string service, string destinationType)
     {
         if (!PowerShellIsAvailable) return;
         ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
@@ -322,11 +324,12 @@ public class ScheduledWrapperRunTests : IDisposable
             Plantoir.Core.Models.AppSettings.PathOverride = Path.Combine(_root, "settings.json");
             Plantoir.Core.Models.AppSettings.Current = new Plantoir.Core.Models.AppSettings();
             var (exitCode, _) = RunWrapper("Write-Host 'Static build complete.'\nexit 0",
-                deployBody: "Write-Host 'PLANTOIR_TOKEN_ENDS: cloudflare 2027-07-01T00:00:00Z'\nWrite-Host 'DEPLOY RAN'\nexit 0",
-                destinationType: "cloudflare_pages");
+                deployBody: $"Write-Host 'PLANTOIR_TOKEN_ENDS: {service} 2027-07-01T00:00:00Z'\nWrite-Host 'DEPLOY RAN'\nexit 0",
+                destinationType: destinationType);
             Assert.Equal(0, exitCode);
             ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
-            Assert.Equal("2027-07-01T00:00:00Z", Plantoir.Core.Models.AppSettings.Current.CloudflareTokenEndsOn);
+            var kept = Plantoir.Core.Models.AppSettings.Current;
+            Assert.Equal("2027-07-01T00:00:00Z", service == "github" ? kept.GitHubTokenEndsOn : kept.CloudflareTokenEndsOn);
         }
         finally
         {

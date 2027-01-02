@@ -15,10 +15,11 @@ So a folder deploy copies a second form of the built site, made from
     `Concepts/Functions/index.html`, which every one of those hosts serves at
     `Concepts/Functions/`, and every link to it is written with that slash;
   * a moved page is one folder deeper, so every relative address in it
-    (links, pictures, styles, the roots its figures and sketches keep in the
-    `data-` attributes named below, the search list its own script fetches) is written
-    again from there; an address written from the site's root (`/Key-Links`)
-    becomes a relative one, so the site also works inside a folder of a host;
+    (links, pictures, styles, the url(...) in its own styles, the roots its
+    figures and sketches keep in the `data-` attributes named below, the
+    search list its own script fetches) is written again from there; an
+    address written from the site's root (`/Key-Links`) becomes a relative
+    one, so the site also works inside a folder of a host;
   * the addresses the page's scripts make (the sidebar, search, My Progress,
     and the site's root, which the quizzes, tasks, runnable code and drawings
     work out from the page's name) are made the same way: `postscript.js` is
@@ -88,6 +89,11 @@ ADDRESS_METAS = {"og:image", "og:image:url", "og:url", "twitter:image", "msappli
 # starts with a dot.
 _QUOTED_RELATIVE = re.compile(r'"(\.\.?(?:/[^"\\\s]*)?)"')
 _INLINE_SCRIPT = re.compile(r"(?is)(<script\b(?![^>]*\ssrc\s*=)[^>]*>)(.*?)(</script>)")
+# url(...) in a page's own style, as CSS writes it: in double quotes, in single
+# quotes, or in none. One with a backslash in it is left alone.
+_STYLE_ADDRESS = re.compile(
+    r"""(?i)(\burl\(\s*)("[^"\\\n]*"|'[^'\\\n]*'|[^\s"'()\\]+)(\s*\))""")
+_STYLE_END = re.compile(r"(?i)</style\b")
 _FEED_ADDRESS = re.compile(r"(<(loc|link)>)([^<]*)(</\2>)")
 
 
@@ -256,6 +262,18 @@ def _named_addresses(text: str, keys: tuple, page: str, site: Site) -> str:
     return _KEY_AND_TEXT.sub(served, text)
 
 
+def served_styles(css: str, page: str, site: Site) -> str:
+    """A page's own style with each url(...) of a file of the site written
+    again (#1276), and no other byte."""
+    def served(match: re.Match) -> str:
+        written = match.group(2)
+        quote = written[0] if written[0] in "\"'" else ""
+        address = written[1:-1] if quote else written
+        return (match.group(1) + quote + served_address(address, page, site, is_link=False)
+                + quote + match.group(3))
+    return _STYLE_ADDRESS.sub(served, css)
+
+
 def _choices(value: str, page: str, site: Site) -> str:
     """A srcset: each choice is an address up to a space, and its size up to
     a comma. A comma inside an address belongs to it; one at its end does not."""
@@ -277,6 +295,8 @@ def _served_attribute(tag: str, name: str, decoded: dict, page: str, site: Site)
         return served_address(value, page, site)
     if name in _ADDRESS_LISTS:
         return _choices(value, page, site)
+    if name == "style":
+        return served_styles(value, page, site)
     if tag == "meta" and name == "content":
         if (decoded.get("http-equiv") or "").strip().lower() == "refresh":
             parts = _REFRESH_URL.match(value)
@@ -322,6 +342,15 @@ def served_page(text: str, page: str, site: Site) -> str:
             written = _escaped(served, raw_value)
             if written != raw_value:
                 edits.append((offset + start, offset + end, written))
+        if tag == "style":
+            # From the tag itself, so a <style> in a program's text is not read.
+            start = offset + len(raw_tag)
+            closing = _STYLE_END.search(text, start)
+            end = closing.start() if closing is not None else len(text)
+            sheet = text[start:end]
+            served_sheet = served_styles(sheet, page, site)
+            if served_sheet != sheet:
+                edits.append((start, end, served_sheet))
     for script in _INLINE_SCRIPT.finditer(text):
         body = script.group(2)
         served_body = _quoted_files(body, page, site)

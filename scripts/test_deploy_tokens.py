@@ -94,7 +94,7 @@ token_store_answer() {
   if [[ -s "$FAKE_DIR/store-$1" ]]; then echo saved; else echo notSaved; fi
 }
 curl() {
-  local url="" token="" fail="false" write="false" previous="" header=""
+  local url="" token="" fail="false" write="false" previous="" header="" data="" ends="" format=""
   # Every argument, for the test that the token is never among them.
   printf '%s\n' "$*" >> "$FAKE_DIR/arguments"
   for argument in "$@"; do
@@ -106,6 +106,8 @@ curl() {
       IFS= read -r header || true
       token="${header#Authorization: Bearer }"
     fi
+    if [[ "$previous" == "-w" ]]; then format="$argument"; fi
+    if [[ "$previous" == "--data" ]]; then data="$argument"; fi
     case "$argument" in
       -f|-fsS) fail="true" ;;
       -w) write="true" ;;
@@ -118,6 +120,10 @@ curl() {
     */api/v1/user) route="netlifyUser"; service="netlify" ;;
     */api/v1/sites/*) route="netlifySite:${url##*/sites/}"; service="netlify" ;;
     https://api.github.com/user) route="githubUser"; service="github" ;;
+    https://api.github.com/user/repos)
+      # A name, or a plain GET, is not the question that changes nothing.
+      if [[ "$data" == "{}" ]]; then route="githubRepositories"; else route="a-request-nobody-allowed"; fi
+      service="github" ;;
     */user/tokens/verify) route="cloudflareVerify"; service="cloudflare" ;;
     */pages/projects) route="cloudflareAccountProjects"; service="cloudflare" ;;
     */pages/projects/*) route="cloudflareProject:${url##*/pages/projects/}"; service="cloudflare" ;;
@@ -131,12 +137,15 @@ curl() {
   elif [[ -f "$FAKE_DIR/routes/$route.status" ]]; then
     status="$(cat "$FAKE_DIR/routes/$route.status")"
     body="$(cat "$FAKE_DIR/routes/$route.body")"
+    ends="$(cat "$FAKE_DIR/routes/$route.ends" 2>/dev/null || true)"
   else
     status=0
     body=""
   fi
+  # The header GitHub's end date comes in, where the format asks for it.
+  if [[ "$format" == *"%header{github-authentication-token-expiration}"* ]]; then body="$body"$'\n'"$ends"; fi
   if [[ "$status" == "0" ]]; then
-    [[ "$write" == "true" ]] && printf '\n000'
+    [[ "$write" == "true" ]] && printf '%s\n000' "$body"
     return 28
   fi
   if [[ "$fail" == "true" && "$status" -ge 400 ]]; then
@@ -179,6 +188,7 @@ class AWorkingFolder:
         for route, given in answers.items():
             (self.fake / "routes" / f"{route}.status").write_text(str(given["status"]), encoding="utf-8")
             (self.fake / "routes" / f"{route}.body").write_text(given["body"], encoding="utf-8")
+            (self.fake / "routes" / f"{route}.ends").write_text(given.get("tokenEnds", ""), encoding="utf-8")
 
     def marker(self, service: str, place: str, value: str, owner: str = ""):
         course, section = place.split("/")
@@ -316,6 +326,21 @@ class ThePasteRule(unittest.TestCase):
                 self.assertEqual({kind: value}, case["expect"])
 
 
+class TheWordsForATokenThatCannotDeploy(unittest.TestCase):
+
+    def test_every_paragraph_is_one_plantoir_already_has(self):
+        """#1275: what went wrong, then the likely cause and what to do in the
+        words a deploy uses (ruling 313.13). Nothing was written for it."""
+        cannot = _section("deployGreyed")
+        _, cause, recovery = contracts.section(
+            "shared-rules", "githubPages", "failures", "tokenCannotDoThis", "lines")
+        first, second, third = _section("words", "problemTokenCannotDoThis").split("\n\n")
+        self.assertIn(json.dumps(first, ensure_ascii=False), json.dumps(cannot, ensure_ascii=False))
+        self.assertEqual(second, cause.strip())
+        self.assertEqual(third, "Choose “All repositories”.")
+        self.assertIn(third, recovery)
+
+
 class TheEndDateReading(unittest.TestCase):
 
     def setUp(self):
@@ -326,6 +351,11 @@ class TheEndDateReading(unittest.TestCase):
     def test_every_reading_case(self):
         reading = _cut_from_deploy_sh("token_end_reading")
         script = reading + '\nprintf "%s\\0%s" "$(cloudflare_token_status_word "$PLANTOIR_TEST_VALUE")" "$(cloudflare_token_end "$PLANTOIR_TEST_VALUE")"\n'
+        for case in _section("endDate", "reading", "githubCases"):
+            with self.subTest(github=case["name"]):
+                result = subprocess.run(self.shell + ["-c", reading + '\ngithub_token_end "$PLANTOIR_TEST_VALUE"\n'],
+                                        env=_with_the_value(case["header"]), capture_output=True, timeout=30)
+                self.assertEqual(result.stdout.decode("utf-8"), case["endsOn"] or "")
         for case in _section("endDate", "reading", "cases"):
             with self.subTest(case=case["name"]):
                 result = subprocess.run(self.shell + ["-c", script],
@@ -632,6 +662,34 @@ class TheDeploysOwnPaste(unittest.TestCase):
             self.assertEqual(code, 0, out + err)
             self.assertIn(marker_rule["prefix"] + " cloudflare 2027-07-01T00:00:00Z\n", out)
             self.assertEqual(marker_rule["cases"][0]["line"], marker_rule["prefix"] + " cloudflare 2027-07-01T00:00:00Z")
+
+    def _a_github_deploy(self, answer: dict, pasted: str = ""):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = AWorkingFolder(tmp, stop_before_the_builder=True)
+            folder.answer({"githubUser": answer})
+            self._a_built_section(folder, "ICS3U/1")
+            arguments = ["ICS3U", "1", "--image", "unused:tag", "--target", "github"]
+            if not pasted:
+                folder.save("github", GOOD_TOKEN)
+                arguments.append("--non-interactive")
+            code, out, err = folder.run(arguments, pasted=pasted)
+            return code, out, err, folder.requests()
+
+    def test_a_github_deploy_says_the_tokens_end_date_with_one_request(self):
+        """#1275. MUST-FAIL before it: GitHub's header was not read."""
+        yes = {"status": 200, "body": '{"login":"quill"}'}
+        for ends, line in (("2027-07-31 04:00:00 UTC", "github 2027-07-31T04:00:00Z"), ("", "github none")):
+            for pasted in ("", GOOD_TOKEN + "\n"):
+                with self.subTest(ends=ends, pasted=pasted != ""):
+                    code, out, err, requests = self._a_github_deploy({**yes, "tokenEnds": ends}, pasted)
+                    self.assertEqual(code, 0, out + err)
+                    self.assertEqual(requests, ["githubUser"])
+                    self.assertIn(f"PLANTOIR_TOKEN_ENDS: {line}\n", out)
+
+    def test_a_refused_github_token_is_reported_as_cleared(self):
+        code, out, err, _ = self._a_github_deploy({"status": 401, "body": '{"message":"Bad credentials"}'})
+        self.assertNotEqual(code, 0, out + err)
+        self.assertIn("PLANTOIR_TOKEN_ENDS: github cleared\n", out)
 
     def test_a_refused_cloudflare_token_is_reported_as_cleared(self):
         """#926. MUST-FAIL before it: the app kept the cleared token's date."""

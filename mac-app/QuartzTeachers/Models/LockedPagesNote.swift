@@ -37,6 +37,9 @@ enum LockedPagesNote {
 
     /// Remembers that it has.
     static func remember(courseCode: String) {
+        if !PlantoirDefaults.mayChange(defaults) {
+            return
+        }
         var shown: [String] = defaults.stringArray(forKey: storageKey) ?? []
         for code in shown where code == courseCode {
             return
@@ -47,6 +50,9 @@ enum LockedPagesNote {
 
     /// Forgets everything. For tests, and for nothing else.
     static func forgetAll() {
+        if !PlantoirDefaults.mayChange(defaults) {
+            return
+        }
         defaults.removeObject(forKey: storageKey)
     }
 }

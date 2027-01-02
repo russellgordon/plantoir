@@ -1186,9 +1186,14 @@ are its parts, filled by whoever wrote it (`section_problems.py`, or
 always chosen (`rowToChoose`): the first when the tab opens, the same one after
 a click below the rows, the first again when the chosen problem has left the
 list. Edit ▸ Copy copies `ProblemExplanation.copied` from the moment the tab
-opens, whatever in the window has the keyboard, unless that has something of
-its own to copy (`CopiesWhileShown`, which stands just after the window in its
-responder chain). **Rejected:** `.onCopyCommand`, which answers only while the
+opens, unless a text box or the website has the keyboard: those take the
+command themselves, and dim it with nothing selected. The command is the system's own, and the app's delegate, the
+last macOS asks for one, answers it from the front window's
+`WorkspaceModel.chosenProblem`, which the tab sets while it shows
+(`CopyTheChosenProblem`). **Rejected:** a view that drew nothing and put a
+responder in the window's chain (ruling 385); a Copy item of Plantoir's own in
+place of the system's, which would not know that text had been selected until
+the menu was drawn again, so ⌘C in a box could be refused; `.onCopyCommand`, which answers only while the
 keyboard is inside the tab, so Copy was dimmed until a row was clicked; and
 giving the list the keyboard as the tab opens, which takes it from the sidebar.
 The Tab key goes from the list to the explanation, where the arrow, Page, Home
@@ -1196,10 +1201,25 @@ and End keys scroll a long one (`ProblemExplanationPane`; a SwiftUI scroll view
 given the keyboard does not move for them by itself). **The Tab key must leave
 the row again:** when the chosen row changes, AppKit links that row's views in
 a ring of their own, and Tab went from the row's box back to it for ever. It
-shows only where a row is always chosen. `KeepsTheKeyLoopWhole` has the window
-work its key loop out again each time something else gets the keyboard.
-**Sizes:** the columns open at their least, which fits the smallest window with
-the widest sidebar, and share out any more room. First found is as wide as the
+shows in every list with a control in its rows, so `KeepsTheKeyLoopWhole` stands
+behind each of them (the pages and the later classes in the Publish, Hide and
+Deploy sheets, Sidebar Visibility, the folders that count, the folder and file
+lists, My Progress's headings; #1260). It has the window work its key loop out
+again each time something else gets the keyboard or the rows change, and links
+the row back to its table, which that alone does not do: without it Shift+Tab
+stayed in the row. `KeyboardLeavesTheRowTests` walks each list; a new list with
+a control in its rows needs the same line and a walk. **Space** ticks the chosen
+row, as in the Publish sheet and on a PC (Russell, 2027-01-01, ruling 365.4);
+on the row's box or its repair button Space is that control's own. **No two
+boxes share a spoken name** (`ProblemsTableRow.tickName`, as on a PC): kind and
+page, then the whole place and the problem where another row has both the same,
+then what went wrong where rows are still alike, as two files too large for
+Cloudflare Pages are (#1271).
+**Sizes:** the columns fit the smallest window with the widest sidebar, and the
+problem's own column has most of any more room (`columnWidths`). Nothing is cut
+with dots: words that do not fit go on to another line, Kind is never narrower
+than its longest word, and the repair button goes under the problem's words
+where there is no room beside them. First found is as wide as the
 longest date of a year, because a date cut short says nothing. The two panes
 take 130 and 180 points at least, but never more than the tab has
 (`leastHeights`): fixed minimums pushed the tab bar out of sight in a short
@@ -1209,7 +1229,11 @@ the section's next preview or deploy, and shows its `item`, `sentence` and
 `detail`.
 
 A problem with a repair (a missing Media folder, a missing front page) has its
-button in the row, because the alert no longer comes with every build; its
+button in the row, because the alert no longer comes with every build: a push
+button (`.bordered`, #1255; a table's plain style is words with no shape),
+beside the problem's name or, in a narrow column, under it. In a column too
+narrow for the whole push button (the smallest window with the widest sidebar)
+its title is written over several lines without the shape (`repairWords`). Its
 outcome is shown the way the alert's was. A `fixedInTheSource` row reads the
 contract's sentence in secondary style. A course kept for reference shows the
 table without repairs.
@@ -1546,6 +1570,13 @@ runs its timing, and there is no speaker for it to reach, whatever
 the web view does about sound, and a Mac with none plays it too. The two rows carry
 ruling 318.6's few words, which name no page, so each has a `prompt` of its own
 for an assistant, and its place first in what pointing at it says.
+
+**An unlisted Vimeo video written with only its number** (#1233, 1 January
+2027). Its player answers 403, not 404, and its public address 404. The two
+together are broken; either alone settles nothing, since a player may refuse for a
+passing reason and the public address says 404 of working videos too. A video
+limited to certain websites is not named where it plays: its player, asked by
+the page itself, answers 200 there.
 
 **Left to the build.** A Swift program or a self-check question the build could
 not make ready is in the Problems tab already, so the check leaves it out.
@@ -6267,6 +6298,49 @@ comments 12:58-14:22 UTC), landed on `issue/715-graph-and-key-rules`:
   or typed empty lines, and to make a PDF handout when written answers need
   more room than that. Known, not fixed (#737 review): a guard that asks
   `ps -p` still counts a zombie process in the instant before it is reaped.
+
+**Papers with code, marks in a column, and task cards (#1262, #1265, #1264,
+v2.0.0).** What the handouts skill gained so that its papers look like the
+owner's own. The layout is his; every question, program and card is new.
+
+- **Coloured code** is `patterns/code.tex`, a block to copy into a starter's
+  preamble. It does not use `minted`. Version 2.6 is carried, but it looks for
+  Pygments with `which ... && touch ...` on a Mac and other commands on
+  Windows, and says nothing about a line too wide for its box. Here `fancyvrb` writes each piece of code to
+  a file, ONE command (`\colourcode`) runs `pygmentize` on it, and the result
+  is read back. The `xcode` colours are written out once for the page by
+  `pygmentize -S`. No pipe and no Unix-only command, so it
+  should run on a PC too (not yet run there). A block of code is read line by line, and so cannot
+  sit inside another macro's argument (`\cd` can): `savecode` and `\showcode` are for
+  that.
+- **An answer never stands in the code of a question.** The first version
+  wrote `\codeblank{answer}{3cm}` inside the block. Pygments finds strings
+  before it looks between the `~` signs, so an answer that held a
+  quotation mark made no blank, and the students' copy printed the macro,
+  answer included (review M2). Now `saveanswer` keeps the answer by name, in
+  memory and as typed, and `\codeblank{name}{3cm}` names it. The blanks written
+  and the blanks made are counted, and a difference stops the page.
+  `\answercode{name}` shows saved lines in the key, so Swift's braces and a
+  Python name's underscore need nothing. Every piece of code has a numbered
+  file, whatever name it was saved under.
+- **What TeX passes over in silence stops the page instead**, each with one
+  line that says what to do: `code-width`, `code-height` (a block longer than a
+  page), `code-blank`, `code-name`, `code-colour` (Pygments missing, refused or
+  given an unknown language), `card-height`, `card-title`, `card-sheet` (a side
+  of a sheet on two pages would put later backs behind the wrong cards),
+  `grid-size` and `half-sheet`. The commands end in `|| echo stopped`, which
+  both shells know: without it Tectonic stops first, with a line that does not
+  say what to do.
+- **The marks column** replaces the reversed margin note of #631: `\score`
+  joins the list label, so a box can start the question on the same line, and
+  `\pagemarks` heads the column. `\slashtotal{K 10}` replaces
+  `\totals{...}`; `check_kit.py` reads the new form only.
+  Every question keeps its own `\score`, where the owner's tests may print one
+  for a whole part, because the kit is compared question by question.
+- **Task cards** are `starters/Task Cards.tex`: each card is defined once
+  and placed by key, and the sheets set the backs in mirrored order.
+- `test_every_package_used_is_one_plantoir_carries` reads #1254's
+  `support/typesetting/warm/files.txt` and is skipped until that is merged.
 
 **Lettered parts hang, and questions are worded plainly (#754, v2.0.0).**
 Ruled 2026-11-09, written into the skill on 2026-11-12. On a quiz or test a part a), b),
@@ -20590,6 +20664,39 @@ runs is undone when the gate's host next writes or quits. And copies
 built before #361 (another worktree's unit gate) still write the key
 unguarded until they carry it.
 
+**A test uses a store of its own, and it goes when the test ends (#1270).**
+The guard puts back only AppKit's keys, so a test that names
+`UserDefaults.standard` changes the settings of the Plantoir installed on the
+computer running the suite: until 2027-01-01 one test removed the assistant's
+open groups and another changed the Settings pane. Tests take their stores
+from `TestDefaults` (`make()`, `makeStore()`, `makeStoreName()`), and
+`PreferencesSeamTripwireTests.testNoTestUsesTheSettingsOfTheInstalledPlantoir`
+is red for a test file that names the standard store, or a store by hand,
+outside its allow-list. Each store is a file in
+`/private/tmp/plantoir-test-stores-<pid>-<UUID>/`, never in
+`~/Library/Preferences`. Measured: the preferences daemon writes the file of a
+store with an ordinary name about two seconds late, even after the store is
+cleared and its file removed, so a test cannot clean one up (over a million
+empty files had gathered); a path store's file is written at once and stays
+gone. `TemporaryFolderSweeper` removes each test's stores as it finishes, and
+the next run removes the folder of a run that was ended part way.
+
+Three more things hold it. `AppUpdates(defaults:)` has no default store, because
+`AppUpdates()` in a test removed the installed app's unanswered update offer on
+every run, and nothing in the test said so. A store named any other way than by
+`TestDefaults` stops the run where it is opened
+(`PlantoirDefaults.isKeptApart(suiteName:)`, `TestDefaults.isOneOfThisRuns(_:)`).
+And the app's own code refuses to change the app's own store under the suite
+(`PlantoirDefaults.mayChange(_:)`, or a model's own `canRemember`) in every file
+`testEveryChangeToTheAppsStoreIsRefusedUnderTheSuite` lists. Two views cannot
+refuse, because they keep a setting in an `@AppStorage`: `AssistWindowView` and
+`AssistPromptShelfView`. The scan is red for a test that makes either.
+
+What is left: some tests still READ the app's store (the `.shared` rows of
+`testAllowances`, and a `WorkspaceModel()` given no store), and AppKit still
+writes its own keys there, which `AppKitBookkeepingGuard` puts back. A run ended
+part way can leave one of AppKit's behind.
+
 **REJECTED:** a distinct suite or an "application domain" launch argument (none
 exists, and no public API retargets `standardUserDefaults`, which is what
 AppKit writes through — `PlantoirDefaults` already moves OUR writes);
@@ -22200,7 +22307,8 @@ checked before it is saved (#696)"; the words are
   question.
 - **Remove Token** asks first and says a deploy set for later will not run.
 - **The end date travels to the Deploy screen** through
-  `AppSettings.cloudflareTokenEndsOn`, written by every Settings check and by
+  `AppSettings.cloudflareTokenEndsOn` (GitHub's in `githubTokenEndsOn`, #1275),
+  written by every Settings check and by
   `DeployTokenEndReport` from a deploy's `PLANTOIR_TOKEN_ENDS:` line (read in
   `ScriptRunner` and from a scheduled run's log, each naming itself as the
   source). `DeployTokenEndReport.keep` writes the trail line when the kept

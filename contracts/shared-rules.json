@@ -246,7 +246,7 @@
         "why": "GitHub #696, the second ruling (Russell, 2026-11-13): a pasted token that cannot reach the course's existing sites is checked before saving and the teacher is offered to keep the old one. This line says they did, so a later 'my new token never took' is not read as a fault."
       },
       {
-        "carries": "the end date the app now keeps for the Cloudflare token (an ISO 8601 date and time, which is not a secret), or that it has none, and what read it: Settings, a deploy, or a scheduled deploy. Written only when the kept date changes. Never the token.",
+        "carries": "the end date the app now keeps for the Cloudflare or GitHub token (an ISO 8601 date and time, which is not a secret), or that it has none, and what read it: Settings, a deploy, or a scheduled deploy. Written only when the kept date changes. Never the token.",
         "event": "Cloudflare token end date learned",
         "line": "The Cloudflare token's end date is now 2027-07-01T00:00:00Z, as a deploy read it",
         "why": "GitHub #696, review I4. The section's Deploy screen and Course Settings warn from this date for the last 30 days and after it. A report such as 'it says my token ended' or 'my scheduled deploys stopped' is answered by this line: what date Plantoir held, when it learned it, and from where. The words are deployTokens.trail.lines.endDateLearned and .endDateNone."
@@ -5540,7 +5540,7 @@
     "oneAlarmPerWorkingFolder": {
       "rule": "A scheduled deploy, the record of how its run went and the notes its run leaves belong to ONE working folder's section. The same course code and section in another working folder is a different alarm: scheduling it in one folder leaves the other's standing, cancelling in one leaves the other's, and neither folder's card, clock, badge or notice speaks of the other's. Added by GitHub #237, 2026-09-25.",
       "why": "Until #237 the alarm was named for the course code and section alone, so a teacher with two working folders holding ICS3U section 1 - last year's and this year's, or a restored copy - had one alarm between them: scheduling in one silently booted out and overwrote the other's, the other folder's clock vanished, and the card in the first said it 'replaces' a deploy that folder never set. And once two alarms can exist, their RECORDS must be kept apart too: both runs begin by clearing the section's last record, so a record named for the course and section alone lets one folder's run erase the other's failure, and whichever finishes last wears the badge in both sidebars.",
-      "howTheMacNamesIt": "The launchd label is ca.russellgordon.Plantoir.deploy.<CODE>.section<N>.<folder id>, where <folder id> is buildOutputLocation.macLocation.folderId - the eight hex characters the folder's container and builds folder are already named by, never a second derivation of 'which folder'. The wrapper script, the log and the success note are named by the label; the stopped-run record is <course>-section<N>.<folder id>.txt and the findings file <old label>.<folder id>.findings. The id keeps two folders' files apart; it is NOT how a folder's jobs are found - every reader finds them by the plist's working folder (scopedToOneWorkingFolder), so a job whose label a later change would compute differently is still shown, cancelled and replaced.",
+      "howTheMacNamesIt": "The deploy's own label is ca.russellgordon.Plantoir.deploy.<CODE>.section<N>.<folder id> (since #1062 the name of its files and not of a launchd job: macOS has ONE job for every deploy set for later, ca.russellgordon.Plantoir.scheduled-deploys, which is never removed and holds only their dates), where <folder id> is buildOutputLocation.macLocation.folderId - the eight hex characters the folder's container and builds folder are already named by, never a second derivation of 'which folder'. The wrapper script, the log and the success note are named by the label; the stopped-run record is <course>-section<N>.<folder id>.txt and the findings file <old label>.<folder id>.findings. The id keeps two folders' files apart; it is NOT how a folder's jobs are found - every reader finds them by the plist's working folder (scopedToOneWorkingFolder), so a job whose label a later change would compute differently is still shown, cancelled and replaced.",
       "windowsTaskName": "MATCH: the Task Scheduler task takes the same shape - 'Plantoir deploy {CODE} section {N} {folder id}' with FolderContainers.FolderIdentifier, the id Windows' own builds folder uses - and so does the health record name. The two ids cannot be equal across platforms and need not be; each side uses the one its builds folder already uses.",
       "theRunKeepsItsOwnName": "Anything done AT the scheduled time takes the job's name from the script or task it was started with, never recomputes it from the course, section and folder. After an update every pending job carries the name it was set under; a recomputed one reads an empty log, misses the success note (the section left looking unpublished after a good run) and leaves the real job registered. The records and findings a run writes ITSELF are filed under the folder's id either way - for a job set before the update, the id of the working folder the job names.",
       "setBeforeTheUpdate": "A deploy set before the update is left exactly as it is on disk and keeps working: it is shown in its own folder, cancelled by the name it really has, swept when too late, run, and replaced by the next schedule in ITS folder only after the new one is accepted (so a refusal hands it back rather than losing it). Its one-shot plist deletes itself when it fires, so the old spelling drains away. A stopped-run record written under the old, folder-less name is filed under the job's folder straight after its run - the one moment its owner is known - and is otherwise read by no folder, since it would show folder A's failure in folder B.",
@@ -5723,7 +5723,7 @@
     },
     "missedOnWindows": {
       "appliesOn": ["windows"],
-      "appliesOnWhy": "PERMANENT: launchd runs a missed job at the mac's next wake by itself. Task Scheduler gives up after one try when nobody is signed in.",
+      "appliesOnWhy": "PERMANENT: Task Scheduler gives up after one try when nobody is signed in. The mac keeps the same promise another way, missedOnTheMac.",
       "rule": "Ruling 257.3 (2026-12-27, #1179): a deploy whose time passed while the PC was off or asleep, or while nobody was signed in, goes out by itself soon after the teacher next signs in, whether or not Plantoir is opened. The task keeps its start at the set time, and from then on is tried again every tryAgainEvery for as long as it stands. The run decides everything else, as at the set time: howLateIsTooLate first.",
       "tryAgainEvery": "PT5M",
       "once": "The job is run once only. A run removes its task when it ends. If Windows will not remove the task, the run takes the job away, so a later start finds nothing to do. A run that has begun to deploy says so beside its job, and a later start of the same job deploys nothing and removes the task.",
@@ -5737,6 +5737,13 @@
         ]
       },
       "shownAsSetFor": "A deploy whose time has passed is not shown as still to come: the next try is Windows' business, never the time beside the section."
+    },
+    "missedOnTheMac": {
+      "appliesOn": ["mac"],
+      "appliesOnWhy": "PERMANENT: launchd runs a job missed in sleep at the next wake, and never one missed while the Mac was off or nobody was logged in. Windows keeps the same promise another way, missedOnWindows.",
+      "rule": "Ruling 367.2 (2027-01-01, #1062): a deploy whose time passed while the Mac was asleep goes out at the wake; one whose time passed while it was switched off or logged out goes out by itself soon after the teacher next logs in, whether or not Plantoir is opened. macOS starts Plantoir's one job (oneAlarmPerWorkingFolder.howTheMacNamesIt) at each login, and the job starts every waiting deploy whose time has passed and that has not been started. The run decides everything else, as at the set time: howLateIsTooLate first. Giving macOS the job after a change never starts a deploy whose time is still to come.",
+      "once": "Each is started once only, and one the teacher has turned off since is not started. Two or more are started together, as after a sleep.",
+      "whenPlantoirOpens": "One that is too late is cleared away when Plantoir opens its folder, if the run has not done so already, and the teacher is told as the run tells them (scheduledPublishStopped.kinds.tooLateToRun)."
     },
     "theSetting": {
       "key": "scheduled_deploy_may_run_late_days",
@@ -6040,7 +6047,7 @@
       "removalFailedAfterTurningItOffOneSection": "{sections} of {course} will no longer deploy on its own — that was turned off first. Removing it then failed: {reason}",
       "removalFailedAfterTurningItOffSeveralSections": "{sections} of {course} will no longer deploy on their own — that was turned off first. Removing it then failed: {reason}",
       "settingTitle": "How late a scheduled deploy may still run",
-      "settingCaption": "A scheduled deploy runs at the time you chose. If this Mac was off or asleep then, the deploy runs when it next wakes, unless more time than this has passed. After that, Plantoir cancels the scheduled deploy.",
+      "settingCaption": "A scheduled deploy runs at the time you chose. If this Mac was off or asleep then, the deploy runs the next time the Mac is awake and you are logged in, unless more time than this has passed. After that, Plantoir cancels the scheduled deploy.",
       "settingCaptionOnWindows": "A scheduled deploy runs at the time you chose. If this PC was off or asleep then, the deploy runs the next time the PC is on and you are signed in, unless more time than this has passed. After that, Plantoir cancels the scheduled deploy.",
       "settingChoices": {
         "1": "1 day",
@@ -6479,7 +6486,7 @@
       ],
       "note": "The last two sentences of the plan an assistant reads on the mac, and of the mac's Schedule a deploy sheet, each pinned WHOLE; whenAsleepThenOnWindows closes the plan an assistant reads on Windows. The Windows DIALOG says neither: its facts are rows, dialogRowsOnWindows (ruling 222.11). What becomes of a deploy whose time finds the computer asleep or switched off is one sentence for each platform, because macOS and Windows do different things. {class}, in the mac's sentence only, is class, and meeting in a club. {window} is the course's own setting, in the words of scheduledDeployCancellation.wording.settingChoices. Windows says off or asleep, the words of its Course Settings caption (ruling 211.19A), and has just said that Plantoir does not wake the computer up. Its sentence is ruling 223.16's (2026-12-24), in the words of the dialog's rows: a PC that was switched off is not woken, it is started, and the deploy waits for the teacher to sign in.",
       "whatGoesOut": "Anything you write between now and then goes out with it: if the section has changed since it was last built, it is rebuilt first. If that build fails, nothing is deployed and the site students see stays exactly as it is.",
-      "whenAsleepThenOnTheMac": "Plantoir does not wake this Mac up. If it is asleep or switched off at that time, macOS runs the deploy at the next wake instead — which could be well after the {class} it was meant for.",
+      "whenAsleepThenOnTheMac": "Plantoir does not wake this Mac up. If it is asleep or switched off at that time, the deploy runs the next time the Mac is awake and you are logged in — which could be well after the {class} it was meant for.",
       "whenAsleepThenOnWindows": "If it is off or asleep at that time, Windows deploys the next time the PC is on and you are signed in. If that is more than {window} late, the deploy is cancelled, and the site stays as it is."
     },
     "dialogRowsOnWindows": {
@@ -32862,7 +32869,7 @@
       "fields": {
         "saved": "true when a token is saved once this has run",
         "answer": "accepted | refused | unheard | notSaved (no token is saved) | notChecked (saved: there is one, and nobody was asked about it) | notSent (save: the paste rule, or a malformed --account, refused it before anything was sent). The apps add one value of their own, notAnswered, for a launcher that gave no answer in this shape; the launcher never prints it.",
-        "endsOn": "the token's end date as the service wrote it (an ISO 8601 date and time), or null: no end date, or the service gives none (Netlify)",
+        "endsOn": "the token's end date, an ISO 8601 date and time: as Cloudflare wrote it, or GitHub's put in that form (endDate.reading.githubRule); or null: no end date, or the service gives none (Netlify)",
         "problem": "null, or one of the problem keys below",
         "unreachable": "save only: the sections the new token cannot reach, each as \"COURSE/SECTION\"",
          "unchecked": "save only, and only beside sitesNotChecked (#925): the sections that gave no usable answer, each as \"COURSE/SECTION\". Empty beside every other answer; a case whose expect does not name it expects []."
@@ -32875,6 +32882,7 @@
         "tokenExpired": "Cloudflare: accepted, and its own status says expired",
         "tokenDisabled": "Cloudflare: accepted, and its own status says disabled",
         "tokenCannotUseAccount": "Cloudflare: the token cannot see the Pages projects of the Account ID in Settings",
+        "tokenCannotDoThis": "save, GitHub (#1275): the account is right, and GitHub will not let the token make a repository; nothing was saved",
         "tokenCannotReachSites": "save: the token cannot reach one or more of this folder's class websites (unreachable lists them); nothing was saved",
         "sitesNotChecked": "save: a class website could not be checked (no answer, or not the service's own); nothing was saved",
         "couldNotSave": "save: accepted, and the store refused to keep it",
@@ -32909,14 +32917,15 @@
       ]
     },
     "check": {
-      "rule": "What the service's answer about a token means, as '<answer> <problem> <endsOn>' with '-' for nothing. Netlify: GET https://api.netlify.com/api/v1/user, classified by the #716 classifier (app-rules.json -> savedTokenCheck) and nothing more; Netlify's answer describes the account, not the token, so it never has an end date. Cloudflare: GET https://api.cloudflare.com/client/v4/user/tokens/verify, classified the same way; an accepted answer whose own status is expired or disabled is refused (tokenExpired, tokenDisabled), and its expires_on is the end date (endDate.reading). With an Account ID it then asks GET /accounts/{id}/pages/projects: accepted goes on, Cloudflare's own refusal (400, 401, 403, or 404 with success false) is tokenCannotUseAccount, anything else is unheard.",
+      "rule": "What the service's answer about a token means, as '<answer> <problem> <endsOn>' with '-' for nothing. Netlify: GET https://api.netlify.com/api/v1/user, classified by the #716 classifier (app-rules.json -> savedTokenCheck) and nothing more; Netlify's answer describes the account, not the token, so it never has an end date. Cloudflare: GET https://api.cloudflare.com/client/v4/user/tokens/verify, classified the same way; an accepted answer whose own status is expired or disabled is refused (tokenExpired, tokenDisabled), and its expires_on is the end date (endDate.reading). With an Account ID it then asks GET /accounts/{id}/pages/projects: accepted goes on, Cloudflare's own refusal (400, 401, 403, or 404 with success false) is tokenCannotUseAccount, anything else is unheard. GitHub: GET https://api.github.com/user, classified the same way; its end date is a header of that answer (endDate.reading.githubRule). That answer names the account and not what the token may do, so a SAVE then asks for a repository with no name, POST https://api.github.com/user/repos with the body {} (#1275). GitHub makes no repository without a name, so nothing can change. Its own 403 whose message is \"Resource not accessible by personal access token\" is refused tokenCannotDoThis, before any website is tried and with nothing saved. EVERY other answer (422, which is GitHub asking for the name, no answer, a limit on requests, a web filter's page) goes on, because only that one is GitHub's word about the token. status never asks it.",
       "routes": {
         "netlifyUser": "https://api.netlify.com/api/v1/user",
         "netlifySite:{id}": "https://api.netlify.com/api/v1/sites/{id}",
         "cloudflareVerify": "https://api.cloudflare.com/client/v4/user/tokens/verify",
         "cloudflareAccountProjects": "https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects",
         "cloudflareProject:{name}": "https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects/{name}",
-        "githubUser": "https://api.github.com/user"
+        "githubUser": "https://api.github.com/user",
+        "githubRepositories": "https://api.github.com/user/repos"
       },
       "cases": [
         {"name": "Netlify accepts it: no end date to give", "service": "netlify", "answers": {"netlifyUser": {"status": 200, "body": "{\"id\":\"5f1e\",\"email\":\"teacher@example.com\"}"}}, "expect": "accepted - -"},
@@ -32934,7 +32943,20 @@
         {"name": "the account's projects could not be asked", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 500, "body": "<html>oops</html>"}}, "expect": "unheard - -"},
         {"name": "a web filter's 403 in front of the projects is not Cloudflare's answer", "service": "cloudflare", "account": "0123456789abcdef0123456789abcdef", "answers": {"cloudflareVerify": {"status": 200, "body": "{\"result\":{\"status\":\"active\"},\"success\":true}"}, "cloudflareAccountProjects": {"status": 403, "body": "<html>Blocked by the school's web filter</html>"}}, "expect": "unheard - -"},
         {
-          "name": "GitHub accepts it: no end date is read",
+          "name": "GitHub accepts it and says when it ends",
+          "service": "github",
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "tokenEnds": "2027-07-31 04:00:00 UTC",
+              "body": "{\"login\":\"quill\",\"id\":583231}"
+            }
+          },
+          "expect": "accepted - 2027-07-31T04:00:00Z",
+          "why": "tokenEnds is the header github-authentication-token-expiration. status asks nothing more: what the token may do is asked when it is saved."
+        },
+        {
+          "name": "GitHub accepts a token with no end date",
           "service": "github",
           "answers": {
             "githubUser": {
@@ -33007,6 +33029,93 @@
             "githubUser": {
               "status": 200,
               "body": "{\"login\":\"quill\",\"id\":583231}"
+            },
+            "githubRepositories": {
+              "status": 422,
+              "body": "{\"message\":\"Repository creation failed.\",\"errors\":[{\"resource\":\"Repository\",\"code\":\"missing_field\",\"field\":\"name\"}]}"
+            }
+          },
+          "expect": {
+            "saved": true,
+            "answer": "accepted",
+            "endsOn": null,
+            "problem": null,
+            "unreachable": []
+          },
+          "stored": true
+        },
+        {
+          "name": "Settings: a GitHub token that may make a repository is saved, with its end date",
+          "action": "save",
+          "service": "github",
+          "markers": [],
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "tokenEnds": "2027-07-31 04:00:00 UTC",
+              "body": "{\"login\":\"quill\",\"id\":583231}"
+            },
+            "githubRepositories": {
+              "status": 422,
+              "body": "{\"message\":\"Repository creation failed.\",\"errors\":[{\"resource\":\"Repository\",\"code\":\"missing_field\",\"field\":\"name\"}]}"
+            }
+          },
+          "expect": {
+            "saved": true,
+            "answer": "accepted",
+            "endsOn": "2027-07-31T04:00:00Z",
+            "problem": null,
+            "unreachable": []
+          },
+          "stored": true,
+          "requests": 2
+        },
+        {
+          "name": "Settings: a GitHub token that may not make a repository is not saved",
+          "action": "save",
+          "service": "github",
+          "markers": [
+            {
+              "place": "ICS3U/1",
+              "owner": "quill",
+              "value": "ics3u-s1-2026-quillfeather"
+            }
+          ],
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "tokenEnds": "2027-07-31 04:00:00 UTC",
+              "body": "{\"login\":\"quill\",\"id\":583231}"
+            },
+            "githubRepositories": {
+              "status": 403,
+              "body": "{\"message\":\"Resource not accessible by personal access token\",\"documentation_url\":\"https://docs.github.com/rest/repos/repos#create-a-repository-for-the-authenticated-user\",\"status\":\"403\"}"
+            }
+          },
+          "expect": {
+            "saved": false,
+            "answer": "refused",
+            "endsOn": "2027-07-31T04:00:00Z",
+            "problem": "tokenCannotDoThis",
+            "unreachable": []
+          },
+          "stored": false,
+          "requests": 2,
+          "why": "#1275: it was saved and Settings said \"Connected to GitHub.\"; the teacher learned of it when a deploy stopped."
+        },
+        {
+          "name": "Settings: GitHub's trouble with that question says nothing of the token",
+          "action": "save",
+          "service": "github",
+          "markers": [],
+          "answers": {
+            "githubUser": {
+              "status": 200,
+              "body": "{\"login\":\"quill\",\"id\":583231}"
+            },
+            "githubRepositories": {
+              "status": 403,
+              "body": "{\"message\":\"You have exceeded a secondary rate limit.\"}"
             }
           },
           "expect": {
@@ -33033,6 +33142,10 @@
             "githubUser": {
               "status": 200,
               "body": "{\"login\":\"someone-else\",\"id\":9}"
+            },
+            "githubRepositories": {
+              "status": 422,
+              "body": "{\"message\":\"Repository creation failed.\",\"errors\":[{\"resource\":\"Repository\",\"code\":\"missing_field\",\"field\":\"name\"}]}"
             }
           },
           "expect": {
@@ -33106,6 +33219,14 @@
     },
     "endDate": {
       "reading": {
+        "githubRule": "GitHub sends the end date of a token that has one with every answer, in the header github-authentication-token-expiration, as `2027-01-09 00:30:58 UTC` (seen 1 January 2027, #669's trial). It is kept as the same instant in ISO 8601, the shape both apps read back: UTC becomes Z, and an offset gets its colon. Anything else is no end date.",
+        "githubCases": [
+          {"name": "in UTC", "header": "2027-01-09 00:30:58 UTC", "endsOn": "2027-01-09T00:30:58Z"},
+          {"name": "with an offset", "header": "2027-07-31 00:00:00 -0400", "endsOn": "2027-07-31T00:00:00-04:00"},
+          {"name": "an offset with its colon", "header": "2027-07-31 00:00:00 +05:30", "endsOn": "2027-07-31T00:00:00+05:30"},
+          {"name": "a token with no end date", "header": "", "endsOn": null},
+          {"name": "another shape", "header": "31 July 2027", "endsOn": null}
+        ],
         "rule": "Cloudflare: the end date is result.expires_on of GET /user/tokens/verify, kept exactly as written when it is an ISO 8601 date and time (a date, T, hours, minutes and seconds, an optional fraction, then Z or an offset written +hh:mm, the shape both apps read back), and nothing otherwise; result.status is read beside it. Documented at developers.cloudflare.com/api/resources/user/subresources/tokens/methods/verify/ (read 2026-11-13): status is active, disabled or expired, and expires_on is an optional date-time. Netlify: none. Its only token check, GET /api/v1/user, describes the account (open-api.netlify.com, read 2026-11-13), and no documented endpoint returns a personal access token's expiry. To be measured by the director with a test token: the instant Cloudflare stores for an end date chosen in its dashboard's TTL picker (midnight UTC, or the teacher's local midnight).",
         "cases": [
           {"name": "an end date in UTC", "body": "{\"result\":{\"id\":\"ed17\",\"status\":\"active\",\"expires_on\":\"2027-07-01T00:00:00Z\"},\"success\":true}", "expect": {"status": "active", "endsOn": "2027-07-01T00:00:00Z"}},
@@ -33136,11 +33257,14 @@
       ],
       "marker": {
         "prefix": "PLANTOIR_TOKEN_ENDS:",
-        "rule": "Printed by a deploy to Cloudflare after its token check has been accepted: 'PLANTOIR_TOKEN_ENDS: cloudflare <endsOn>' or 'PLANTOIR_TOKEN_ENDS: cloudflare none'. Nothing when Cloudflare could not be asked, so a dropped connection never erases a date the app already has. The app keeps it as the date the Deploy screen warns from, and writes the trail line endDateLearned when the date it keeps changes. Machinery, kept out of the console by transcriptStripping.machineLines. It costs no request of its own: the date is read from the answer the deploy's own token check already had (the saved token's check, or the pasted token's), so a test that stands in for those checks reaches no host through it (review M4, W4).",
+        "rule": "Printed by a deploy to Cloudflare, and by one to GitHub Pages (#1275), after its token check has been accepted: 'PLANTOIR_TOKEN_ENDS: cloudflare <endsOn>' or 'PLANTOIR_TOKEN_ENDS: cloudflare none', with github for GitHub. Each service's date is kept on its own. Nothing when Cloudflare could not be asked, so a dropped connection never erases a date the app already has. The app keeps it as the date the Deploy screen warns from, and writes the trail line endDateLearned when the date it keeps changes. Machinery, kept out of the console by transcriptStripping.machineLines. It costs no request of its own: the date is read from the answer the deploy's own token check already had (the saved token's check, or the pasted token's), so a test that stands in for those checks reaches no host through it (review M4, W4).",
         "cases": [
           {"line": "PLANTOIR_TOKEN_ENDS: cloudflare 2027-07-01T00:00:00Z", "expect": {"service": "cloudflare", "endsOn": "2027-07-01T00:00:00Z"}},
           {"line": "PLANTOIR_TOKEN_ENDS: cloudflare none", "expect": {"service": "cloudflare", "endsOn": null}},
           {"line": "PLANTOIR_TOKEN_ENDS: cloudflare cleared", "expect": {"service": "cloudflare", "endsOn": null, "cleared": true}, "why": "GitHub #926: the saved token was refused and cleared, so the kept date goes, with no trail line of its own. A token pasted in the same run prints its own date after this line."},
+          {"line": "PLANTOIR_TOKEN_ENDS: github 2027-07-31T04:00:00Z", "expect": {"service": "github", "endsOn": "2027-07-31T04:00:00Z"}},
+          {"line": "PLANTOIR_TOKEN_ENDS: github none", "expect": {"service": "github", "endsOn": null}},
+          {"line": "PLANTOIR_TOKEN_ENDS: github cleared", "expect": {"service": "github", "endsOn": null, "cleared": true}},
           {"line": "PLANTOIR_TOKEN_ENDS: netlify 2027-07-01T00:00:00Z", "expect": null, "why": "Netlify gives no end date, so a line naming it is not ours."},
           {"line": "PLANTOIR_TOKEN_ENDS: cloudflare next-July", "expect": null},
           {"line": "PLANTOIR_TOKEN_ENDS: cloudflare 2027-07-01T00:00:00Z extra", "expect": null}
@@ -33184,6 +33308,7 @@
       "problemTokenExpired": "That token has already expired. Nothing was changed.",
       "problemTokenDisabled": "{service} says that token is turned off. Nothing was changed.",
       "problemTokenCannotUseAccount": "That token cannot deploy to the Cloudflare account in Settings. Check that it has the 'Cloudflare Pages - Edit' permission and names that account.",
+      "problemTokenCannotDoThis": "Your {service} token can’t deploy to your account.\n\n“All repositories” was probably not chosen when the token was made, or the form was filled in without Plantoir’s link.\n\nChoose “All repositories”.",
       "problemUnheard": "Plantoir could not reach {service} to check this token, so it was not saved.\n\nThis {machine} may be offline, or the network may be waiting for you to sign in.\n\nConnect, then choose Save again.",
       "problemCouldNotSave": "{service} accepted this token, but it could not be saved on this {machine}.\n\nThe {machine}’s {passwordStore}, where passwords are kept, may be locked.\n\nRestart the {machine}, then add the token again.",
       "problemAccountNotValid": "The Cloudflare Account ID in Settings is not a whole ID, so the token was not checked or saved. Correct the Account ID first.",
@@ -33212,8 +33337,8 @@
       "useNewToken": "Use the New Token",
       "placeSection": "{course} section {section}",
       "placeUnitPlans": "{course} unit plans for {year}",
-      "deployScreenEndsSoon": "The Cloudflare token ends on {date}. Make a new one and change it in {deployingSettings} before then.",
-      "deployScreenEnded": "The Cloudflare token ended on {date}, so deploys to Cloudflare will stop. Change it in {deployingSettings}.",
+      "deployScreenEndsSoon": "The {service} token ends on {date}. Make a new one and change it in {deployingSettings} before then.",
+      "deployScreenEnded": "The {service} token ended on {date}, so deploys to {service} will stop. Change it in {deployingSettings}.",
       "openSettingsButton": "Open Settings…"
     },
      "shownFor": {
@@ -33258,7 +33383,11 @@
          {"name": "cloudflare: a new token, tokenExpired", "destination": "cloudflare", "action": "save", "answer": "refused", "problem": "tokenExpired", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemTokenExpired"}},
          {"name": "cloudflare: a new token, tokenDisabled", "destination": "cloudflare", "action": "save", "answer": "refused", "problem": "tokenDisabled", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemTokenDisabled"}},
          {"name": "cloudflare: a new token, tokenCannotUseAccount", "destination": "cloudflare", "action": "save", "answer": "refused", "problem": "tokenCannotUseAccount", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemTokenCannotUseAccount"}},
-         {"name": "cloudflare: a new token, accountNotValid", "destination": "cloudflare", "action": "save", "answer": "notSent", "problem": "accountNotValid", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemAccountNotValid"}}
+         {"name": "cloudflare: a new token, accountNotValid", "destination": "cloudflare", "action": "save", "answer": "notSent", "problem": "accountNotValid", "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemAccountNotValid"}},
+         {"name": "github: accepted, no end date", "destination": "github", "action": "status", "answer": "accepted", "problem": null, "endsOn": null, "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"status": "statusConnected"}},
+         {"name": "github: ends in months", "destination": "github", "action": "status", "answer": "accepted", "problem": null, "endsOn": "2027-07-31T04:00:00Z", "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"status": "statusConnectedEndsOn"}},
+         {"name": "github: ends in under 30 days", "destination": "github", "action": "status", "answer": "accepted", "problem": null, "endsOn": "2027-03-20T00:00:00Z", "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"status": "statusConnectedEndsSoon"}},
+         {"name": "github: a new token that may not make a repository", "destination": "github", "action": "save", "answer": "refused", "problem": "tokenCannotDoThis", "endsOn": "2027-07-31T04:00:00Z", "now": "2027-03-01T12:00:00Z", "timeZone": "America/Toronto", "expect": {"sheet": "problemTokenCannotDoThis"}}
        ]
      },
      "accountRow": {
@@ -33407,7 +33536,7 @@
        "apps": "The unreachable question's buttons (#987, Apple's HIG, Alerts): cancelButton, which answers Escape and Command-Period, then useNewToken, drawn plain, never red (#1129); neither is the default, so Return does nothing, because the new token would move students' links. cancelButton replaced keepOldToken (\"Keep My Old Token\") and dontSaveNewToken (\"Don't Save It\"): \"Always use 'Cancel' to title a button that cancels the alert's action.\" Its trail line still depends on whether a token was saved before the change: keptOld when one was, refused with tokenCannotReachSites when none was (review M7). notAnswered (answerShape.fields.answer) is shown with statusNotAnswered and problemNotAnswered (review M2)."
     },
     "trail": {
-      "rule": "Five events (activityTrail.mustRecord): token changed in Settings, token removed in Settings, token change refused in Settings, old token kept in Settings, and the Cloudflare token's end date learned. Each carries the destination and, where it applies, the problem key, how many sections could not be reached, or the end date and what read it ({source}: sourceSettings, sourceDeploy or sourceScheduledDeploy). The end-date line is written only when the date the app keeps changes, so a deploy that reads the same date again writes nothing (review I4). Never the token, the Account ID, a site's name or an address. When no token was saved before the change, Cancel on the unreachable question writes the refused line with tokenCannotReachSites rather than keptOld.",
+      "rule": "Five events (activityTrail.mustRecord): token changed in Settings, token removed in Settings, token change refused in Settings, old token kept in Settings, and a token's end date learned (Cloudflare's or GitHub's). Each carries the destination and, where it applies, the problem key, how many sections could not be reached, or the end date and what read it ({source}: sourceSettings, sourceDeploy or sourceScheduledDeploy). The end-date line is written only when the date the app keeps changes, so a deploy that reads the same date again writes nothing (review I4). Never the token, the Account ID, a site's name or an address. When no token was saved before the change, Cancel on the unreachable question writes the refused line with tokenCannotReachSites rather than keptOld.",
       "lines": {
         "changed": "Settings ▸ Deploying — changed the {service} token",
         "changedUnchecked": "Settings ▸ Deploying — changed the {service} token, though {count} class website(s) could not be checked",
@@ -33415,8 +33544,8 @@
         "removed": "Settings ▸ Deploying — removed the {service} token",
         "refused": "Settings ▸ Deploying — a new {service} token was not saved: {problem}",
         "keptOld": "Settings ▸ Deploying — kept the old {service} token, because the new one cannot reach {count} class website(s)",
-        "endDateLearned": "The Cloudflare token's end date is now {date}, as {source} read it",
-        "endDateNone": "The Cloudflare token has no end date, as {source} read it",
+        "endDateLearned": "The {service} token's end date is now {date}, as {source} read it",
+        "endDateNone": "The {service} token has no end date, as {source} read it",
         "sourceSettings": "Settings ▸ Deploying",
         "sourceDeploy": "a deploy",
         "sourceScheduledDeploy": "a scheduled deploy"
@@ -33428,7 +33557,7 @@
       "A network check each time the section's Deploy screen opens (review MUST 2): the warning is drawn from the date the last check read, kept in the app's settings; it is not secret.",
       "Saying 'the Account ID was not checked' when Settings has no Account ID: every deploy to Cloudflare from Plantoir already refuses without one (#668), so the line would only repeat what the field above it shows.",
       "Clearing a refused token from Settings' status check, as a deploy's saved-token check does (#716): Settings shows it refused and leaves the change to the teacher.",
-      "A GitHub Pages section and its end date in this piece: that GitHub returns an end date must be measured with a real token first (first ruling); it is #669's, and 669b adds GitHub to the reachability check.",
+      "A GitHub Pages section and its end date in this piece: that GitHub returns an end date must be measured with a real token first (first ruling); it is #669's, and 669b adds GitHub to the reachability check. Done since in #1275 (endDate.reading.githubRule).",
       "Saving a token with the store tool's -w <token> on its command line, where ps shows it while the tool runs: since the fix review (N2) the launcher writes the command on security -i's standard input instead, measured on a throwaway keychain (documentation/07-deployment.md, the #696 section). Escaping it there with bash's ${…//…/…} was rejected too, because its handling of a backslash in the replacement changed in bash 5.2; sed on a pipe does it.",
       "A count of scheduled deploys in Remove's question (the plan's tokenRemoveScheduledCount): the question says in words that a deploy set for later will not run, which is true whether there is one or none, and needs no reading of every course's schedule."
     ]
@@ -37408,7 +37537,7 @@
         "fill": "none",
         "lineNumbers": true
       },
-      "diagrams": "#1252: the words in a Mermaid diagram's boxes print in the face and size they have on screen, not the handout's: each box was made for its words by measuring them, and in the handout's smaller, narrower type they stood left of its middle. In black, or, under \u2318P from a dark page, in the page's own colour before the whole diagram is turned to light.",
+      "diagrams": "#1252: the words in a Mermaid diagram's boxes print in the face and size they have on screen, not the handout's: each box was made for its words by measuring them, and in the handout's smaller, narrower type they stood left of its middle. On paper a diagram is always the light page's drawing (#1261).",
       "why": "Russell's print of MVVM Review (2026-10-09) carried every answer in a tinted box under a coloured icon. REJECTED: stripping every box, the worked examples included - the LaTeX handouts this matches keep their peach example boxes, and a worked example set apart is what a student looks back at (the director's ruling 499-2)."
     },
     "completeness": {
@@ -37454,6 +37583,7 @@
       "controls": [".expand-button", ".clipboard-button", "a[role=\"anchor\"]", "#mermaid-container"],
       "controlsWhy": "#1251: a diagram's two buttons, a block of code's one and a heading's link to itself show while the pointer is over them, and Safari printed a diagram's so; the last is the window a diagram is enlarged in. They do something only on a screen, so they are never printed.",
       "diagrams": "#1251: a Mermaid diagram that fits on a sheet is never cut by the end of one: it goes whole to the next, as it does on a printable page. Safari cut one through its last box; Chrome never did, since it does not break a box that can scroll.",
+      "darkPage": "#1261, #577: ⌘P of a dark page prints in light colours, printable page or not: the page's colours are switched as the print begins and back when it ends, and the paper is white. A diagram on a dark page is drawn twice as the page opens, and its light drawing, kept beside the dark one and seen nowhere else, is the one on paper: the paper is the same as a light page's (ruling 380). What a browser says about the computer's light or dark look while it prints, and just after, is never taken for a change of it: the page is left as the visitor had it, nothing is kept as their choice, and no diagram is drawn again in the middle of a print, where its words come out cut off.",
       "columnCap": "8.5in",
       "never": ["html.plantoir-printable", "html.plantoir-print-frame"],
       "why": "Quartz ships no print rules, so ⌘P laid out the screen's page. Measured (Chrome for Testing 155 and Safari 26, macOS 26, a 40-paragraph page loaded in a 1512 px window): Chrome prints letter paper 739 px wide, under Quartz's 800 px breakpoint, so the page printed in the phone layout, where the folder list of a page loaded at desktop width is an opaque panel drawn OVER the article - paragraphs 03 to 13 of the test page had no ink on paper, while their words stayed in the PDF's text layer (which is why #454's text comparison could not see it). Safari prints at the window's width, so the left sidebar printed and the column's right edge ran off the paper. With the block: no word without ink, no word past the edge, about the same page counts. The frame is excluded because it has a `.page` too and Paged.js applies print media: without that exclusion both landscape handouts were refused as words.incomplete. REJECTED: hiding the sidebars only (Safari kept the grid's tracks and printed a quarter-width column over 7 pages); no column cap (Safari clipped 50 words); a 7 in cap as on printable pages (Chrome clipped more of a wide table and formulas); hiding only the folder panel (Safari still clipped, and printed the folder list). documentation/06-quartz-customizations.md F9."
@@ -37498,7 +37628,9 @@
           "starters/Handout.tex",
           "starters/Handout - Answers.tex",
           "starters/Quiz.tex",
-          "starters/Quiz - Solutions.tex"
+          "starters/Quiz - Solutions.tex",
+          "starters/Task Cards.tex",
+          "starters/Task Cards - Answers.tex"
         ],
         "mentionedBy": [
           "plantoir-printing",
@@ -37533,7 +37665,22 @@
             "\\answerroom",
             "\\markflag",
             "\\markernote",
-            "\\stepnote"
+            "\\stepnote",
+            "\\score",
+            "\\pagemarks",
+            "\\slashtotal",
+            "\\parthead",
+            "\\ch",
+            "\\rch"
+          ],
+          "starters/Task Cards.tex": [
+            "\\definecard",
+            "\\cardsheet",
+            "\\widesheet",
+            "\\teacherpage",
+            "\\teacherwide",
+            "\\suit",
+            "\\playingcard"
           ]
         },
         "patterns": [
@@ -37541,11 +37688,13 @@
           "patterns/finite_differences.tex",
           "patterns/finite_differences.py",
           "patterns/worked_examples.tex",
-          "patterns/graphs.tex"
+          "patterns/graphs.tex",
+          "patterns/code.tex",
+          "patterns/planning_grid.tex"
         ],
-        "patternsRule": "#859 (2026-11-13): every file under patterns/, each named in the skill in backticks. The .tex patterns compile alone with tectonic, and worked_examples.tex and graphs.tex repeat starters/Handout.tex's preamble line for line between the markers `The starter's preamble` and `End of the starter's preamble`, so a pattern copied into a handout needs nothing added (scripts/test_handout_starters.py compiles them and compares the preambles).",
+        "patternsRule": "#859 (2026-11-13): every file under patterns/, each named in the skill in backticks. The .tex patterns compile alone with tectonic, and worked_examples.tex and graphs.tex repeat starters/Handout.tex's preamble line for line between the markers `The starter's preamble` and `End of the starter's preamble`, so a pattern copied into a handout needs nothing added (scripts/test_handout_starters.py compiles them and compares the preambles). code.tex (#1262) repeats starters/Quiz.tex's preamble and adds the coloured code block between its two marker lines: one named step, \\colourcode, runs Pygments on each piece of code, so the page is typeset with shell-escape; a line wider than its box, a block longer than a page, a blank that was not made or is too narrow for its answer, and Pygments not running or not knowing the language, each stop the page. An answer is saved by name (saveanswer) and never stands in the code of a question. planning_grid.tex (#1264) is two half sheets with a cut line, whose squares shrink to fit their rows and columns. Every package and font file a starter or pattern names is one Plantoir carries.",
         "checker": "tools/check_handout.py",
-        "checkerRule": "#859 (2026-11-13): a stdlib Python checker shipped with the skill, named in it in backticks, that the assistant runs before handing over when Python is there (the skill's section 8). It reads the source, its wrappers, its PDFs and its folder; prints one line per problem, each starting with a rule's name; exits 1 when there is any; changes and deletes nothing; and ends every run with what it cannot check, which the skill sends to the rendered pages. `--self-test` breaks each rule on a small source and must see it fire, and see nothing on the clean one. scripts/test_handout_starters.py runs the self-test, runs the checker on every starter and pattern (placeholders filled in as a teacher would) expecting nothing, and runs it on a broken copy of the starter for each rule expecting that rule. A rule in its NOTE_RULES (since the #859 fix rounds, `key-only-graph`, the owner ruling a graph only in the key allowed where it serves the topic, and `key-columns`, a key whose `tasks` column count differs, which his own templates do where the answers need the room) is printed as a `note:` line and never counted, so it never makes the exit code 1. Windows inherits it through PythonToolchainTests."
+        "checkerRule": "#859 (2026-11-13): a stdlib Python checker shipped with the skill, named in it in backticks, that the assistant runs before handing over when Python is there (the skill's section 8). It reads the source, its wrappers, its PDFs and its folder; prints one line per problem, each starting with a rule's name; exits 1 when there is any; changes and deletes nothing; and ends every run with what it cannot check, which the skill sends to the rendered pages. `--self-test` breaks each rule on a small source and must see it fire, and see nothing on the clean one. scripts/test_handout_starters.py runs the self-test, runs the checker on every starter and pattern (placeholders filled in as a teacher would) expecting nothing, and runs it on a broken copy of the starter for each rule expecting that rule. A rule in its NOTE_RULES (since the #859 fix rounds, `key-only-graph`, the owner ruling a graph only in the key allowed where it serves the topic, and `key-columns`, a key whose `tasks` column count differs, which his own templates do where the answers need the room) is printed as a `note:` line and never counted, so it never makes the exit code 1. Windows inherits it through PythonToolchainTests. Since #1262 and #1264 it also finds coloured code in a multiple-choice option (code-option), a code box without its width check (code-width), marks that are not the sums of the marks column (marks-total) and a task card on no sheet or missing from the teacher set (card-missing); code in a plain listing is a note (code-plain)."
       },
       "appRecordingsSkill": {
         "rule": "The skill `plantoir-app-recordings` (#1080) sits beside the others in support/agent_guidance/skills and reaches a working folder the same way, so it needs no code on either platform. It makes a still or a short silent video of an app running, for a course page: asks before it drives the teacher's screen, builds what students will have and never a student's repository, hides everything behind the window, takes every still and every video of ONE window, by its window number, never of the screen or a region of it (the owner's rule of 2026-12-17: whatever else is open can show student names), records with real clicks, checks every take, puts the .mp4 in Media, and restores the screen by process id. `tools` are the small Swift programs it ships, each named in the skill in backticks; an assistant compiles them into a scratch folder. It works on a Mac only and says so: on Windows the same files are written, and the skill has the assistant offer pictures the teacher takes instead. It is named by both root files and by each skill in `mentionedBy`, and is not in pageAuthoringSkill.routesTo, whose skills each write a part of a page. scripts/test_app_recordings_skill.py checks all of this on both platforms, and on a Mac compiles each tool in Swift 6 mode.",
@@ -37601,6 +37750,14 @@
           "are never linked from a page either"
         ],
         "plantoir-handouts": [
+          "**The marks stand in a column of their own, at the left.**",
+          "**Each category's total is beside the title, under a slash.**",
+          "**The options of a multiple-choice question are never coloured.**",
+          "**No line of code is wider than its box.**",
+          "**Never place a back by hand.**",
+          "**If you have neither `typeset_pdf` nor Pygments, install nothing.**",
+          "Never type the answer itself in the",
+          "tectonic -Z shell-escape",
           "**A lettered part hangs under its first word.**",
           "Say what the student sees, then what to do",
           "**The course's How I Teach page comes first.**",
@@ -46660,7 +46817,7 @@
   },
   "folderPageAddresses": {
     "note": "GitHub issue #849, ruling 355 (Russell, 2027-01-01): \"just go to option a. I want maximum compatibility\", and the same day \"We if can avoid having unnecessary page endings like .HTML show to end users that would be good\". Quartz writes a page link without `.html`, which a plain web host answers with 404: measured 2027-01-01 on the example course, 4,193 of 4,193 page links failed on nginx as installed, Apache with MultiViews off, a bucket website (a local stand-in) and Python's http.server. Measured the same day on those four: every one serves a folder's index.html at the folder's address, and redirects the address without its slash, so the folder form needs nothing from the host and shows no `.html`. One implementation, scripts/folder_site.py, run by every build for deploying (build_site.py -> _check_mirror_and_mark) because the Mac's folder deploy runs on the host with no Python; deploy.sh and deploy.ps1 copy what it made. Run by scripts/test_folder_site.py. documentation/07-deployment.md -> 'A folder deploy's links name real files (#849)'.",
-    "rule": "In a site deployed to a folder, every link names a file that is in the folder, with no help from the web host, and a page's address shows no `.html`. Each page X.html of the site is X/index.html, and a link to it is X/. The pages that keep their file: every index.html, 404.html, and a page whose folder cannot be made because X/index.html or a file X is there already or X ends with a dot; a link to that last kind says X.html. Every address in a page is written again from where the page now is: href, src, srcset, poster and their like, the refresh and canonical of an alias page, the roots and addresses kept in the data- attributes addressesInData names and in no other, and the search list the page's own script fetches. The addresses the site's scripts make (sidebar, search and its previews, My Progress, and the site's root, which quizzes, tasks, runnable code, maths, diagrams and drawings use) are made the same way, by editing prescript.js and postscript.js in the folder's copy only. sitemap.xml's <loc> and index.xml's <link> take the slash; <guid> never changes. data-slug, and so every name the site keeps a student's ticks and answers under, is unchanged. public/ is never written: Netlify, Cloudflare Pages, GitHub Pages and the preview have the bytes the build made.",
+    "rule": "In a site deployed to a folder, every link names a file that is in the folder, with no help from the web host, and a page's address shows no `.html`. Each page X.html of the site is X/index.html, and a link to it is X/. The pages that keep their file: every index.html, 404.html, and a page whose folder cannot be made because X/index.html or a file X is there already or X ends with a dot; a link to that last kind says X.html. Every address in a page is written again from where the page now is: href, src, srcset, poster and their like, the refresh and canonical of an alias page, the roots and addresses kept in the data- attributes addressesInData names and in no other, a url(...) in the page's own styles (addressesInStyles), and the search list the page's own script fetches. The addresses the site's scripts make (sidebar, search and its previews, My Progress, and the site's root, which quizzes, tasks, runnable code, maths, diagrams and drawings use) are made the same way, by editing prescript.js and postscript.js in the folder's copy only. sitemap.xml's <loc> and index.xml's <link> take the slash; <guid> never changes. data-slug, and so every name the site keeps a student's ticks and answers under, is unchanged. public/ is never written: Netlify, Cloudflare Pages, GitHub Pages and the preview have the bytes the build made.",
     "made": {
       "folder": "folder-site",
       "idFile": ".folder-site-build-id",
@@ -46678,6 +46835,48 @@
         "data-music": ["engine", "sounds"],
         "data-phet": ["url"]
       }
+    },
+    "addressesInStyles": {
+      "note": "GitHub issue #1276. A page that hands out its own PDF (print_pdf) declares the typefaces it prints in inside its own <style>; in a folder deploy they named no file, so it printed in another typeface.",
+      "rule": "A url(...) in a page's own <style>, or in a style attribute, is written again when it names a file of the site, in double quotes, single quotes or none. Every other byte of the style is kept. A <style> written inside a program or a quiz is a teacher's words and is never read.",
+      "cases": [
+        {
+          "name": "a typeface of the page's own",
+          "page": "Concepts/Functions.html",
+          "css": "@font-face { src: url(\"../Media/circuit.png\") format(\"woff2\"); }",
+          "expected": "@font-face { src: url(\"../../Media/circuit.png\") format(\"woff2\"); }"
+        },
+        {
+          "name": "single quotes",
+          "page": "Key-Links.html",
+          "css": "background: url('./Media/circuit.png')",
+          "expected": "background: url('../Media/circuit.png')"
+        },
+        {
+          "name": "no quotes, and two in one style",
+          "page": "Concepts/Functions.html",
+          "css": "background: url( ../Media/circuit.png ), URL(/Media/circuit.png)",
+          "expected": "background: url( ../../Media/circuit.png ), URL(../../Media/circuit.png)"
+        },
+        {
+          "name": "a page that does not move",
+          "page": "index.html",
+          "css": "background: url(./Media/circuit.png)",
+          "expected": "background: url(./Media/circuit.png)"
+        },
+        {
+          "name": "a picture written into the style, another website, and a place on the page",
+          "page": "Concepts/Functions.html",
+          "css": "a { background: url(\"data:image/png;base64,AA==\") } b { background: url(https://example.org/Media/circuit.png) } c { fill: url(#shade) }",
+          "expected": "a { background: url(\"data:image/png;base64,AA==\") } b { background: url(https://example.org/Media/circuit.png) } c { fill: url(#shade) }"
+        },
+        {
+          "name": "a file that is not in the site",
+          "page": "Concepts/Functions.html",
+          "css": "background: url(../Media/missing.png)",
+          "expected": "background: url(../Media/missing.png)"
+        }
+      ]
     },
     "siteForCases": {
       "pages": [
@@ -54212,7 +54411,7 @@
         {"status": 500, "means": "askThePlayer"},
         {"status": null, "means": "askThePlayer"}
       ],
-      "player": "Broken only when YouTube's player states ERROR, or Vimeo's player answers 404 or either host's player is that of a private video (video-player.js says PRIVATE; `playerWordCases`). OK with a video element is ok. Every other word (LOGIN_REQUIRED, UNPLAYABLE, and LOCKED for a Vimeo player that asks for something first) is notSaid: YouTube also says LOGIN_REQUIRED when it doubts that a person is asking. Vimeo's public 404 is never enough: it says that of a private video, and of a working unlisted one asked about without its private part (tried on 28 December 2026), so only its player's own word is broken, and when the player does not settle it the video is unknown. Otherwise no word at all by the page's limit is notSaid when the public address or the player answered at all, and unknown when neither did.",
+      "player": "Broken only when YouTube's player states ERROR, or Vimeo's player answers 404, or Vimeo's player answers 403 and its public address answered 404, or either host's player is that of a private video (video-player.js says PRIVATE; `playerWordCases`). OK with a video element is ok. Every other word (LOGIN_REQUIRED, UNPLAYABLE, and LOCKED for a Vimeo player that asks for something first) is notSaid: YouTube also says LOGIN_REQUIRED when it doubts that a person is asking. Vimeo's public 404 is never enough: it says that of a private video, and of a working unlisted one asked about without its private part (tried on 28 December 2026), so only its player's own word is broken, and when the player does not settle it the video is unknown. Vimeo's player answers 403 for an unlisted video written with only its number (1 January 2027, #1233): students see no video. That 403 alone is not enough either, since a player may refuse for a passing reason; with the public 404 it is two answers that agree. A video its owner limits to certain websites is not caught by this where it plays: there its player answers the page 200. Otherwise no word at all by the page's limit is notSaid when the public address or the player answered at all, and unknown when neither did.",
       "playerWordCases": [
         {"name": "it can be played", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": {"status": "OK"}, "status": "OK"},
         {"name": "private", "address": "https://www.youtube-nocookie.com/embed/AAAAAAAAAAA", "says": {"status": "LOGIN_REQUIRED", "reason": "This video is private"}, "status": "PRIVATE"},
@@ -54230,6 +54429,10 @@
         {"name": "says nothing", "host": "youtube", "answered": 200, "status": null, "video": true, "outcome": "wait"},
         {"name": "Vimeo has it", "host": "vimeo", "answered": 200, "status": "OK", "video": true, "outcome": "ok"},
         {"name": "Vimeo does not", "host": "vimeo", "answered": 404, "status": null, "video": false, "outcome": "broken"},
+        {"name": "Vimeo will not show it here, and its public address does not have it", "host": "vimeo", "publicAnswered": 404, "answered": 403, "status": null, "video": false, "outcome": "broken"},
+        {"name": "Vimeo's player refuses, and its public address settled nothing", "host": "vimeo", "publicAnswered": 403, "answered": 403, "status": null, "video": false, "outcome": "wait"},
+        {"name": "Vimeo's player refuses, and its public address did not answer", "host": "vimeo", "publicAnswered": null, "answered": 403, "status": null, "video": false, "outcome": "wait"},
+        {"name": "YouTube's player refuses", "host": "youtube", "publicAnswered": 403, "answered": 403, "status": null, "video": false, "outcome": "wait"},
         {"name": "private on Vimeo", "host": "vimeo", "answered": 200, "status": "PRIVATE", "video": false, "outcome": "broken"},
         {"name": "Vimeo asks for something first", "host": "vimeo", "answered": 200, "status": "LOCKED", "video": false, "outcome": "notSaid"}
       ],
@@ -54431,7 +54634,7 @@
         "sentence": "A {host} video on “{page}” in {course} Section {section} did not load.",
         "detail": "The video’s owner may have removed it. Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again.",
         "name": "Did not load on the website",
-        "place": "{page}",
+        "place": "{page}, video {number}",
         "whatWentWrong": "A {host} video did not load.",
         "likelyCause": "The video’s owner may have removed it.",
         "whatToDo": "Open the page on the website. If the video does not play there either, choose another one in your notes, then deploy the section again."
@@ -59348,7 +59551,7 @@
       "definedExceptions": ["studentNote"],
       "personKeysWhy": "EVERY key at every depth of the whole kit and the whole marks record is read, free places (checks, summary, closing, feedback, a note's value, accept, a misconception) included (751 fix review F1: the first fix walked only three places). A field key is refused when, read run together whatever its case or separator, it contains one of personWords (studentName, fullName, first_name, Student, e-mail), or is nothing but one of personWholeKeys (first, Last, author). A MAP key (a topic, a version, a point ID, an option letter, under kitMapPlaces and marksMapPlaces in check_kit.py) is data the teacher chose and is read word by word only, so the topic 'ionic-names' passes and 'student-name' does not. The checker reads keys, never what a value says: a name typed inside a sentence is not seen, and its OK output says so. The format's own studentNote, a sentence written TO the student, is the one exception. 'first' and 'last' alone are refused only as a whole key, because they are ordinary words in a topic. The first implementation matched whole keys only, and studentName passed with an OK (751 implementation review M1).",
       "unknownKeys": "Every object the format defines has a fixed set of keys (FORMAT.md's tables), and any other key is refused [unknown-key], so a kit cannot grow a place for a name by inventing one. Keys that start with an underscore are notes and allowed. The marks record's byQuestion, focus and strengths are what a feedback sheet says and are defined by plantoir-marking (#750): inside them only the person check applies. Map keys (version keys, point IDs, option letters, topic keys) are data, checked by reference and by the person check.",
-      "paperAndGuide": "check_kit.py --paper KEY FILE compares a version's .tex with the kit: the \\score{...} marks column, added up by category, must equal the kit's points per category and, question by question in order, each question's points; a paper whose number of \\score marks is not its number of questions (one \\score for a whole part) is refused as one that could not be lined up, never passed on its totals alone (751 fix review F2: two questions' marks swapped inside such a paper passed); the slash totals on the front (a category key, a \\rule blank, then \\,/\\, and the number, as plantoir-handouts' Quiz.tex writes them) must equal the same counts. --guide FILE reads the Marking Guide's \\catrow{key}{out of}{...} rows and \\totalrow{N} and requires a \\pid{ID} for every point. A paper or guide with none of these is refused as unreadable, never passed. The .tex is read rather than a machine-readable line the templates emit, because a line would be typed by hand beside the numbers it describes and could agree with the kit while the printed marks did not (751 implementation review M3). The OK line names what was checked and the counts by category.",
+      "paperAndGuide": "check_kit.py --paper KEY FILE compares a version's .tex with the kit: the \\score{...} marks column, added up by category, must equal the kit's points per category and, question by question in order, each question's points; a paper whose number of \\score marks is not its number of questions (one \\score for a whole part) is refused as one that could not be lined up, never passed on its totals alone (751 fix review F2: two questions' marks swapped inside such a paper passed); the slash totals on the front (one \\slashtotal{K 10} for each category, as plantoir-handouts' Quiz.tex writes them since #1265) must equal the same counts. --guide FILE reads the Marking Guide's \\catrow{key}{out of}{...} rows and \\totalrow{N} and requires a \\pid{ID} for every point. A paper or guide with none of these is refused as unreadable, never passed. The .tex is read rather than a machine-readable line the templates emit, because a line would be typed by hand beside the numbers it describes and could agree with the kit while the printed marks did not (751 implementation review M3). The OK line names what was checked and the counts by category.",
       "base": {
         "kit": 1,
         "test": "Unit 1 Test: Dice Games",
@@ -59449,7 +59652,7 @@
         {"name": "a paper that agrees with the kit", "file": "paper", "version": "A", "expect": "accepted"},
         {"name": "a paper whose marks column says T 3", "file": "paper", "version": "A", "replace": ["\\score{T 2}", "\\score{T 3}"], "expect": "refused", "rule": "paper-marks"},
         {"name": "a paper whose questions carry each other's marks", "file": "paper", "version": "A", "replace": ["\\score{K 1} Which", "\\score{K 1, T 1} Which"], "expect": "refused", "rule": "paper-marks"},
-        {"name": "a paper whose front says T 3", "file": "paper", "version": "A", "replace": ["\\,/\\,2}", "\\,/\\,3}"], "expect": "refused", "rule": "paper-totals"},
+        {"name": "a paper whose front says T 3", "file": "paper", "version": "A", "replace": ["\\slashtotal{T 2}", "\\slashtotal{T 3}"], "expect": "refused", "rule": "paper-totals"},
         {"name": "a paper with no marks column", "file": "paper", "version": "A", "replace": ["\\score{K 1} Which is more likely?\n\\q{1}\\score{T 2}", "Which is more likely?\n\\q{1}"], "expect": "refused", "rule": "paper-marks"},
         {"name": "a paper for a version the kit does not have", "file": "paper", "version": "C", "expect": "refused", "rule": "paper-marks"},
         {"name": "a Marking Guide that agrees with the kit", "file": "guide", "expect": "accepted"},
@@ -59464,14 +59667,14 @@
         {"name": "a studentName key inside a misconception", "file": "kit", "set": [{"path": ["versions", "A", "answers", "A1", "misconceptions", "a"], "value": {"studentName": "x"}}], "expect": "refused", "rule": "forbidden-key"},
         {"name": "an author key inside the marks record's focus", "file": "marks", "set": [{"path": ["focus"], "value": [{"title": "Counting", "author": "x"}]}], "expect": "refused", "rule": "forbidden-key"},
         {"name": "a topic about names is a topic", "file": "kit", "set": [{"path": ["topics", "ionic-names"], "value": {"when": "Naming compounds.", "pages": [{"title": "Names", "path": "Concepts/Names", "anchor": ""}]}}], "expect": "accepted"},
-        {"name": "a part marked with one score and two questions' marks swapped", "file": "paper", "version": "A", "kitSet": [{"path": ["questions"], "value": [{"id": "A1", "part": "A", "skill": "The chance of one roll", "topics": ["chance"]}, {"id": "A2", "part": "A", "skill": "The chance of a coin", "topics": ["chance"]}, {"id": "B1", "part": "B", "skill": "The chance of two rolls", "topics": ["chance"]}, {"id": "B2", "part": "B", "skill": "Counting three rolls"}]}, {"path": ["points", 3], "value": {"id": "A2", "question": "A2", "category": "K", "meaning": "question 2"}}, {"path": ["points", 4], "value": {"id": "B2.1", "question": "B2", "category": "T", "meaning": "the count"}}, {"path": ["versions", "A", "answers", "A2"], "value": {"answer": "b", "accept": []}}, {"path": ["versions", "B", "answers", "A2"], "value": {"answer": "d", "accept": []}}, {"path": ["versions", "A", "answers", "B2.1"], "value": {"answer": "216", "accept": []}}, {"path": ["versions", "B", "answers", "B2.1"], "value": {"answer": "64", "accept": []}}], "paperText": "\\begin{document}\n\\totals{K \\rule[-0.15em]{0.8cm}{0.4pt}\\,/\\,2 \\quad T \\rule[-0.15em]{0.8cm}{0.4pt}\\,/\\,3}\n\\section*{Part A}\\score{K 2}\n\\q{1} Which is more likely?\n\\q{2} Which side lands up?\n\\q{1}\\score{T 1} Two dice are rolled.\n\\q{2}\\score{T 2} Three dice are rolled.\n\\end{document}\n", "expect": "refused", "rule": "paper-marks", "why": "Part A carries one \\score for its two questions, and B1 (2 points in the kit) and B2 (1 point) are printed the other way round. The totals by category agree, so a check of totals alone passes it (measured on the first fix); three marks for four questions cannot be lined up, so it is refused."},
+        {"name": "a part marked with one score and two questions' marks swapped", "file": "paper", "version": "A", "kitSet": [{"path": ["questions"], "value": [{"id": "A1", "part": "A", "skill": "The chance of one roll", "topics": ["chance"]}, {"id": "A2", "part": "A", "skill": "The chance of a coin", "topics": ["chance"]}, {"id": "B1", "part": "B", "skill": "The chance of two rolls", "topics": ["chance"]}, {"id": "B2", "part": "B", "skill": "Counting three rolls"}]}, {"path": ["points", 3], "value": {"id": "A2", "question": "A2", "category": "K", "meaning": "question 2"}}, {"path": ["points", 4], "value": {"id": "B2.1", "question": "B2", "category": "T", "meaning": "the count"}}, {"path": ["versions", "A", "answers", "A2"], "value": {"answer": "b", "accept": []}}, {"path": ["versions", "B", "answers", "A2"], "value": {"answer": "d", "accept": []}}, {"path": ["versions", "A", "answers", "B2.1"], "value": {"answer": "216", "accept": []}}, {"path": ["versions", "B", "answers", "B2.1"], "value": {"answer": "64", "accept": []}}], "paperText": "\\begin{document}\n\\slashtotal{K 2}\\slashtotal{T 3}\n\\section*{Part A}\\score{K 2}\n\\q{1} Which is more likely?\n\\q{2} Which side lands up?\n\\q{1}\\score{T 1} Two dice are rolled.\n\\q{2}\\score{T 2} Three dice are rolled.\n\\end{document}\n", "expect": "refused", "rule": "paper-marks", "why": "Part A carries one \\score for its two questions, and B1 (2 points in the kit) and B2 (1 point) are printed the other way round. The totals by category agree, so a check of totals alone passes it (measured on the first fix); three marks for four questions cannot be lined up, so it is refused."},
         {"name": "a kit voiding a point for the whole class", "file": "kit", "set": [{"path": ["voided"], "value": {"B1.2": {"reason": "the question did not work", "intended": "two rolls counted"}}}], "expect": "accepted"},
         {"name": "a kit voiding a point it does not have", "file": "kit", "set": [{"path": ["voided"], "value": {"C9": {"reason": "x", "intended": "y"}}}], "expect": "refused", "rule": "voided"},
         {"name": "a marks record voiding the point the kit voids", "file": "marks", "kitSet": [{"path": ["voided"], "value": {"B1.2": {"reason": "the question did not work", "intended": "two rolls counted"}}}], "set": [{"path": ["voided"], "value": {"B1.2": {"reason": "the question did not work", "intended": "two rolls counted"}}}], "expect": "accepted"},
         {"name": "a marks record voiding a point the kit does not void", "file": "marks", "set": [{"path": ["voided"], "value": {"B1.2": {"reason": "the question did not work", "intended": "two rolls counted"}}}], "expect": "refused", "rule": "marks-voided"},
         {"name": "a marks record leaving out a point the kit voids for the whole class", "file": "marks", "kitSet": [{"path": ["voided"], "value": {"B1.2": {"reason": "the question did not work", "intended": "two rolls counted"}}}], "expect": "refused", "rule": "marks-voided"}
       ],
-      "basePaper": "\\begin{document}\n\\totals{K \\rule[-0.15em]{0.8cm}{0.4pt}\\,/\\,1 \\quad T \\rule[-0.15em]{0.8cm}{0.4pt}\\,/\\,2}\n\\q{1}\\score{K 1} Which is more likely?\n\\q{1}\\score{T 2} Two dice are rolled.\n\\end{document}\n",
+      "basePaper": "\\begin{document}\n\\slashtotal{K 1}\\slashtotal{T 2}\n\\q{1}\\score{K 1} Which is more likely?\n\\q{1}\\score{T 2} Two dice are rolled.\n\\end{document}\n",
       "baseGuide": "\\begin{document}\n\\catrow{K}{1}{Knowledge and Understanding}{A}{\\pid{A1}}\n\\catrow{T}{2}{Thinking}{B}{\\pid{B1.1}--\\pid{B1.2}}\n\\totalrow{3}\n\\end{document}\n"
     }
   },
@@ -64362,6 +64565,7 @@
         "assistantToldAboutConfirmationSetting",
         "backupSpaceLimitTold",
         "cloudflareTokenEndsOn",
+        "githubTokenEndsOn",
         "cloudflareTokenNotWorking",
         "netlifyTokenNotWorking",
         "the deploy tokens (in the Keychain or the launcher's token store)",
@@ -76679,9 +76883,9 @@
         "windows": "Credential Manager target containerized-quartz-github",
         "environment": "GITHUB_PAGES_TOKEN, on deploy.py's own process only: the website build it starts is not given it, nor Netlify's or Cloudflare's token"
       },
-      "check": "app-rules.json -> savedTokenCheck.services.github: GET https://api.github.com/user. That answer does not say what the token may do, so a token without the three permissions is found at the first deploy (failures.tokenCannotDoThis).",
+      "check": "app-rules.json -> savedTokenCheck.services.github: GET https://api.github.com/user. That answer does not say what the token may do, so a token saved in Settings is also asked for a repository with no name (deployTokens.check, #1275), and one GitHub will not let make a repository is not saved. One that may make a repository and lacks contents or pages, or was pasted at a deploy's own question, is found at the first deploy (failures.tokenCannotDoThis).",
       "belongsTo": "A token reaches a section's website when the account it signs in as is the `owner` in that section's record (capitals ignored). NOT by asking for the repository: a public one answers anybody's token.",
-      "endDateNotRead": "Nothing is shown of the token's end date after it is saved: Settings says \"Connected to GitHub.\", as Netlify's does (page thirty-nine: whether GitHub tells Plantoir is not known)."
+      "endDateShown": "The token's end date, and the warning under 30 days before it, are shown where Cloudflare's are (deployTokens.endDate, #1275): GitHub sends it with its answers."
     },
     "greyedWithoutAToken": {
       "rule": "deployTokens.deployGreyed as it stands, with {service} GitHub: while GitHub Pages is a destination of the course and no GitHub token is saved, Deploy, a deploy set for later and an assistant's deploy are grey, and the banner is tokenMissing. After a refusal GitHub is remembered as the other two are, under githubTokenNotWorking.",

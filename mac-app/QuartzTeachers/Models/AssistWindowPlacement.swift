@@ -120,6 +120,9 @@ enum AssistWindowPlacement {
         guard let window else {
             return
         }
+        if !PlantoirDefaults.mayChange(defaults) {
+            return
+        }
         defaults.set(
             NSStringFromRect(window.frame),
             forKey: storageKey(courseCode: courseCode, sectionNumber: sectionNumber)

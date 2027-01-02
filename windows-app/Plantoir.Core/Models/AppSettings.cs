@@ -148,6 +148,12 @@ public sealed class AppSettings
     /// </summary>
     public DateTime? CloudflareTokenEndReadAt { get; set; }
 
+    /// <summary>The same as <see cref="CloudflareTokenEndsOn"/>, for the saved GitHub token (#1275).</summary>
+    public string GitHubTokenEndsOn { get; set; } = "";
+
+    /// <summary>When <see cref="GitHubTokenEndsOn"/> was read, in UTC; null before any check.</summary>
+    public DateTime? GitHubTokenEndReadAt { get; set; }
+
     /// <summary>
     /// <c>refused</c> or <c>cannotUseAccount</c> when the saved Cloudflare
     /// token is known not to work, otherwise empty

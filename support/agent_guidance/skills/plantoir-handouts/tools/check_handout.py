@@ -582,6 +582,9 @@ def check_blanks(text, problems):
             continue
         if "\\marginpar" in definition:
             continue
+        # A blank inside a line of code (patterns/code.tex): the code's own line height stands.
+        if name == "codeblank":
+            continue
         used_in_body = False
         for use in re.finditer(r"\\" + name + r"(?![A-Za-z])", body):
             if line_of(text, offset + use.start()) in header_lines:
@@ -655,6 +658,92 @@ def check_key_layout(text, problems):
             problems.append(("key-columns", line_of(text, match.start()),
                              "the tasks column count changes in the key. That is allowed where the answers need the "
                              "room; otherwise the key keeps the worksheet's column count"))
+
+
+# ---------------------------------------------------------------------------
+# Code on a printed page (patterns/code.tex)
+
+def check_code(text, problems):
+    body_start = max(text.find("\\begin{document}"), 0)
+    for match in re.finditer(r"\\r?ch\s*(?=\{)", text[body_start:]):
+        letter, after = read_group(text, body_start + match.end())
+        option, after = read_group(text, skip_space(text, after))
+        if option is not None and re.search(r"\\(cd|showcode)(?![A-Za-z])", option):
+            problems.append(("code-option", line_of(text, body_start + match.start()),
+                             "the code in this option is coloured: an option's code is plain, so write \\cdplain"))
+    block = re.search(r"\\begin\{(codebox|savecode)\}", text[body_start:])
+    if block is not None and not re.search(r"\\let\s*\\FancyVerbFormatLine\s*\\codeline", text):
+        problems.append(("code-width", line_of(text, body_start + block.start()),
+                         "the width check is gone, so a line of code could run past its yellow box unseen: copy the "
+                         "whole coloured code block from patterns/code.tex again"))
+    for match in re.finditer(r"\\begin\{(lstlisting|minted|verbatim)\}", text[body_start:]):
+        problems.append(("code-plain", line_of(text, body_start + match.start()),
+                         "this block is set with " + match.group(1) + ". That is right for what a program prints; code "
+                         "goes in a codebox, on pale yellow and in colour"))
+
+
+# ---------------------------------------------------------------------------
+# The marks on a test (starters/Quiz.tex)
+
+def check_marks(text, problems):
+    """The slash totals, and the number of marks under the title, are the sums of the marks column."""
+    body = text[max(text.find("\\begin{document}"), 0):]
+    offset = len(text) - len(body)
+    scores = list(re.finditer(r"\\score\{([^}]*)\}", body))
+    totals = list(re.finditer(r"\\slashtotal\{([^}]*)\}", body))
+    if not scores or not totals:
+        return
+    sums = {}
+    for score in scores:
+        for category, marks in re.findall(r"([A-Za-z]+)\s*(\d+(?:\.\d+)?)", score.group(1)):
+            sums[category] = sums.get(category, 0) + float(marks)
+    named = {}
+    for total in totals:
+        for category, marks in re.findall(r"([A-Za-z]+)\s*(\d+(?:\.\d+)?)", total.group(1)):
+            named[category] = float(marks)
+    for category in sorted(set(sums) | set(named)):
+        if sums.get(category, 0) != named.get(category, 0):
+            problems.append(("marks-total", line_of(text, offset + totals[0].start()),
+                             f"the questions' {category} marks add up to {sums.get(category, 0):g}, and the total beside "
+                             f"the title says {named.get(category, 0):g}"))
+    line = re.search(r"(?<![\d.])(\d+(?:\.\d+)?) marks\b", body[:scores[0].start()])
+    if line is not None and float(line.group(1)) != sum(sums.values()):
+        problems.append(("marks-total", line_of(text, offset + line.start()),
+                         f"the line under the title says {line.group(1)} marks, and the questions' marks add up to "
+                         f"{sum(sums.values()):g}"))
+
+
+# ---------------------------------------------------------------------------
+# Task cards (starters/Task Cards.tex)
+
+CARD_PLACES = {"cardsheet": (0, 6), "widesheet": (0, 5), "teacherpage": (1, 3), "teacherwide": (1, 2)}
+
+
+def check_cards(text, problems):
+    """Every card defined is on a sheet of the cards and on a page of the teacher set."""
+    body_start = text.find("\\begin{document}")
+    defined = {}
+    for match in re.finditer(r"\\definecard\s*(?=\{)", text):
+        key, after = read_group(text, match.end())
+        defined[key] = line_of(text, match.start())
+    placed = {"sheet": set(), "teacher": set()}
+    for name, (first, count) in CARD_PLACES.items():
+        for match in re.finditer(r"\\" + name + r"(?=\s*\{)", text[max(body_start, 0):]):
+            index = max(body_start, 0) + match.end()
+            for position in range(count):
+                value, index = read_group(text, skip_space(text, index))
+                if value is None:
+                    break
+                if position >= first:
+                    placed["teacher" if name.startswith("teacher") else "sheet"].add(value)
+    for key, line in defined.items():
+        for where, words in (("sheet", "on no sheet of the cards (\\cardsheet or \\widesheet)"),
+                             ("teacher", "not in the teacher set (\\teacherpage or \\teacherwide)")):
+            if key not in placed[where]:
+                problems.append(("card-missing", line, "card " + key + " is " + words))
+    for key in sorted((placed["sheet"] | placed["teacher"]) - set(defined) - {"none"}):
+        if defined:
+            problems.append(("card-missing", 0, "a page names card " + key + ", and no \\definecard makes it"))
 
 
 # ---------------------------------------------------------------------------
@@ -780,8 +869,11 @@ def macro_value(text, name):
 def corner_text(text, which, place):
     match = re.search(r"\\fancy" + which + r"\s*\[" + place + r"\]\s*\{", text)
     if match is None:
-        return ""
-    value, after = read_group(text, match.end() - 1)
+        # A sheet of two halves draws its own corners (patterns/planning_grid.tex).
+        sides = {"headL": "cornertopleft", "headR": "cornertopright", "footL": "cornerbottomleft"}
+        value = macro_value(text, sides[which + place])
+    else:
+        value, after = read_group(text, match.end() - 1)
     value = value or ""
     school = macro_value(text, "schoolname")
     code = macro_value(text, "coursecode")
@@ -812,7 +904,7 @@ def blank_in_latex(word):
 
 
 def check_corners(text, config_path, problems):
-    for placeholder in ("School Name", "Handout Title", "Quiz Title"):
+    for placeholder in ("School Name", "Handout Title", "Quiz Title", "Cards Title"):
         for match in re.finditer(re.escape(placeholder), text):
             problems.append(("corners", line_of(text, match.start()),
                              "the placeholder '" + placeholder + "' is still there"))
@@ -841,6 +933,11 @@ def check_corners(text, config_path, problems):
     elif isinstance(settings.get("print_blanks"), list):
         blanks = settings.get("print_blanks")
     else:
+        blanks = []
+    # Nobody writes on a card, so a page of cards has no blanks and no school's name.
+    cards = "\\definecard" in text
+    if cards:
+        school = ""
         blanks = []
     top_left = corner_text(text, "head", "L")
     bottom_left = corner_text(text, "foot", "L")
@@ -1085,6 +1182,7 @@ def check_words(text, assessment, problems):
 # ---------------------------------------------------------------------------
 
 CANNOT_CHECK = [
+    "code is right: run every program on the page, and check what the key says it prints",
     "every table's top edge is there at 80 dpi, and no notch at 600 dpi",
     "each value sits in the middle of its row, half a row from the heading and bottom rules",
     "a graph WITHOUT arrowheads really has a context (a relation with none goes to the edge, with arrowheads)",
@@ -1101,7 +1199,7 @@ CANNOT_CHECK = [
 
 # Rules printed as a note for the teacher's and the assistant's judgement:
 # printed, but never a problem, and never the reason for exit 1.
-NOTE_RULES = {"key-only-graph", "key-columns"}
+NOTE_RULES = {"key-only-graph", "key-columns", "code-plain"}
 
 
 def failures_in(problems):
@@ -1314,6 +1412,9 @@ def check(source, config_path=None):
     check_tables(text, problems)
     check_blanks(text, problems)
     check_key_layout(text, problems)
+    check_code(text, problems)
+    check_marks(text, problems)
+    check_cards(text, problems)
     check_graphs(text, problems)
     check_corners(text, config_path, problems)
     check_hints(text, problems)
@@ -1358,6 +1459,8 @@ CLEAN = r"""\documentclass[11pt]{article}
 \newcommand{\handouttitle}{Lines}
 \newcommand{\fillblank}[2]{#1 \rule[-0.15em]{#2}{0.4pt}}
 \newcommand{\fillin}[2][3.2cm]{\ \qa{\rule[-0.2em]{#1}{0.4pt}}{#2}\rule[-0.2em]{0pt}{2.1em}}
+\DefineVerbatimEnvironment{CodeLines}{Verbatim}{formatcom=\codesize\codefont\let\FancyVerbFormatLine\codeline}
+\newcommand{\codeblank}[2]{\rule[-0.25em]{#2}{0.4pt}}
 \fancyhead[L]{\schoolname}
 \fancyhead[R]{\fillblank{Name}{3.2cm}\quad\fillblank{Date}{2.2cm}}
 \fancyfoot[L]{\handouttitle\ $\cdot$ \coursecode}
@@ -1384,6 +1487,13 @@ $0$ & \qa{}{$-3$} \\
   \addplot[lineA, domain=0:4]{4.5*x};
 \end{axis}\end{tikzpicture}
 Its slope is \fillin{$-2$}.
+\codeblank{let}{2cm}
+\slashtotal{K 3}\slashtotal{T 2} 5 marks
+\score{K 1}\score{K 2}\score{T 2}
+\rch{a}{\cdplain{let}} and \cd{let}
+\begin{codebox}{swift}
+let a = 17 % 5
+\end{codebox}
 Use bullet points, a glue gun, or a starting gun.
 \begin{tabular}{@{}cc@{}}
 \begin{tikzpicture}\end{tikzpicture} & \begin{tabular}{|c|}\hline $1$ \\ \hline\end{tabular} \\
@@ -1420,7 +1530,35 @@ BREAKS = [
     ("corners", r"\newcommand{\schoolname}{}", r"\newcommand{\schoolname}{School Name}"),
     ("hints", "\\end{document}\n\\fi", "\\fi"),
     ("hints", r"Its slope is", r"\hint{2}{Try harder.} Its slope is"),
+    ("marks-total", r"\slashtotal{T 2}", r"\slashtotal{T 3}"),
+    ("marks-total", r"\score{K 2}", r"\score{K 2}\score{C 1}"),
+    ("marks-total", "5 marks", "6 marks"),
+    ("code-option", r"\rch{a}{\cdplain{let}}", r"\rch{a}{\cd{let}}"),
+    ("code-width", r"\let\FancyVerbFormatLine\codeline", ""),
+    ("code-plain", r"\cdplain{let}} and", "\\cdplain{let}} and\n\\begin{lstlisting}\nlet\n\\end{lstlisting}"),
     ("firearms", "Look back at the worked example.", "Look back at the worked example. firearms"),   # the word alone, no context
+]
+
+CLEAN_CARDS = r"""\documentclass[11pt]{article}
+\newcommand{\coursecode}{MTH1W}
+\newcommand{\cardstitle}{Larger or Smaller}
+\fancyfoot[L]{\cardstitle\ $\cdot$ \coursecode}
+\definecard{1}{1}{Which is larger, $3$ or $-4$?}{The number $3$.}{Stuck: mark both on a line.}
+\definecard{2}{2}{Which is smaller, $3$ or $-4$?}{The number $-4$.}{Fast: name one smaller still.}
+\begin{document}
+\ifanswers
+\teacherpage{Both cards.}{1}{2}
+\else
+\cardsheet{1}{2}{none}{none}{none}{none}
+\fi
+\end{document}
+"""
+
+CARD_BREAKS = [
+    ("card-missing", r"\cardsheet{1}{2}", r"\cardsheet{1}{none}"),
+    ("card-missing", r"\teacherpage{Both cards.}{1}{2}", r"\teacherpage{Both cards.}{1}{none}"),
+    ("card-missing", r"\cardsheet{1}{2}{none}", r"\cardsheet{1}{2}{3}"),
+    ("corners", r"{Larger or Smaller}", r"{Cards Title}"),
 ]
 
 
@@ -1456,6 +1594,22 @@ def self_test():
                                     + " times, not once")
                 if failures_in(check(source)):
                     failures.append("a graph only in the key counted as a problem, not a note")
+        write(CLEAN_CARDS)
+        os.remove(folder / "Lines - Hints.tex")
+        # Cards have no Name blank and no school's name, whatever the settings say.
+        card_settings = Path(temporary) / "MTH1W" / "course_config.json"
+        card_settings.parent.mkdir()
+        card_settings.write_text(json.dumps({"print_school_name": "A School", "print_blanks": ["name"]}), encoding="utf-8")
+        clean = check(source, card_settings)
+        if clean:
+            failures.append("the clean cards reported: " + "; ".join(rule + " " + message for rule, line, message in clean))
+        for rule, old, new in CARD_BREAKS:
+            if old not in CLEAN_CARDS:
+                failures.append("self-test case for " + rule + " does not apply: " + old)
+                continue
+            source.write_text(CLEAN_CARDS.replace(old, new, 1), encoding="utf-8")
+            if rule not in [found_rule for found_rule, line, message in check(source)]:
+                failures.append(rule + " did not fire for: " + new[:60])
         write(CLEAN)
         # Files beside the source
         (folder / "Lines.aux").write_text("", encoding="utf-8")

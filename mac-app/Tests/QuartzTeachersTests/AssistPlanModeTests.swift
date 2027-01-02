@@ -23,9 +23,9 @@ final class AssistPlanModeTests: XCTestCase {
     // MARK: - Functions
 
     private func makeStore() -> PreferenceStore {
-        let suite: String = "AssistPlanModeTests-\(UUID().uuidString)"
+        let suite: String = TestDefaults.makeStoreName()
         addTeardownBlock {
-            UserDefaults.standard.removePersistentDomain(forName: suite)
+            TestDefaults.removeStore(named: suite)
         }
         return PreferenceStore.suite(name: suite)
     }

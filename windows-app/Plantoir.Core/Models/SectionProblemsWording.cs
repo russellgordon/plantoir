@@ -217,15 +217,24 @@ public static class SectionProblemsWording
     /// kept because two pages can share a title. The record holds the page's
     /// place and no title, so the title here is the last part of the place;
     /// the section's own front page has a name for a title, "Front page"
-    /// (ruling 274.5).
+    /// (ruling 274.5). When another row has its kind's words and its page, the
+    /// path is followed by where on the page it is (", sketch 2", #1271).
     /// </summary>
-    public static string SpokenName(SectionProblemRow row, SectionProblemsRules.RowState state, int section)
+    public static string SpokenName(SectionProblemRow row, SectionProblemsRules.RowState state, int section, bool anotherHasItsKindAndPage = false)
     {
         string kind = LabelOfKind(row.Kind);
         string said = ProblemColumn(row, state);
-        if (row.Page.Length == 0) return $"{kind}, {PageColumn(row, section)}, {said}";
+        string where = anotherHasItsKindAndPage ? WhereOnThePage(row, section) : "";
+        if (row.Page.Length == 0) return $"{kind}, {PageColumn(row, section)}, {said}{where}";
         string title = IsTheFrontPage(row.Page, section) ? SaveThatStopped.FrontPage : row.Page[(row.Page.LastIndexOf('/') + 1)..];
-        return title == row.Page ? $"{kind}, {title}, {said}" : $"{kind}, {title}, {said}, {row.Page}";
+        return title == row.Page ? $"{kind}, {title}, {said}{where}" : $"{kind}, {title}, {said}, {row.Page}{where}";
+    }
+
+    /// <summary>What a row's place adds to its page (", sketch 2, line 9"): a place begins with the page as the Page column says it.</summary>
+    private static string WhereOnThePage(SectionProblemRow row, int section)
+    {
+        string place = ExplanationOf(row, section).Place, page = PageColumn(row, section);
+        return place.StartsWith(page, StringComparison.Ordinal) ? place[page.Length..] : ", " + place;
     }
 
     /// <summary>
@@ -238,6 +247,38 @@ public static class SectionProblemsWording
         anotherHasItsKindAndPage
             ? $"{LabelOfKind(row.Kind)}, {ExplanationOf(row, section).Place}, {ProblemColumn(row, state)}"
             : $"{LabelOfKind(row.Kind)}, {PageColumn(row, section)}";
+
+    /// <summary>What a screen reader is given of one row: the row's own name, and what its box and repair button call it.</summary>
+    public sealed record RowNames(string Row, string Controls);
+
+    /// <summary>
+    /// The names of a list's rows, in the list's order, no two alike (#1271):
+    /// rows are counted by their kind's WORDS and their page, as the Mac counts
+    /// them (<c>ProblemsTableView.tableRows</c>), because several kinds have
+    /// one label. Rows still alike (two files too large for Cloudflare Pages,
+    /// which have no page) are followed by what went wrong, which names the
+    /// thing at fault.
+    /// </summary>
+    public static IReadOnlyList<RowNames> NamesOfTheRows(
+        IReadOnlyList<SectionProblemRow> rows, IReadOnlyList<SectionProblemsRules.RowState> states, int section)
+    {
+        var kindsAndPages = rows.Select(row => (LabelOfKind(row.Kind), PageColumn(row, section))).ToList();
+        var shared = SaidMoreThanOnce(kindsAndPages);
+        var names = rows.Select((row, index) => new RowNames(
+            SpokenName(row, states[index], section, shared.Contains(kindsAndPages[index])),
+            NameOfTheRow(row, states[index], section, shared.Contains(kindsAndPages[index])))).ToList();
+        var rowsAlike = SaidMoreThanOnce(names.Select(name => name.Row));
+        var controlsAlike = SaidMoreThanOnce(names.Select(name => name.Controls));
+        return names.Select((name, index) =>
+        {
+            string wentWrong = ExplanationOf(rows[index], section).WhatWentWrong;
+            return new RowNames(rowsAlike.Contains(name.Row) ? $"{name.Row}, {wentWrong}" : name.Row,
+                                controlsAlike.Contains(name.Controls) ? $"{name.Controls}, {wentWrong}" : name.Controls);
+        }).ToList();
+    }
+
+    private static HashSet<T> SaidMoreThanOnce<T>(IEnumerable<T> said) =>
+        said.GroupBy(one => one).Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
 
     // ---- The explanation under the list (#1235, rulings 306 and 313.4)
 

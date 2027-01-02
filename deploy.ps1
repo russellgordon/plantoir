@@ -442,8 +442,13 @@ function Get-TokenCheckAnswer([int]$Status, [string]$Body, [string]$AcceptPatter
 # (unheard), not as the portal's 200 page. The system proxy is used, as
 # Invoke-WebRequest uses it; a proxy that asks for its own sign-in answers
 # 407, which is "unheard" and keeps the token (reasoned, not measured: no
-# such proxy here). The token goes in the Authorization header only.
-function Invoke-TokenCheck([string]$Url, [string]$Token) {
+# such proxy here). The token goes in the Authorization header only. The
+# request names Plantoir, as curl names itself: HttpClient names nothing unless
+# told to, and GitHub answers a request that names no program 403, whatever its
+# token, which was heard as "unheard" and stopped every GitHub deploy (#669).
+# GitHub's answers carry the token's end date in a header (#1275), returned as
+# TokenEnds. $Sent, when given, is JSON to send: the request is then a POST.
+function Invoke-TokenCheck([string]$Url, [string]$Token, [string]$Sent = '') {
   $client = $null; $handler = $null; $request = $null; $response = $null
   try {
     Add-Type -AssemblyName System.Net.Http
@@ -452,13 +457,22 @@ function Invoke-TokenCheck([string]$Url, [string]$Token) {
     $client = New-Object System.Net.Http.HttpClient($handler)
     $client.Timeout = [TimeSpan]::FromSeconds(20)
     $request = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, $Url)
+    if ($Sent) {
+      $request.Method = [System.Net.Http.HttpMethod]::Post
+      $request.Content = New-Object System.Net.Http.StringContent($Sent, [System.Text.Encoding]::UTF8, 'application/json')
+    }
     $request.Headers.Authorization = New-Object System.Net.Http.Headers.AuthenticationHeaderValue('Bearer', $Token)
+    [void]$request.Headers.TryAddWithoutValidation('User-Agent', 'Plantoir')
     $response = $client.SendAsync($request).GetAwaiter().GetResult()
     $body = ''
     try { $body = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() } catch { $body = '' }
-    return [pscustomobject]@{ Status = [int]$response.StatusCode; Body = [string]$body }
+    $tokenEnds = ''
+    foreach ($header in $response.Headers) {
+      if ($header.Key -eq 'github-authentication-token-expiration') { $tokenEnds = [string](@($header.Value)[0]) }
+    }
+    return [pscustomobject]@{ Status = [int]$response.StatusCode; Body = [string]$body; TokenEnds = $tokenEnds }
   } catch {
-    return [pscustomobject]@{ Status = 0; Body = '' }
+    return [pscustomobject]@{ Status = 0; Body = ''; TokenEnds = '' }
   } finally {
     foreach ($disposable in @($response, $request, $client, $handler)) {
       if ($null -ne $disposable) { try { $disposable.Dispose() } catch {} }
@@ -467,8 +481,8 @@ function Invoke-TokenCheck([string]$Url, [string]$Token) {
 }
 
 # The word for one service's token, saved or just pasted. An empty token is
-# refused, as deploy.sh's token_check_answer says. An accepted Cloudflare token
-# leaves its end date, or 'none', in $script:CHECKED_TOKEN_ENDS, read from the
+# refused, as deploy.sh's token_check_answer says. An accepted Cloudflare or
+# GitHub token leaves its end date, or 'none', in $script:CHECKED_TOKEN_ENDS, read from the
 # same answer, for Write-TokenEnd: no second request. Cloudflare's own word for
 # it (active, expired, disabled) is left in $script:CHECKED_TOKEN_STATUS.
 $script:CHECKED_TOKEN_ENDS = ''
@@ -484,6 +498,10 @@ function Get-SavedTokenAnswer([string]$Service, [string]$Token) {
     $script:CHECKED_TOKEN_ENDS = Get-CloudflareTokenEnd $heard.Body
     if (-not $script:CHECKED_TOKEN_ENDS) { $script:CHECKED_TOKEN_ENDS = 'none' }
     $script:CHECKED_TOKEN_STATUS = Get-CloudflareTokenStatusWord $heard.Body
+  }
+  if ($word -eq 'accepted' -and $Service -eq 'github') {
+    $script:CHECKED_TOKEN_ENDS = Get-GitHubTokenEnd $heard.TokenEnds
+    if (-not $script:CHECKED_TOKEN_ENDS) { $script:CHECKED_TOKEN_ENDS = 'none' }
   }
   return $word
 }
@@ -658,6 +676,26 @@ function Get-CloudflareTokenEnd([string]$Body) {
   return ''
 }
 
+# GitHub's header, "2027-01-09 00:30:58 UTC", as the same instant in the shape
+# the apps read back (deployTokens.endDate.reading.githubRule), or ''.
+function Get-GitHubTokenEnd([string]$Header) {
+  $found = [regex]::Match($Header, '^([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}) (?:UTC|([+-][0-9]{2}):?([0-9]{2}))\z')
+  if (-not $found.Success) { return '' }
+  $zone = 'Z'
+  if ($found.Groups[3].Success) { $zone = $found.Groups[3].Value + ':' + $found.Groups[4].Value }
+  return $found.Groups[1].Value + 'T' + $found.Groups[2].Value + $zone
+}
+
+# Whether GitHub says this token may not make a repository, which every first
+# deploy does (#1275, deployTokens.check). Its account check says yes to a
+# token that may do nothing. It is asked for a repository with NO name: GitHub
+# makes none without one, so nothing can change. Only GitHub's own refusal
+# counts; any other answer says nothing of the token.
+function Test-GitHubTokenCannotDeploy([string]$Token) {
+  $heard = Invoke-TokenCheck 'https://api.github.com/user/repos' $Token '{}'
+  return $heard.Status -eq 403 -and [regex]::IsMatch($heard.Body, "`"message`":[ `t]*`"Resource not accessible by personal access token`"")
+}
+
 # The service's answer about the token (deployTokens.check): Answer, Problem
 # and EndsOn, '' for nothing. The word comes from Get-TokenCheckAnswer, the one
 # classifier; a Cloudflare token it accepts is then refused when Cloudflare
@@ -669,6 +707,9 @@ function Get-DeployTokenCheck([string]$Service, [string]$Token, [string]$Account
   $word = Get-TokenCheckAnswer $heard.Status $heard.Body $patterns.Accepted $patterns.Refused
   if ($word -eq 'refused') { return [pscustomobject]@{ Answer = 'refused'; Problem = 'tokenRefused'; EndsOn = '' } }
   if ($word -ne 'accepted') { return [pscustomobject]@{ Answer = 'unheard'; Problem = ''; EndsOn = '' } }
+  # GitHub's answer names the account, not what the token may do: a save asks
+  # that as well (Test-GitHubTokenCannotDeploy).
+  if ($Service -eq 'github') { return [pscustomobject]@{ Answer = 'accepted'; Problem = ''; EndsOn = (Get-GitHubTokenEnd $heard.TokenEnds) } }
   if ($Service -ne 'cloudflare') { return [pscustomobject]@{ Answer = 'accepted'; Problem = ''; EndsOn = '' } }
   $endsOn = Get-CloudflareTokenEnd $heard.Body
   $status = Get-CloudflareTokenStatusWord $heard.Body
@@ -892,12 +933,12 @@ function Stop-WhenThePastedTokenCannotReach([string]$Service, [string]$Token, [s
   }
 }
 
-# The end date of the Cloudflare token a deploy is using, for the app to keep
+# The end date of the Cloudflare or GitHub token a deploy is using, for the app to keep
 # (deployTokens.endDate.marker): one machinery line, kept out of the console.
 # Nothing when the date was not read, so a dropped connection never erases a
 # date the app already has. Never the token.
-function Write-TokenEnd([string]$EndsOn) {
-  if ($EndsOn) { Write-Host ("PLANTOIR_TOKEN_ENDS: cloudflare {0}" -f $EndsOn) }
+function Write-TokenEnd([string]$EndsOn, [string]$Service = 'cloudflare') {
+  if ($EndsOn) { Write-Host ("PLANTOIR_TOKEN_ENDS: {0} {1}" -f $Service, $EndsOn) }
 }
 
 # The --token mode's one line of JSON (deployTokens.answerShape). A course's
@@ -1050,6 +1091,10 @@ function Invoke-TokenMode([string[]]$Arguments) {
   if ($tidied.Problem) { Write-TokenAnswer $false 'notSent' $tidied.Problem; exit 0 }
   $checked = Get-DeployTokenCheck $service $tidied.Token $account
   if ($checked.Answer -ne 'accepted') { Write-TokenAnswer $false $checked.Answer $checked.Problem $checked.EndsOn; exit 0 }
+
+  # A GitHub token that may not make a website is said here, not when a deploy
+  # stops (#1275).
+  if ($service -eq 'github' -and (Test-GitHubTokenCannotDeploy $tidied.Token)) { Write-TokenAnswer $false 'refused' 'tokenCannotDoThis' $checked.EndsOn; exit 0 }
 
   # A token that cannot reach this folder's class websites is not saved until
   # the teacher says so (#696, second ruling), because the next deploy would
@@ -2716,10 +2761,12 @@ if ($TARGET -eq 'github') {
   if ($GITHUB_TOKEN_FOR_THIS_DEPLOY) {
     # Cleared only when GitHub SAYS no, as the other two are (#705).
     switch (Get-SavedTokenAnswer 'github' $GITHUB_TOKEN_FOR_THIS_DEPLOY) {
-      'accepted' { }
+      'accepted' { Write-TokenEnd $script:CHECKED_TOKEN_ENDS 'github' }
       'refused' {
         Write-Host "The saved GitHub token no longer works, so it has been cleared."
         Remove-GitHubTokenInCredMan
+        # The app forgets the end date it kept for that token (#926, #1275).
+        Write-TokenEnd 'cleared' 'github'
         $GITHUB_TOKEN_FOR_THIS_DEPLOY = ''
       }
       default {
@@ -2778,6 +2825,7 @@ private ones too. Keep it private, as you would a password.
     $GITHUB_TOKEN_FOR_THIS_DEPLOY = $tidied.Token
     $tidied = $null
     Write-Host "Saved token to Windows Credential Manager (target: $GITHUB_KEY_TARGET)."
+    Write-TokenEnd $script:CHECKED_TOKEN_ENDS 'github'
   }
   # Where the website this deploy replaces is kept: deploy.py runs on this PC
   # itself, so any folder will do. A partly written one keeps nothing, as for a

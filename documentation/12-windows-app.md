@@ -1192,8 +1192,11 @@ fixable row carries its repair inline (`SiteHealthRepair.ButtonTitle`), never on
 a course kept for reference, its outcome shown as the alert's is. Every box and
 button is named for its row ("Include: Media folder, Whole course", "Put the
 Media folder back: Media folder, Whole course"), by its whole place and short
-name when two rows share a kind and a page (two sketches that did not open have
-one short name; `SectionProblemsWording.NameOfTheRow`). A page or course name carrying
+name when two rows share a kind's label and a page (two sketches that did not
+open have one short name, and several kinds have one label), and the row's own
+spoken name then ends with where on the page it is. Two rows still alike, such
+as two files too large for Cloudflare Pages, are followed by what went wrong, so
+no two rows of a list share a name (`SectionProblemsWording.NamesOfTheRows`, #1271). A page or course name carrying
 `%`, `&`, `|`, `<`, `>`, `^`, `"`, `;` or a newline is shown as written
 (`SectionProblemsContractTests.AnAwkwardPageNameIsShownAsWritten`, and the
 seeded UI test); handing such text to a terminal is #736's, below ("What the

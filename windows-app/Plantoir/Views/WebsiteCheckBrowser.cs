@@ -236,8 +236,12 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
 
         /// <summary>What is known of one video.</summary>
         /// <param name="HostAnswered">Whether its host or its player has answered at all.</param>
-        /// <param name="IsDoubted">Vimeo's public address says it does not have it, which settles nothing: only the player's own word does.</param>
-        private sealed record KnownVideo(string State, bool HostAnswered, bool IsDoubted = false);
+        /// <param name="PublicAnswered">What the host's public address answered, or null for no answer.</param>
+        private sealed record KnownVideo(string State, bool HostAnswered, int? PublicAnswered = null)
+        {
+            /// <summary>Vimeo's public address says it does not have it, which settles nothing: only the player's own word does.</summary>
+            public bool IsDoubted => State == "ask" && PublicAnswered == 404;
+        }
 
         private readonly CoreWebView2 _core;
         private readonly WebsiteCheckScripts _scripts;
@@ -391,7 +395,7 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
             {
                 WebsiteCheckOutcome.Ok => new KnownVideo("ok", HostAnswered: true),
                 WebsiteCheckOutcome.Broken => new KnownVideo("broken", HostAnswered: true),
-                _ => new KnownVideo("ask", HostAnswered: status is not null, IsDoubted: status == 404),
+                _ => new KnownVideo("ask", HostAnswered: status is not null, PublicAnswered: status),
             };
         }
 
@@ -403,7 +407,7 @@ public sealed class WebsiteCheckBrowser : IWebsiteCheckBrowsing
             var facts = frame is not null && status < 400
                 ? WebsiteCheckAnswer.ReadThePagesText<WebsiteCheckPlayerFacts>(await AnswerOf(() => frame.Frame.ExecuteScriptAsync(_scripts.VideoPlayer)))
                 : null;
-            string state = WebsiteCheckRules.VideoState(host, status, facts?.Status, facts?.Video ?? false);
+            string state = WebsiteCheckRules.VideoState(host, known.PublicAnswered, status, facts?.Status, facts?.Video ?? false);
             return known with { State = state == "wait" ? "ask" : state, HostAnswered = known.HostAnswered || status != 0 };
         }
     }

@@ -971,6 +971,8 @@ struct SectionVerbSheet: View {
     /// The picker's and the later-classes list's selected row (#608): what
     /// Space ticks. Selecting a row is not ticking it.
     @State var pickedRowID: PageTickTree.RowID? = nil
+    @State var pagesKeyboard: ListKeyboard = ListKeyboard()
+    @State var laterClassesKeyboard: ListKeyboard = ListKeyboard()
 
     /// The picker's Folder and Date columns' widths, in that order: the
     /// widths they open at, until a person drags them (#1025).
@@ -1522,12 +1524,12 @@ struct SectionVerbSheet: View {
         }
         .tableStyle(.bordered(alternatesRowBackgrounds: true))
         .flexibleTableHeight(pickerTableHeight)
-        .onKeyPress(.space) {
+        .spaceTicksTheChosenRow(pagesKeyboard) {
             if pickedRowID == nil {
-                return .ignored
+                return false
             }
             model.flip(pickedRowID)
-            return .handled
+            return true
         }
         .background(DraggableTableColumns(
             widths: $pickerSetWidths,
@@ -1537,6 +1539,7 @@ struct SectionVerbSheet: View {
                 SectionVerbSheet.pickerDateColumnWidth,
             ]
         ))
+        .background(KeepsTheKeyLoopWhole(rows: PickerRows(rows: model.tickRows, openGroups: model.openGroups), keyboard: pagesKeyboard))
         .accessibilityLabel(Text(AccessibilityNames.pagesTable))
         .accessibilityIdentifier("sectionVerbSheetPickerTable")
     }
@@ -1592,13 +1595,14 @@ struct SectionVerbSheet: View {
         .tableStyle(.bordered(alternatesRowBackgrounds: true))
         .flexibleTableHeight(laterClassesTableHeight)
         .accessibilityLabel(Text(AccessibilityNames.laterClassesTable(noun: model.noun)))
-        .onKeyPress(.space) {
+        .spaceTicksTheChosenRow(laterClassesKeyboard) {
             if pickedLaterClassID == nil {
-                return .ignored
+                return false
             }
             model.flipLaterTick(ofClassWithID: pickedLaterClassID)
-            return .handled
+            return true
         }
+        .background(KeepsTheKeyLoopWhole(rows: model.laterClasses, keyboard: laterClassesKeyboard))
         .accessibilityIdentifier("laterClassesTable")
         Text(AssistWording.laterClassesKeptNote(noun: model.noun))
             .foregroundStyle(.secondary)
@@ -1916,4 +1920,13 @@ struct GroupTickBox: NSViewRepresentable {
             sender.state = GroupTickBox.controlState(for: after)
         }
     }
+}
+
+/// What the pages list shows: its rows, and which groups are open.
+struct PickerRows: Equatable {
+
+    // MARK: - Stored properties
+
+    let rows: [PageTickTree.Row]
+    let openGroups: Set<PageTickTree.RowID>
 }
