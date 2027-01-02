@@ -322,6 +322,7 @@
       "pin": "lineBreakRules",
       "value": "71.1",
       "dockerfileContains": "ICU 71.1",
+      "windowsRuntimeContains": "$LineBreakRulesVersion = \"71.1\"",
       "url": "https://github.com/unicode-org/icu/releases/download/release-71-1/icu4c-71_1-data-bin-l.zip",
       "sha256": "a55588cb4064202b2d840e66c6147d48940795e30d9da11c1a5fc068b8b9a993",
       "why": "#1254: that Tectonic leaves ICU's data out, and a page that lets a line of Chinese or Japanese break stops with 'failed to create linebreak iterator' (measured 2027-01-01 on the owner's own Chinese sets). Only the brkitr folder is kept, 3.3 MB of 30. The version is the one that Tectonic is built with (icudt71 in the program); a new Tectonic may need another."
@@ -345,6 +346,7 @@
       "pin": "translationFonts",
       "value": "2.004",
       "dockerfileContains": "Noto Sans CJK 2.004",
+      "windowsRuntimeContains": "$TranslationFontsVersion = \"2.004\"",
       "files": {
         "NotoSans-Regular.ttf": {
           "sha256": "478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823",

@@ -36,7 +36,12 @@ Windows pieces, and the app ships the folder the same way it ships llama/.
                         geogebra\ (GeoGebra Math Apps 5.4.933.1, adapted by
                         scripts\geogebra_engine.py, for sketches, #578/#687)
                         and circuitjs\ (CircuitJS1 at one commit, built by
-                        scripts\circuit_engine.py, for circuits, #487)
+                        scripts\circuit_engine.py, for circuits, #487);
+                        and, never for a site but for the handouts an outside
+                        assistant makes (#1254), typesetting\ (Tectonic
+                        0.17.0, its typesetting files and line-breaking rules,
+                        and the Noto Sans fonts, all by
+                        scripts\typesetting_files.py, with Pygments 2.21.1)
     runtime\manifest.json
 
 Pins mirror the Dockerfile deliberately: Node 22.23.4 because that is the
@@ -146,6 +151,20 @@ $PyodideVersion      = "314.0.7"
 $GeogebraVersion = "5.4.933.1"
 # One space, for the same reason (pins -> circuitjs, #487): the simulator's commit.
 $CircuitjsVersion = "602b43ac2c3b17ca7afcd6a2649ead84bec6054f"
+# What makes an outside assistant's .tex file into a PDF (#1254). Their
+# addresses and hashes are scripts\typesetting_files.py's, which the image runs
+# too; it must name these versions or the run refuses. One space, as above.
+$TectonicVersion = "0.17.0"
+$LineBreakRulesVersion = "71.1"
+$TranslationFontsVersion = "2.004"
+# The one hash over every typesetting file carried (FILES_SHA256 there): it can
+# change while Tectonic's version does not. scripts/test_typesetting_files.py
+# holds this line and Plantoir.csproj to it.
+$TypesettingFilesSha256 = "05b99d187f8144561e6f0e660aaf52fc5825170c071c0030b5ff18529cfbe16a"
+# Pygments, in typesetting\pygments and not with $PythonWheels: nothing but a
+# page being typeset uses it, and a base package would mean a full re-fetch.
+$PygmentsVersion = "2.21.1"
+$PygmentsWheel = "Pygments==2.21.1 --hash=sha256:25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6"
 # The literal addresses, beside the versions they must carry. A bump that
 # edits a version and not its address would compare the manifest against
 # the new version while fetching the old bytes (or never fetch at all), so
@@ -180,6 +199,7 @@ foreach ($pair in @(
         @($CircuitjsUrl, "/$CircuitjsVersion"),
         @($CircuitjsGitHubUrl, "mirror-circuitjs-$CircuitjsVersion/circuitjs1-$CircuitjsVersion-no-icon-font.tar.gz"),
         @($CircuitjsMirrorUrl, "circuitjs1-$CircuitjsVersion-no-icon-font.tar.gz"),
+        @(($PygmentsWheel -split ' ')[0], "Pygments==$PygmentsVersion"),
         @($PagedjsUrl, "pagedjs-$PagedjsVersion.tgz"),
         @($LatinModernUrl, "fonts-lmodern_${LatinModernVersion}_all.deb"),
         @($LatinModernSnapshotUrl, "fonts-lmodern_${LatinModernVersion}_all.deb"),
@@ -390,6 +410,11 @@ $VendorPins = [ordered]@{
     pyodide      = $PyodideVersion
     geogebra     = $GeogebraVersion
     circuitjs    = $CircuitjsVersion
+    tectonic     = $TectonicVersion
+    typesettingFiles = $TypesettingFilesSha256
+    lineBreakRules = $LineBreakRulesVersion
+    translationFonts = $TranslationFontsVersion
+    pygments     = $PygmentsVersion
 }
 $BasePins   = [ordered]@{
     node     = $NodeVersion
@@ -1260,6 +1285,40 @@ if missing:
         if ($LASTEXITCODE -ne 0) { throw "Preparing the circuit simulator failed (scripts\circuit_engine.py adapt)" }
     }
     finally { $env:PATH = $pathBefore }
+
+    # Typesetting (#1254): what scripts\typeset.py runs for an outside
+    # assistant's handout. scripts\typesetting_files.py is the ONE recipe, the
+    # same file the Dockerfile runs: every download is pinned there, Tectonic's
+    # own server is asked for the typesetting files before Plantoir's copy on
+    # GitHub, and one hash judges them whichever answered. Pygments goes in
+    # first: `files` typesets a page that has coloured code.
+    $typesetRecipe = Join-Path $RepoRoot "scripts\typesetting_files.py"
+    $typesetPins = "Tectonic $TectonicVersion, ICU $LineBreakRulesVersion, Noto Sans CJK $TranslationFontsVersion"
+    $typesetSays = (& "$pyDir\python.exe" -I $typesetRecipe versions | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $typesetSays -ne $typesetPins) {
+        throw "scripts\typesetting_files.py prepares '$typesetSays', and the pins here are '$typesetPins': change them together."
+    }
+    $typesetClock = [Diagnostics.Stopwatch]::StartNew()
+    $typesetDir = Join-Path $VendorOut "typesetting"
+    & "$pyDir\python.exe" -I -X utf8 $typesetRecipe programs $typesetDir
+    if ($LASTEXITCODE -ne 0) { throw "Fetching Tectonic and its fonts failed (scripts\typesetting_files.py programs)" }
+    $pygmentsReq = Join-Path $Temp "pygments.txt"
+    $PygmentsWheel | Set-Content $pygmentsReq -Encoding ascii
+    $pygmentsDir = Join-Path $typesetDir "pygments"
+    & "$pyDir\python.exe" -m pip install --no-warn-script-location --no-compile --target $pygmentsDir `
+        --only-binary :all: --require-hashes --no-deps -r $pygmentsReq | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "pip refused or failed to install Pygments ($pygmentsReq)" }
+    # pip's own pygmentize.exe names this computer's Python by its whole path.
+    if (Test-Path "$pygmentsDir\bin") { Remove-Item "$pygmentsDir\bin" -Recurse -Force }
+    & "$typesetDir\programs\pygmentize.cmd" -V | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Plantoir's own pygmentize does not run ($typesetDir\programs)" }
+    & "$pyDir\python.exe" -I -X utf8 $typesetRecipe files $typesetDir (Join-Path $RepoRoot "support\typesetting\warm")
+    if ($LASTEXITCODE -ne 0) { throw "Fetching the typesetting files failed (scripts\typesetting_files.py files)" }
+    # The list of fonts names this computer's folders. typeset.py writes one of
+    # the teacher's computer each time, so neither ships.
+    Remove-Item "$typesetDir\fonts.conf" -Force
+    if (Test-Path "$typesetDir\font-cache") { Remove-Item "$typesetDir\font-cache" -Recurse -Force }
+    Write-Host ("Typesetting took {0:N0} s." -f $typesetClock.Elapsed.TotalSeconds)
     Write-Host ("Vendor phase took {0:N0} s." -f $vendorClock.Elapsed.TotalSeconds)
 
     # ---- Manifest ------------------------------------------------------------

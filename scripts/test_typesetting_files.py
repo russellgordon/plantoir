@@ -240,6 +240,15 @@ class FetchingTests(unittest.TestCase):
         listed = carried.font_list(Path("/carried/fonts"), Path("/carried/font-cache"))
         self.assertEqual(listed.count("<dir>"), 1)
 
+    def test_the_pcs_recipe_and_its_build_name_the_same_files(self):
+        windows = ROOT / "windows-app"
+        recipe = (windows / "Vendor" / "fetch-runtime.ps1").read_text(encoding="utf-8")
+        self.assertIn(f'\n$TypesettingFilesSha256 = "{carried.FILES_SHA256}"\n', recipe)
+        self.assertRegex(recipe, r"(?m)^    typesettingFiles\s*=\s*\$TypesettingFilesSha256$")
+        project = (windows / "Plantoir" / "Plantoir.csproj").read_text(encoding="utf-8")
+        self.assertIn(f"<_PlantoirRuntimeTypesettingFiles>{carried.FILES_SHA256}</_PlantoirRuntimeTypesettingFiles>", project)
+        self.assertIn("$(_PlantoirRuntimeTypesettingFilesPattern)", project)
+
 
 class OnAPCTests(unittest.TestCase):
     """What is different in Plantoir's runtime folder on a PC."""

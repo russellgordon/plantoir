@@ -150,7 +150,7 @@ public class ToolchainContractTests
         var doc = ContractLoader.LoadJson("toolchain.json");
         string recipe = File.ReadAllText(
             Path.Combine(RepoRoot, "windows-app", "Vendor", "fetch-runtime.ps1"));
-        var vendorPins = new[] { "pagedjs", "latinModern", "functionPlot", "mermaid", "vega", "vegaLite", "nodeTikzjax", "abcjs", "linkedom", "three", "pyodide", "geogebra", "circuitjs" };
+        var vendorPins = new[] { "pagedjs", "latinModern", "functionPlot", "mermaid", "vega", "vegaLite", "nodeTikzjax", "abcjs", "linkedom", "three", "pyodide", "geogebra", "circuitjs", "tectonic", "lineBreakRules", "translationFonts", "pygments" };
 
         foreach (string name in vendorPins)
         {
@@ -357,6 +357,41 @@ public class ToolchainContractTests
         string wrangler = pins.First(p => p?["pin"]?.ToString() == "wrangler")!["value"]!.ToString();
         Assert.Contains($"<_PlantoirRuntimeWrangler>{wrangler}</_PlantoirRuntimeWrangler>", project);
         Assert.Contains("$(_PlantoirRuntimeWranglerPattern)", project);
+    }
+
+    /// <summary>
+    /// #1254: what makes a handout into a PDF is fetched by the image's own
+    /// program, and a runtime without it is refused by the build.
+    /// </summary>
+    [Fact]
+    public void TypesettingIsFetchedByTheSharedRecipeAndTheBuildRefusesARuntimeWithoutIt()
+    {
+        string recipe = File.ReadAllText(Path.Combine(RepoRoot, "windows-app", "Vendor", "fetch-runtime.ps1"));
+        string project = File.ReadAllText(Path.Combine(RepoRoot, "windows-app", "Plantoir", "Plantoir.csproj"));
+        int programs = recipe.IndexOf("$typesetRecipe programs $typesetDir", StringComparison.Ordinal);
+        int pygments = recipe.IndexOf("--target $pygmentsDir", StringComparison.Ordinal);
+        int files = recipe.IndexOf("$typesetRecipe files $typesetDir", StringComparison.Ordinal);
+        Assert.True(programs > 0 && programs < pygments && pygments < files,
+            "a page with coloured code is typeset while the files are fetched, so Pygments is there first");
+        var pins = System.Text.RegularExpressions.Regex.Match(recipe, @"(?ms)^\$VendorPins\s*=\s*\[ordered\]@\{(.*?)^\}");
+        foreach (string key in new[] { "tectonic", "lineBreakRules", "translationFonts", "pygments" })
+        {
+            Assert.Matches(@"(?m)^\s*" + key + @"\s*=\s*\$\w+", pins.Groups[1].Value);
+            Assert.Contains($"_PlantoirRuntimeManifest.Contains('&quot;{key}&quot;')", project);
+        }
+    }
+
+    /// <summary>The typesetting folder on THIS machine makes nothing of the computer it was made on.</summary>
+    [NativeRuntimeFact]
+    public void TheNativeRuntimeCarriesTypesetting()
+    {
+        string folder = Path.Combine(NativeRuntime.Folder!, "vendor", "typesetting");
+        foreach (string name in new[] { "tectonic.exe", @"programs\pygmentize.cmd", @"pygments\pygments\cmdline.py",
+                                        @"fonts\NotoSansSC-Regular.otf", @"line-breaks\LICENSE", @"tectonic-licences\GPL-2" })
+            Assert.True(File.Exists(Path.Combine(folder, name)),
+                $"{folder} has no {name}: re-run windows-app\\Vendor\\fetch-runtime.ps1 (it fetches only runtime\\vendor).");
+        Assert.False(File.Exists(Path.Combine(folder, "fonts.conf")), "a list of fonts on another computer");
+        Assert.False(Directory.Exists(Path.Combine(folder, "pygments", "bin")), "a program that names another computer's Python");
     }
 
     /// <summary>
