@@ -2308,7 +2308,9 @@ public sealed partial class SidebarPane : UserControl
             BackUpNowAlert alert = CourseArchiver.AlertForAFailedBackUpNow(course.Code, error);
             if (alert.OffersTryAgain)
             {
-                if (await AskToTryAgainAfterAHeldFile(alert.Title, alert.Message))
+                // The window may show another folder by now, whose backups are not this course's.
+                if (await AskToTryAgainAfterAHeldFile(alert.Title, alert.Message)
+                    && !TheFolderMovedUnderThisConfirmation(askedIn))
                     await BackUpCourse(course);
                 return;
             }
