@@ -182,7 +182,6 @@ public sealed class OneWindowToolUiTests : IDisposable
         Build();
         Open(Behind);
         var app = Open(App);
-        Open(OverACorner);
         Assert.Equal(0, Tool($"still before.png {app.Handle}").Code);
         var square = Find("before.png", Red);
 
@@ -200,6 +199,12 @@ public sealed class OneWindowToolUiTests : IDisposable
         Assert.Equal(0, Find("frames-last.png", Magenta).Count);
         Assert.True(Find("frames.png", Blue).Count > 1000, "the video does not show the window before the click");
         Assert.True(Find("frames-last.png", Green).Count > 1000, "the video's last frame is not the window's last state");
+
+        // And with a window over it, which a click might have put behind it.
+        Open(OverACorner);
+        Answers((0, "done, a window of subject"), Finish(Record("covered.mp4", 1, app.Handle)));
+        Assert.Equal(0, Tool("frames covered.mp4 covered.png").Code);
+        Assert.Equal(0, Find("covered.png", Magenta).Count);
     }
 
     [UiFact]
@@ -300,7 +305,7 @@ public sealed class OneWindowToolUiTests : IDisposable
         var app = Open(App);
         Assert.Equal(0, Tool($"still still.png {app.Handle}").Code);
         var square = Find("still.png", Red);
-        // Over the square, and its dialog clear of it. Windows itself looks straight through a window that waits.
+        // Over the square, and its dialog clear of it.
         var waiting = Open("app 480 240 480 320");
         waiting.Tell("dialog");
         waiting.Next("dialog ");
@@ -308,6 +313,72 @@ public sealed class OneWindowToolUiTests : IDisposable
         var (code, said) = Tool($"click {app.Handle} {square.X} {square.Y}");
         Answers((1, $"Another window, {waiting.Handle} of subject, is at that place, waiting for its own dialog. Nothing was pressed."), (code, said));
         Assert.Equal("", app.End());
+    }
+
+    /// <summary>More red and blue than green: what magenta leaves in a blur, however faint. Greys have none.</summary>
+    private static bool Pinkish(System.Drawing.Color c) => c.A > 0 && Math.Min(c.R, c.B) - c.G > 30;
+
+    private static void NoBackingIsLeft() => Assert.Equal(IntPtr.Zero, FindWindow("OneWindowBacking", null));
+
+    /// <summary>
+    /// Windows paints what is behind an Acrylic window, blurred, into that
+    /// window's own picture. The magenta reaches further past it than the
+    /// tool's own plain window does.
+    /// </summary>
+    [UiFact]
+    public void WhatIsBehindASeeThroughWindowIsNotInItsPictureOrItsVideo()
+    {
+        Build();
+        Open("behind 60 40 1120 840");
+        var glass = Open("acrylic 380 300 480 320");
+        // Windows draws the material only in the window in use: a click makes it that.
+        Answers((0, "clicked"), Tool($"click {glass.Handle} 200 200"));
+        glass.Tell("use");
+        glass.Next("in use");
+
+        var (code, said) = Tool($"still glass.png {glass.Handle}");
+        Assert.True(code == 0, said);
+        NoBackingIsLeft();
+        Answers((0, "done, a window of subject"), Finish(Record("glass.mp4", 2, glass.Handle)));
+        NoBackingIsLeft();
+        Assert.Equal(0, Tool("frames glass.mp4 frames.png").Code);
+        foreach (string picture in new[] { "glass.png", "frames.png", "frames-last.png" })
+        {
+            int pink = Find(picture, Pinkish).Count;
+            Assert.True(pink == 0, $"{pink} pixels of {picture} show the magenta window behind");
+        }
+    }
+
+    [UiFact]
+    public void AVideoDuringWhichAnotherWindowComesRightBehindIsNotKept()
+    {
+        Build();
+        var app = Open(App);
+        var other = Open(OverACorner);
+        Process recorder = Record("take.mp4", 4, app.Handle);
+        other.Tell($"under {app.Handle}");
+        other.Next("under");
+        Answers((1, $"Another window, {other.Handle} of subject, came right behind the window while its picture was being taken. Bring the window to the front first, and take it again."),
+                Finish(recorder));
+        Assert.False(File.Exists(Path.Combine(_folder, "take.mp4")), "the refused video was kept");
+        NoBackingIsLeft();
+    }
+
+    [UiFact]
+    public void AVideoDuringWhichTheWindowClosesOrIsMinimisedIsNotKept()
+    {
+        Build();
+        foreach (string change in new[] { "close", "minimise" })
+        {
+            var app = Open(App);
+            Process recorder = Record(change + ".mp4", 4, app.Handle);
+            if (change == "close") app.End();
+            else { app.Tell(change); app.Next("minimised"); }
+            var (code, said) = Finish(recorder);
+            Assert.True(code == 1, $"{change}: the tool answered {code}, \"{said}\"");
+            Assert.False(File.Exists(Path.Combine(_folder, change + ".mp4")), change + ": the refused video was kept");
+            NoBackingIsLeft();
+        }
     }
 
     [UiFact]

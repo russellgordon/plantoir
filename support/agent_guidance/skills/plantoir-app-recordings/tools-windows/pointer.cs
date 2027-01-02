@@ -66,7 +66,8 @@ public static class Pointer
             throw new Refused("That place is off the screen. Move the window so that all of it shows. Nothing was pressed.");
         if (!IsWindowEnabled(window))
             throw new Refused("The window " + window.ToInt64() + " is waiting for another window of its app. Nothing was pressed.");
-        // First the windows in front that wait for a dialog of their own: WindowFromPoint does not name one.
+        // For the sentence only: a window in front that waits for a dialog of its own is named as waiting.
+        // What stops the press is WindowFromPoint, below, which must name the very window.
         foreach (IntPtr above in OneWindow.FrontToBack())
         {
             if (above == window) break;

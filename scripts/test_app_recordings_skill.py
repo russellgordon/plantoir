@@ -171,6 +171,18 @@ class TheWindowsTools(unittest.TestCase):
         body = self.window.split("private static GraphicsCaptureItem ItemFor(IntPtr window)")[1]
         self.assertRegex(body, r"^\s*\{\s*OneWindow\.MustBe\(window\);")
 
+    def test_the_plain_window_is_behind_before_and_at_every_picture(self):
+        # Windows' Acrylic paints what is behind a window into the window's own picture.
+        start = self.window.split("public async Task Start()")[1].split("    }\n")[0]
+        self.assertIn("backing = new Backing(window);", start)
+        self.assertLess(start.index("backing = new Backing(window);"), start.index("session.StartCapture();"))
+        self.assertEqual(1, self.window.count("StartCapture()"))
+        newest = self.window.split("private Direct3D11CaptureFrame Newest()")[1].split("    }\n")[0]
+        self.assertLess(newest.index("backing.MustBeBehind();"), newest.index("return newest;"))
+        # Both ways to a picture go through Newest.
+        self.assertEqual(2, self.window.count("Newest().Surface"))
+        self.assertNotIn("newest.Surface", self.window)
+
     def test_a_press_is_made_in_one_place_after_asking_twice(self):
         self.assertEqual(1, self.pointer.count("SendInput(1,"))
         body = self.pointer.split("public static int Click(")[1].split("Console.WriteLine(\"clicked\")")[0]

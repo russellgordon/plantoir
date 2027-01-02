@@ -7,11 +7,14 @@
 //   subject behind x y width height  the same, not kept in front
 //   subject mica x y width height    a window with nothing but Windows' own see-through material in it
 //   subject acrylic x y width height the other such material
+//   subject clear x y width height   a white window that is half see-through, with no blur
 //
 // It says each thing as it happens: "handle N" once it is on the screen,
 // "clicked N" for the square, "pressed" for any press on a magenta window.
-// It is told "dialog", "menu", "minimise", "maximise", "shrink" or "grow", one word a
-// line, and answers when that is on the screen; it ends when its input does.
+// It is told "dialog", "menu", "minimise", "maximise", "shrink", "grow", "use" (it
+// answers once it is the window in use) or "under N" (it goes right behind
+// window N), one a line, and answers when that is on the screen; it ends when
+// its input does.
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -24,6 +27,7 @@ internal sealed class Subject : Form
 
     [DllImport("dwmapi.dll")] private static extern int DwmFlush();
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
     [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(IntPtr window, ref Margins margins);
 
@@ -51,6 +55,7 @@ internal sealed class Subject : Form
             square.MouseClick += delegate(object sender, MouseEventArgs press) { if (press.Button != MouseButtons.Left) return; clicks++; BackColor = Color.FromArgb(0, 160, 0); Refresh(); Say("clicked " + clicks); };
             Controls.Add(square);
         }
+        else if (kind == "clear") { BackColor = Color.White; Opacity = 0.5; }
         else if (material != 0) BackColor = Color.Black;   // drawn as nothing at all, over the material
         else
         {
@@ -105,6 +110,22 @@ internal sealed class Subject : Form
         if (word == "maximise") { WindowState = FormWindowState.Maximized; Refresh(); Say("maximised"); }
         if (word == "shrink") { Size = new Size(Width * 2 / 3, Height * 2 / 3); Refresh(); Say("sized"); }
         if (word == "grow") { Size = new Size(Width * 4 / 3, Height * 4 / 3); Refresh(); Say("sized"); }
+        if (word == "use")
+        {
+            if (GetForegroundWindow() == Handle) Say("in use");
+            else
+            {
+                EventHandler once = null;
+                once = delegate { Activated -= once; Refresh(); Say("in use"); };
+                Activated += once;
+            }
+        }
+        if (word.StartsWith("under "))
+        {
+            const uint sameSize = 0x1, samePlace = 0x2, notInUse = 0x10;
+            SetWindowPos(Handle, new IntPtr(long.Parse(word.Substring(6))), 0, 0, 0, 0, sameSize | samePlace | notInUse);
+            Say("under");
+        }
         if (word == "menu")
         {
             var menu = new ContextMenuStrip { BackColor = Color.Cyan, ShowImageMargin = false };
