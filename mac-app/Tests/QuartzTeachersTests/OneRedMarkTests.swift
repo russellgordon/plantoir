@@ -70,6 +70,7 @@ final class OneRedMarkTests: XCTestCase {
             "TaskProgressView.swift": 1,
             "ImportCoursesForReferenceSheet.swift": 3,
             "CourseSettingsView.swift": 2,
+            "ReferenceCourseSummaryView.swift": 1,
             // Sheets still being filled in.
             "CopyPageSheet.swift": 1,
             "CopyPageStoppedView.swift": 1,

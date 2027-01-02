@@ -63,7 +63,7 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         workspace.reloadCourses()
         let archived: ArchivedItem = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "ICS3U"))
 
-        workspace.restore(archived)
+        await workspace.restore(archived)?.value
 
         XCTAssertNil(workspace.restoreProblem, workspace.restoreProblem ?? "")
         var archivedFiles: [String: Data] = live
@@ -844,7 +844,7 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
 
     /// An archived section whose zip holds no folder for it: Archived says
     /// what it said before night-1, never a backup's words.
-    func testAnArchivedSectionWithNoFolderKeepsTheArchivesWords() throws {
+    func testAnArchivedSectionWithNoFolderKeepsTheArchivesWords() async throws {
         let fixture: WholeCourseFixture = try WholeCourseFixture()
         defer { fixture.tearDown() }
         let archiveURL: URL = try WholeCourseRestoreDoorTests.zipOfTwoOtherCourses(
@@ -854,13 +854,13 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         let archived: ArchivedItem = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "ICS3U"))
         XCTAssertEqual(archived.sectionNumber, 2)
 
-        workspace.restore(archived)
+        await workspace.restore(archived)?.value
 
         XCTAssertEqual(workspace.restoreProblem, "The archive could not be opened: it does not contain section2")
     }
 
     /// An archived course whose zip holds no copy of it.
-    func testAnArchivedCourseWithNoCopyKeepsTheArchivesWords() throws {
+    func testAnArchivedCourseWithNoCopyKeepsTheArchivesWords() async throws {
         let fixture: WholeCourseFixture = try WholeCourseFixture()
         defer { fixture.tearDown() }
         try FileManager.default.removeItem(at: fixture.courseURL)
@@ -870,7 +870,7 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
         let archived: ArchivedItem = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "ICS3U"))
 
-        workspace.restore(archived)
+        await workspace.restore(archived)?.value
 
         XCTAssertEqual(workspace.restoreProblem, "The archive could not be opened: it does not contain ICS3U")
     }
@@ -887,7 +887,7 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         try WholeCourseRestoreDoorTests.replaceInsideZip(archiveURL, entry: "ICS3U/course_config.json", with: "not settings")
         let archived: ArchivedItem = try XCTUnwrap(ArchivedItem.from(fileURL: archiveURL, courseCode: "ICS3U"))
 
-        workspace.restore(archived)
+        await workspace.restore(archived)?.value
 
         XCTAssertEqual(workspace.restoreProblem, "The archive could not be opened: its course settings could not be read")
         // `course restore left as it was` (#909 I4), as before u7-4.

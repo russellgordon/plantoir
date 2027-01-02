@@ -650,7 +650,7 @@ final class RemoveGroupTests: XCTestCase {
         }
         let item: ArchivedItem = try XCTUnwrap(restoring)
 
-        try CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: workspace.courses)
+        try await CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: workspace.courses)
 
         XCTAssertNil(arrangement.archivedGroups[item.fileURL.lastPathComponent])
         XCTAssertEqual(arrangement.archivedGroups.count, 1, "the other course's entry stays")

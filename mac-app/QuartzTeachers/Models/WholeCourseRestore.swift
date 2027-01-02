@@ -252,7 +252,19 @@ enum WholeCourseRestore {
     /// what room there was: the archive (at most the course's size) plus
     /// the unpacked backup (its uncompressed size, read from the zip's
     /// directory, measured `real 0.00` for a 100 MB backup).
-    static func spaceShortfall(courseURL: URL?, zipURL: URL, coursesDirectoryURL: URL) -> Int64? {
+    ///
+    /// The course and its materials are counted away from the main actor.
+    static func spaceShortfall(courseURL: URL?, zipURL: URL, coursesDirectoryURL: URL) async -> Int64? {
+        return await spaceShortfall(
+            courseURL: courseURL, zipURL: zipURL, coursesDirectoryURL: coursesDirectoryURL, freeForTests: freeSpaceForTests
+        )
+    }
+
+    @concurrent
+    nonisolated private static func spaceShortfall(
+        courseURL: URL?, zipURL: URL, coursesDirectoryURL: URL, freeForTests: Int64?
+    ) async -> Int64? {
+        RestoreSeam.begins(.counting)
         guard let unpacked = uncompressedSize(ofZipAt: zipURL) else {
             // Unknown: the unpack's own check is the fallback.
             return nil
@@ -261,7 +273,7 @@ enum WholeCourseRestore {
         if let courseURL {
             courseBytes = sizeOfWhatAnArchiveHolds(courseURL) + MaterialsInAZip.roomNeeded(ofCourseAt: courseURL)
         }
-        guard let free = freeSpace(at: coursesDirectoryURL) else {
+        guard let free = freeSpace(at: coursesDirectoryURL, forTests: freeForTests) else {
             return nil
         }
         return shortfall(courseBytes: courseBytes, unpackedBytes: unpacked, free: free)
@@ -281,9 +293,9 @@ enum WholeCourseRestore {
     /// The free space on the volume that holds this folder, or nil when it
     /// will not say. An exFAT drive answers 0 for important work with plenty
     /// of room, so it is read as a zip's room is.
-    static func freeSpace(at url: URL) -> Int64? {
-        if let freeSpaceForTests {
-            return freeSpaceForTests
+    nonisolated static func freeSpace(at url: URL, forTests: Int64? = nil) -> Int64? {
+        if let forTests {
+            return forTests
         }
         return ReferenceZipSource.freeBytes(on: url)
     }
@@ -372,170 +384,70 @@ enum WholeCourseRestore {
     /// `archiveBegan` is when the archive made first began: with the
     /// archive's own listing it decides which files of the set-aside copy
     /// the archive holds, and the rest are kept.
+    ///
+    /// All of it runs where it is called. The app calls
+    /// `restoreOffTheMainActor`, the same restore away from the main actor.
     @discardableResult
-    static func restore(
+    nonisolated static func restore(
         fromZipAt zipURL: URL,
         courseCode: String,
         from source: RestoreSwap.Source = RestoreSwap.Source.backups,
         coursesDirectoryURL: URL,
         archiveURL: URL? = nil,
         archiveBegan: Date? = nil,
-        beforeTheSwap: @escaping (URL) throws -> Void = { (_: URL) throws in },
+        beforeTheSwap: (URL) throws -> Void = { (_: URL) throws in },
         hooks: RestoreSwap.Hooks = RestoreSwap.Hooks.real,
         keepingWhatWasReplaced: ((URL) -> Void)? = nil,
         undoStep: UndoRestoreBackupStep? = nil
     ) throws -> RestoreSwap.Restored {
-        let courseURL: URL = coursesDirectoryURL.appendingPathComponent(courseCode)
-        let backupFileName: String = zipURL.lastPathComponent
-        let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
-        // A small backup's pictures: the store's shared lock is taken when
-        // they are searched for and let go here, in one place, whether the
-        // restore returns or throws, so no sweep runs through the swap and
-        // its commit (785b-6a).
-        var mediaRestore: SharedMediaRestore? = nil
-        var picturesNotPutBack: [String] = []
-        // Without a step the materials go back here; a step puts them back
-        // itself.
-        var unpackedCourse: URL? = nil
-        var materials: MaterialsComingBack? = nil
-        defer {
-            mediaRestore?.end()
-        }
-        var context: RestoreSwap.Context = RestoreSwap.Context(
-            computer: SharedMediaStore.thisComputer,
-            owner: ProcessLiveness.leaseBody(),
-            now: { () -> String in
-                return RestoreSettle.momentText(Date())
-            },
-            stamp: { () -> String in
-                return ArchiveStamp.text(for: Date())
-            },
-            keptInPlace: keptInPlace,
-            archiveURL: archiveURL,
-            checkPayload: { (payload: URL) throws in
-                if (try? CourseConfiguration(contentsOf: payload.appendingPathComponent("course_config.json"))) == nil {
-                    throw CourseRestorer.Problem.backupSettingsUnreadable(courseCode)
-                }
-            },
-            putMediaBack: { (unpacked: URL, payload: URL, liveCourse: URL?) throws in
-                unpackedCourse = payload
-                undoStep?.unpacked = unpacked
-                undoStep?.payload = payload
-                // A whole zip carries no list and passes straight on. A small
-                // backup none of whose pictures can be found is not filled:
-                // its marker stays, and the guard below refuses it with
-                // nothing moved. Otherwise it goes ahead with every picture
-                // found, and the rest reach the caller (#1002).
-                let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL)
-                picturesNotPutBack = try store.putPicturesBack(
-                    unpackedAt: unpacked,
-                    intoCourseAt: payload,
-                    currentCourseFolderURL: liveCourse,
-                    backupFileName: backupFileName,
-                    holding: { (restore: SharedMediaRestore) in
-                        mediaRestore = restore
-                    }
-                )
-            },
-            refuseUnlessMediaWasPutBack: { (unpacked: URL) throws in
-                try SharedMediaStore.refuseUnlessItsMediaWasPutBack(unpackedAt: unpacked, backupFileName: backupFileName)
-            },
-            beforeTheSwap: { (ownStaging: URL) throws in
-                try beforeTheSwap(ownStaging)
-                // The restore's Undo step (#899 u7-5b): written once the
-                // refusals have let it go ahead, before the first move.
-                if let undoStep {
-                    try undoStep.begin()
-                } else if let unpackedCourse {
-                    materials = try MaterialsComingBack.plan(besideTheCourseUnpackedAt: unpackedCourse, goingTo: courseURL)
-                    try materials?.put()
-                }
-            },
-            justBeforeTheSwap: { () in
-                CourseRestorer.unlockForARestore(courseAt: courseURL)
-                if !aLockedItemAtTheTopChangesNothing {
-                    clearLocksAtTheTop(of: courseURL)
-                }
-                // Before the swap rather than after the commit (the plan
-                // review, M9): a crash after the commit would otherwise
-                // leave the old built site for a scheduled deploy to
-                // publish over the restored pages.
-                BuildOutputLocation.discardBuiltSites(forWorkingFolder: workingFolderURL, courseCode: courseCode)
-            },
-            afterCommit: { () in
-                afterTheCommit(courseURL: courseURL)
-            },
-            keepingWhatWasReplaced: keepingWhatWasReplaced,
-            archiveBegan: archiveBegan,
-            leftOutOnPurpose: leftOutOnPurpose(courseURL: courseURL)
+        let underWay: WholeCourseRestoreUnderWay = WholeCourseRestoreUnderWay(
+            courseCode: courseCode, coursesDirectoryURL: coursesDirectoryURL, zipURL: zipURL, archiveURL: archiveURL,
+            undoStep: undoStep
         )
-        // Every whole-course restore through this door (from Backups, from
-        // Archived, the Get Ready sheet's Restore Course) sets aside the
-        // Undo steps left in flight in the course once it has replaced its
-        // files, in the list's lock held across the swap (#899).
-        context.holdingTheListAcrossTheSwap = { (swap: () -> Bool) throws in
-            try UndoRestoreSetAside.swapHoldingTheList(
-                inside: ["courses/" + courseCode], workingFolderRoot: workingFolderURL,
-                course: courseCode,
-                keeping: { () -> Int? in
-                    return undoStep?.seq
-                },
-                swap
-            )
-        }
-        context.journalStepAtTheSwap = { () -> String? in
-            return undoStep?.stepID
+        defer {
+            underWay.end()
         }
         do {
-            var restored: RestoreSwap.Restored = try RestoreSwap.restore(
-                fromZipAt: zipURL,
-                courseCode: courseCode,
-                backupFileName: backupFileName,
-                from: source,
-                coursesDirectoryURL: coursesDirectoryURL,
-                context: context,
-                hooks: hooks
+            try underWay.prepare(
+                from: source, archiveBegan: archiveBegan, hooks: hooks, keepingWhatWasReplaced: keepingWhatWasReplaced
             )
-            restored.picturesNotPutBack = picturesNotPutBack
-            restored.materialsNews = undoStep?.materialsNews ?? materials?.news
-            undoStep?.finish(restored: true, stoppedPartWay: false)
-            noteWhatWasKept(restored, courseCode: courseCode)
-            return restored
-        } catch let failure as RestoreSwap.Failure {
-            var stoppedPartWay: Bool = false
-            if case .stoppedPartWay = failure {
-                stoppedPartWay = true
-            }
-            if !stoppedPartWay {
-                materials?.takeAway()
-            }
-            undoStep?.finish(restored: false, stoppedPartWay: stoppedPartWay)
-            // Locked again whatever happened: a reference course left as it
-            // was is still a reference course.
-            CourseRestorer.lockAfterARestore(courseAt: courseURL)
-            noteLeftAsItWas(failure, courseCode: courseCode, backupFileName: backupFileName)
-            throw problem(for: failure, courseCode: courseCode, courseURL: courseURL, archived: archiveURL != nil)
+            try beforeTheSwap(underWay.staging)
+            return try underWay.goAhead()
         } catch {
-            materials?.takeAway()
-            undoStep?.finish(restored: false, stoppedPartWay: false)
-            CourseRestorer.lockAfterARestore(courseAt: courseURL)
-            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                // The step's begin met the list held by another change,
-                // before the swap (the int26 sweep, MEDIUM 1): u7-22's
-                // sentence and ruling 3's line. Nothing moved.
-                let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
-                ActivityTrail.note(
-                    .courseRestoreLeftAsItWas,
-                    RefusedForAnotherChange.restoreCourseTrailLine(course: courseCode, listIsBusy: listIsBusy),
-                    course: courseCode,
-                    section: 0
-                )
-                throw CourseRestorer.Problem.refusedForAnotherChange(
-                    RefusedForAnotherChange.restoreCourse(course: courseCode, listIsBusy: listIsBusy)
-                )
-            }
-            noteLeftAsItWas(error, courseCode: courseCode, backupFileName: backupFileName)
-            throw error
+            throw underWay.leftAsItWas(after: error)
+        }
+    }
+
+    /// `restore`, away from the main actor: a backup can hold gigabytes of
+    /// media and materials, which are unpacked, compared and read here (#1257).
+    /// Only the refusals are asked on the main actor, between the unpacking
+    /// and the first move.
+    @concurrent
+    nonisolated static func restoreOffTheMainActor(
+        fromZipAt zipURL: URL,
+        courseCode: String,
+        from source: RestoreSwap.Source,
+        coursesDirectoryURL: URL,
+        archiveURL: URL?,
+        archiveBegan: Date?,
+        beforeTheSwap: @MainActor @Sendable (URL) throws -> Void,
+        makingTheStep: @Sendable () -> UndoRestoreBackupStep?
+    ) async throws -> RestoreSwap.Restored {
+        let underWay: WholeCourseRestoreUnderWay = WholeCourseRestoreUnderWay(
+            courseCode: courseCode, coursesDirectoryURL: coursesDirectoryURL, zipURL: zipURL, archiveURL: archiveURL,
+            undoStep: makingTheStep()
+        )
+        defer {
+            underWay.end()
+        }
+        do {
+            try underWay.prepare(
+                from: source, archiveBegan: archiveBegan, hooks: RestoreSwap.Hooks.real, keepingWhatWasReplaced: nil
+            )
+            try await beforeTheSwap(underWay.staging)
+            return try underWay.goAhead()
+        } catch {
+            throw underWay.leftAsItWas(after: error)
         }
     }
 
@@ -561,7 +473,7 @@ enum WholeCourseRestore {
     /// The trail line for a restore that did not go ahead (the
     /// implementation review's I4): which course, which backup, and why, in
     /// a fixed phrase. A stop part way writes its own line instead.
-    static func noteDidNotGoAhead(
+    nonisolated static func noteDidNotGoAhead(
         _ kind: DidNotGoAhead,
         courseCode: String,
         backupFileName: String,
@@ -588,7 +500,7 @@ enum WholeCourseRestore {
 
     /// The line for what the engine reported, when it left the course as
     /// it was.
-    static func noteLeftAsItWas(_ failure: RestoreSwap.Failure, courseCode: String, backupFileName: String) {
+    nonisolated static func noteLeftAsItWas(_ failure: RestoreSwap.Failure, courseCode: String, backupFileName: String) {
         switch failure {
         case .unreadable:
             noteDidNotGoAhead(.unreadable, courseCode: courseCode, backupFileName: backupFileName)
@@ -630,7 +542,7 @@ enum WholeCourseRestore {
     /// The line for what a restore that worked kept in the backups folder
     /// (`course restore kept files`), when it kept anything: the paths,
     /// never a page.
-    static func noteWhatWasKept(_ restored: RestoreSwap.Restored, courseCode: String) {
+    nonisolated static func noteWhatWasKept(_ restored: RestoreSwap.Restored, courseCode: String) {
         if let keptAt = restored.keptWhatWasReplacedAt {
             ActivityTrail.note(
                 .courseRestoreKeptFiles,
@@ -673,7 +585,7 @@ enum WholeCourseRestore {
     /// The line for an error that is not the engine's own: a backup whose
     /// settings do not read, a small backup refused, anything else. A
     /// refusal is noted by the door that refused, which knows which one.
-    static func noteLeftAsItWas(_ error: Error, courseCode: String, backupFileName: String) {
+    nonisolated static func noteLeftAsItWas(_ error: Error, courseCode: String, backupFileName: String) {
         if let problem = error as? CourseRestorer.Problem {
             switch problem {
             case .refused, .refusedForAnotherChange:
@@ -699,7 +611,7 @@ enum WholeCourseRestore {
     /// kept, as its owner decides (`RenameRecordClaim`, the director's
     /// decision of 2026-11-26); and the course is locked again when it is
     /// kept for reference.
-    static func afterTheCommit(courseURL: URL) {
+    nonisolated static func afterTheCommit(courseURL: URL) {
         UnitWordRenamer.clearRenameRecord(courseDirectory: courseURL)
         RenameRecordClaim.aWholeCourseRestoreReplacedTheCourse(courseDirectory: courseURL)
         CourseRestorer.lockAfterARestore(courseAt: courseURL)
@@ -717,7 +629,7 @@ enum WholeCourseRestore {
     }
 
     /// The contract's sentence for what the engine reports.
-    static func problem(
+    nonisolated static func problem(
         for failure: RestoreSwap.Failure,
         courseCode: String,
         courseURL: URL,

@@ -314,8 +314,30 @@ nonisolated enum RestoreSwap {
         case anotherChangeIsUnderWay
     }
 
+    /// A restore that is unpacked and checked, with nothing moved yet.
+    struct Prepared {
+
+        // MARK: - Stored properties
+
+        let zipURL: URL
+        let courseCode: String
+        let coursesDirectoryURL: URL
+        let context: Context
+        let hooks: Hooks
+
+        /// Let go of by `goAhead` or `giveUp`.
+        let hold: CourseHold
+
+        let staging: URL
+
+        /// The course as it was unpacked.
+        let payload: URL
+
+        let record: Record
+    }
+
     /// What one restore did when it worked.
-    struct Restored: Equatable {
+    struct Restored: Equatable, Sendable {
 
         // MARK: - Stored properties
 
@@ -1137,12 +1159,57 @@ nonisolated enum RestoreSwap {
         context: Context,
         hooks: Hooks = Hooks.real
     ) throws -> Restored {
-        let fileManager: FileManager = FileManager.default
+        let prepared: Prepared = try prepare(
+            fromZipAt: zipURL, courseCode: courseCode, backupFileName: backupFileName, from: source,
+            coursesDirectoryURL: coursesDirectoryURL, context: context, hooks: hooks
+        )
+        return try goAhead(with: prepared)
+    }
+
+    /// The first half: holds the course, unpacks and checks. Nothing of the
+    /// course has moved when it returns, and a caller may still refuse
+    /// (`giveUp`). Either `goAhead` or `giveUp` follows, once.
+    static func prepare(
+        fromZipAt zipURL: URL,
+        courseCode: String,
+        backupFileName: String,
+        from source: Source,
+        coursesDirectoryURL: URL,
+        context: Context,
+        hooks: Hooks
+    ) throws -> Prepared {
         let hold: CourseHold = holdTheCourse(courseCode, coursesDirectoryURL: coursesDirectoryURL)
         if hold == .heldByAnotherRestore {
             throw Failure.anotherRestoreHoldsTheCourse
         }
-        defer { letGo(hold) }
+        do {
+            return try unpackAndCheck(
+                fromZipAt: zipURL, courseCode: courseCode, backupFileName: backupFileName, from: source,
+                coursesDirectoryURL: coursesDirectoryURL, context: context, hooks: hooks, hold: hold
+            )
+        } catch {
+            letGo(hold)
+            throw error
+        }
+    }
+
+    /// Ends a prepared restore that is refused, with the course as it was.
+    static func giveUp(_ prepared: Prepared) {
+        removeStaging(prepared.staging)
+        letGo(prepared.hold)
+    }
+
+    private static func unpackAndCheck(
+        fromZipAt zipURL: URL,
+        courseCode: String,
+        backupFileName: String,
+        from source: Source,
+        coursesDirectoryURL: URL,
+        context: Context,
+        hooks: Hooks,
+        hold: CourseHold
+    ) throws -> Prepared {
+        let fileManager: FileManager = FileManager.default
         let courseURL: URL = coursesDirectoryURL.appendingPathComponent(courseCode)
         let staging: URL = restoringFolder(coursesDirectoryURL).appendingPathComponent(UUID().uuidString)
         try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
@@ -1170,6 +1237,7 @@ nonisolated enum RestoreSwap {
         do {
             try writeRecord(record, in: staging, hooks: hooks)
             try fileManager.createDirectory(at: unpacked, withIntermediateDirectories: true)
+            RestoreSeam.begins(.unpacking)
             payload = try unpack(zipURL, named: courseCode, into: unpacked)
             if backupHoldsADifferentCourse(payload, expectedCode: courseCode) {
                 throw Failure.unreadable("it holds a different course, not \(courseCode)")
@@ -1180,6 +1248,30 @@ nonisolated enum RestoreSwap {
             if let archiveURL = context.archiveURL {
                 flush(archiveURL)
             }
+        } catch {
+            removeStaging(staging)
+            throw error
+        }
+        return Prepared(
+            zipURL: zipURL, courseCode: courseCode, coursesDirectoryURL: coursesDirectoryURL, context: context,
+            hooks: hooks, hold: hold, staging: staging, payload: payload, record: record
+        )
+    }
+
+    /// The second half: the swap, and everything after it.
+    static func goAhead(with prepared: Prepared) throws -> Restored {
+        let fileManager: FileManager = FileManager.default
+        defer { letGo(prepared.hold) }
+        let zipURL: URL = prepared.zipURL
+        let courseCode: String = prepared.courseCode
+        let coursesDirectoryURL: URL = prepared.coursesDirectoryURL
+        let courseURL: URL = coursesDirectoryURL.appendingPathComponent(courseCode)
+        let context: Context = prepared.context
+        let hooks: Hooks = prepared.hooks
+        let staging: URL = prepared.staging
+        let payload: URL = prepared.payload
+        var record: Record = prepared.record
+        do {
             try context.beforeTheSwap(staging)
         } catch {
             removeStaging(staging)

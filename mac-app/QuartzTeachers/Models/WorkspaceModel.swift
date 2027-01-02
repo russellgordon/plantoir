@@ -2921,30 +2921,47 @@ class WorkspaceModel {
 
     /// Brings an archived course or section back, then reloads so the
     /// sidebar shows it in its proper place.
-    func restore(_ item: ArchivedItem) {
-        guard let coursesDirectoryURL else {
-            return
+    ///
+    /// Returns at once: the work is done away from the main actor, and the
+    /// course is held meanwhile. The task is for a test to wait for; nil when
+    /// nothing was begun.
+    @discardableResult
+    func restore(_ item: ArchivedItem) -> Task<Void, Never>? {
+        guard let coursesDirectoryURL, let workspacePath = workspaceURL?.path else {
+            return nil
         }
         // Never while a Rename folder of the course is under way, in any
         // window (#909, the review after the merge of `dev`, HIGH 1): a
         // section put back from Archived moves folders the rename is moving.
         if isRenamingAFolder(item.courseCode) {
             restoreProblem = CourseActivity.folderRenameIsUnderWay(course: item.courseCode)
-            return
+            return nil
         }
         // Something of that name is there: it moves to Archived and the copy
         // takes its place, as when a backup is restored (#1162).
         if CourseRestorer.courseToMoveToArchived(item, courses: courses) != nil
             || CourseRestorer.sectionToMoveToArchived(item, courses: courses) != nil {
-            Task {
+            return Task {
                 await restoreOverWhatIsThere(item)
             }
-            return
         }
+        if isBeingCopied(item.courseCode) || isBeingRestored(item.courseCode) {
+            return nil
+        }
+        // Taken before the task, so that a second press finds it.
+        CourseActivity.beginRestore(folderPath: workspacePath, courseCode: item.courseCode)
+        return Task {
+            await bringBack(item, coursesDirectoryURL: coursesDirectoryURL)
+            CourseActivity.endRestore(folderPath: workspacePath, courseCode: item.courseCode)
+        }
+    }
+
+    /// Restore for an archive with nothing of its name in the sidebar.
+    private func bringBack(_ item: ArchivedItem, coursesDirectoryURL: URL) async {
         let folderName: String
         var materialsNews: MaterialsNews? = nil
         do {
-            folderName = try CourseRestorer.restore(
+            folderName = try await CourseRestorer.restore(
                 item, coursesDirectoryURL: coursesDirectoryURL, courses: courses,
                 tellingOfMaterials: { (news: MaterialsNews) in
                     materialsNews = news
@@ -2975,6 +2992,10 @@ class WorkspaceModel {
             BuildOutputLocation.markRestoredFromArchived(
                 forWorkingFolder: coursesDirectoryURL.deletingLastPathComponent(), courseFolder: folderName
             )
+        }
+        // The window may show another working folder by now.
+        if self.coursesDirectoryURL != coursesDirectoryURL {
+            return
         }
         if let materialsNews {
             sayOfMaterials(
@@ -3051,7 +3072,7 @@ class WorkspaceModel {
         do {
             let archiveBegan: Date = Date()
             if let current = CourseRestorer.courseToMoveToArchived(item, courses: courses) {
-                if let shortfall = WholeCourseRestore.spaceShortfall(
+                if let shortfall = await WholeCourseRestore.spaceShortfall(
                     courseURL: current.directoryURL, zipURL: item.fileURL, coursesDirectoryURL: coursesDirectoryURL
                 ) {
                     WholeCourseRestore.noteDidNotGoAhead(
@@ -3067,7 +3088,7 @@ class WorkspaceModel {
                 if refusedAfterTheCopy(item) {
                     return
                 }
-                restored = try CourseRestorer.restoreOverTheCourseThere(
+                restored = try await CourseRestorer.restoreOverTheCourseThereOffTheMainActor(
                     item,
                     coursesDirectoryURL: coursesDirectoryURL,
                     archivedFirst: copy,
@@ -4107,7 +4128,7 @@ class WorkspaceModel {
         if let candidate = liveCourseURL, !FileManager.default.fileExists(atPath: candidate.path) {
             liveCourseURL = nil
         }
-        if let shortfall = WholeCourseRestore.spaceShortfall(
+        if let shortfall = await WholeCourseRestore.spaceShortfall(
             courseURL: liveCourseURL, zipURL: item.fileURL, coursesDirectoryURL: coursesDirectoryURL
         ) {
             WholeCourseRestore.noteDidNotGoAhead(
@@ -4155,7 +4176,7 @@ class WorkspaceModel {
             // immediately before anything moves (#909 plan review, M3): the
             // unpack takes seconds on a slow disk, minutes from a backup the
             // cloud has to download first.
-            let restored: RestoreSwap.Restored = try CourseRestorer.restoreBackup(
+            let restored: RestoreSwap.Restored = try await CourseRestorer.restoreBackupOffTheMainActor(
                 item,
                 coursesDirectoryURL: coursesDirectoryURL,
                 archiveURL: archiveURL,

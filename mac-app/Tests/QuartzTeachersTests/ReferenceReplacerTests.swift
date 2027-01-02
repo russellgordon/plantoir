@@ -1229,7 +1229,7 @@ final class ReferenceReplacerTests: XCTestCase {
             archived = candidate
         }
         let archive: ArchivedItem = try XCTUnwrap(archived, "The restore made no archive.")
-        workspace.restore(archive)
+        await workspace.restore(archive)?.value
         XCTAssertNil(workspace.restoreProblem)
         XCTAssertEqual(ReferenceReplacerTests.whatItSays(liveURL), "live")
         let fromArchived: [String] = ReferenceReplacerTests.lines(
