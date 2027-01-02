@@ -34,8 +34,14 @@ public sealed class OneWindowToolTests : IDisposable
     public void AHandleThatIsNoWindowIsRefused() => EachRefuses(0, "There is no window with the handle 0.");
 
     [Fact]
-    public void AVideoShorterThanASecondIsRefused() =>
-        Assert.Equal((1, "A video is from 1 to 120 seconds long."), OneWindowTool.Run(OneWindowTool.Build(_folder), "record out.mp4 0.5 0", _folder));
+    public void AVideoShorterThanASecondIsRefused() => AVideoOf("0.5");
+
+    /// <summary>An assistant's command is commonly ended by force after two minutes.</summary>
+    [Fact]
+    public void AVideoThatWouldOutlastAnAssistantsCommandIsRefused() => AVideoOf("91");
+
+    private void AVideoOf(string seconds) =>
+        Assert.Equal((1, "A video is from 1 to 90 seconds long."), OneWindowTool.Run(OneWindowTool.Build(_folder), $"record out.mp4 {seconds} 0", _folder));
 
     [Theory]
     [InlineData("frames.png")]

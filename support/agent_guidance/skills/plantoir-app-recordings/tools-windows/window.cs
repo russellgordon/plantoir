@@ -11,6 +11,12 @@
 // used in (WinUI, Store apps, Windows Terminal): it can paint such a blur
 // itself. An app that paints one itself in yet another way may not be known.
 //
+// A take that is cut off (the program ended by force, Ctrl+C) cannot put
+// anything back. So before it changes anything it writes what it will change
+// into a small file beside window.exe, and the next command of that window.exe,
+// whichever it is, puts that back first. After a take that was cut off, run
+// "window windows processID" once.
+//
 // Usage: window windows processID              lists that app's windows
 //        window still out.png handle           a picture of one of them
 //        window record out.mp4 seconds handle  a video of it, with the pointer
@@ -333,7 +339,11 @@ public sealed class WindowBefore
 /// The windows as they were before a take, and the way back to that: which were
 /// on the screen, the one in front first, which of them are minimised for the
 /// take, and whether the named window is Acrylic. Only the thread that takes
-/// the picture uses it.
+/// the picture uses it. All of it is in a file too, for as long as it is needed:
+/// if the take is cut off, the next command of the tool puts things back from
+/// there. The take holds the file open, so that no other command touches it
+/// while the take goes on; Windows lets go of it when the program ends, however
+/// it ends.
 /// </summary>
 public sealed class BeforeTheTake
 {
@@ -351,9 +361,12 @@ public sealed class BeforeTheTake
 
     private readonly List<WindowBefore> order = new List<WindowBefore>();   // the one in front first
     private readonly IntPtr inUse = GetForegroundWindow();
-    private WindowBefore acrylic;   // the named window, if it is that
+    private const string FileBeginning = "window-take-", FileEnding = ".txt", LastLine = "all";
 
-    /// <summary>Looks, and changes nothing.</summary>
+    private WindowBefore acrylic;   // the named window, if it is that
+    private FileStream file;        // null when there is nothing to put back
+
+    /// <summary>Looks, and writes the file. Changes no window.</summary>
     public BeforeTheTake(IntPtr window, List<IntPtr> toPutAside)
     {
         foreach (IntPtr one in OneWindow.FrontToBack())
@@ -363,6 +376,72 @@ public sealed class BeforeTheTake
             order[order.Count - 1].IsPutAside = toPutAside.Contains(one);
         }
         if (IsAcrylic(window)) acrylic = AsItIs(window);
+        if (acrylic != null || toPutAside.Count > 0) WriteItDown();
+    }
+
+    /// <summary>A line for each window: numbers only, never a title, which can hold a person's name.</summary>
+    private void WriteItDown()
+    {
+        var text = new StringBuilder();
+        foreach (WindowBefore one in order) text.Append("window ").Append(LineFor(one)).Append('\n');
+        if (acrylic != null) text.Append("acrylic ").Append(LineFor(acrylic)).Append('\n');
+        byte[] bytes = Encoding.ASCII.GetBytes(text.Append(LastLine).ToString());
+        string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, FileBeginning + Guid.NewGuid().ToString("N") + FileEnding);
+        file = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+        file.Write(bytes, 0, bytes.Length);
+        file.Flush(true);
+    }
+
+    private static string LineFor(WindowBefore one)
+    {
+        return string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} {3} {4} {5}", one.Window.ToInt64(), one.Process, one.Started,
+                             one.IsAlwaysInFront ? 1 : 0, one.WasMaximised ? 1 : 0, one.IsPutAside ? 1 : 0);
+    }
+
+    /// <summary>What a take that was cut off wrote down.</summary>
+    private BeforeTheTake(FileStream left)
+    {
+        file = left;
+        string[] lines = new StreamReader(left, Encoding.ASCII).ReadToEnd().Split('\n');
+        // Without its last line it was cut off while this was written, and no window had been changed.
+        if (lines[lines.Length - 1] != LastLine) return;
+        foreach (string line in lines)
+        {
+            string[] parts = line.Split(' ');
+            if (parts.Length != 7) continue;
+            var one = new WindowBefore
+            {
+                Window = new IntPtr(long.Parse(parts[1], CultureInfo.InvariantCulture)), Process = uint.Parse(parts[2], CultureInfo.InvariantCulture),
+                Started = long.Parse(parts[3], CultureInfo.InvariantCulture), IsAlwaysInFront = parts[4] == "1", WasMaximised = parts[5] == "1", IsPutAside = parts[6] == "1",
+            };
+            if (parts[0] == "acrylic") acrylic = one; else order.Add(one);
+        }
+    }
+
+    /// <summary>Puts back what a take that was cut off had changed. Nothing is done for one that is still going: its file cannot be opened.</summary>
+    public static void PutBackWhatWasLeft()
+    {
+        foreach (string path in Directory.GetFiles(AppDomain.CurrentDomain.BaseDirectory, FileBeginning + "*" + FileEnding))
+        {
+            FileStream left;
+            try { left = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            // Said, but the command that was asked for is then done, and ends as it ends.
+            foreach (Refused wrong in new BeforeTheTake(left).PutBack()) Console.WriteLine(wrong.Message);
+        }
+    }
+
+    /// <summary>Lets go of the file. It is emptied first: a command that opens it between this and its removal finds nothing to do.</summary>
+    private void Forget()
+    {
+        if (file == null) return;
+        file.SetLength(0);
+        file.Dispose();
+        try { File.Delete(file.Name); }
+        catch (IOException) { }                   // another command has it, and removes it
+        catch (UnauthorizedAccessException) { }
+        file = null;
     }
 
     private static WindowBefore AsItIs(IntPtr window)
@@ -426,6 +505,7 @@ public sealed class BeforeTheTake
         int material = Acrylic;
         if (acrylic != null && acrylic.IsStillThere && Reads(acrylic.Window, Plain) && DwmSetWindowAttribute(acrylic.Window, Material, ref material, sizeof(int)) != 0)
             wrong.Add(new Refused("The window " + acrylic.Window.ToInt64() + " did not get its see-through background back. Close its app and open it again."));
+        Forget();
         return wrong;
     }
 
@@ -816,9 +896,17 @@ public static class Recording
 {
     private const int PicturesASecond = 30;
 
+    /// <summary>
+    /// An assistant's command is ended by force after a time of its own: two
+    /// minutes in Claude Code unless it asks for longer (code.claude.com/docs/en/env-vars,
+    /// BASH_DEFAULT_TIMEOUT_MS). A take may also wait 3 seconds for its first
+    /// picture and 10 for its file, so this leaves a quarter of a minute over.
+    /// </summary>
+    private const int LongestVideo = 90;
+
     public static async Task<int> Make(string path, double seconds, IntPtr window)
     {
-        if (seconds < 1 || seconds > 120) throw new Refused("A video is from 1 to 120 seconds long.");
+        if (seconds < 1 || seconds > LongestVideo) throw new Refused("A video is from 1 to 90 seconds long.");
         int count = Math.Max(1, (int)Math.Round(seconds * PicturesASecond));
         string wrong = null, app = null;
         StorageFile file = null;
@@ -1015,6 +1103,7 @@ public static class Program
         try
         {
             OneWindow.UseRealPixels();
+            BeforeTheTake.PutBackWhatWasLeft();
             int answer = Run(arguments).GetAwaiter().GetResult();
             return isAnythingNotBack ? 1 : answer;
         }

@@ -215,9 +215,16 @@ class TheWindowsTools(unittest.TestCase):
         near = self.window.split("private bool IsAnothersAndNear(")[1].split("    }\n")[0]
         self.assertIn("!OneWindow.IsWallpaperOrTaskbar(other)", near)
         self.assertNotIn("IsWindowsOwn", near)
+        # What will be changed is written down before anything is: a take can be cut off at any moment.
+        looked = self.window.split("public BeforeTheTake(IntPtr window, List<IntPtr> toPutAside)")[1].split("\n    }\n")[0]
+        self.assertIn("WriteItDown();", looked)
+        for change in ("ShowWindow", "SetWindowPos", "DwmSetWindowAttribute", "DrawPlain", "PutAside()"):
+            self.assertNotIn(change, looked)
+        main = self.window.split("public static int Main(")[1]
+        self.assertLess(main.index("BeforeTheTake.PutBackWhatWasLeft();"), main.index("Run(arguments)"))
         made = self.window.split("public ClearBehind(IntPtr window)")[1]
         self.assertRegex(made, r"^\s*\{\s*this\.window = window;\s*MustNotPaintABlurItself\(\);")
-        self.assertRegex(made, r"DrawPlain\(\);\s+before\.PutAside\(\);\s+MustBeClear\(\);")
+        self.assertRegex(made, r"before = new BeforeTheTake\(window, WhatToPutAside\(\)\);\s+try\s+\{\s+DrawPlain\(\);\s+before\.PutAside\(\);\s+MustBeClear\(\);")
 
     def test_its_refusals_are_the_contracts(self):
         expected = []

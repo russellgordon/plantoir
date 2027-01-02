@@ -123,7 +123,7 @@ public sealed class OneWindowToolUiTests : IDisposable
     [DllImport("user32.dll")]
     private static extern bool EnumWindows(EachWindow each, IntPtr unused);
 
-    private const int Material = 38, Acrylic = 3;   // DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW
+    private const int Material = 38, Plain = 1, Acrylic = 3;   // DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
@@ -504,6 +504,7 @@ public sealed class OneWindowToolUiTests : IDisposable
         Assert.True(IsOver(over.Handle, app.Handle), "the window that was over the app is not over it again");
         Assert.True(IsOver(app.Handle, behind.Handle), "the window that was behind the app is not behind it again");
         Assert.True(IsOver(nearer.Handle, behind.Handle), "the two behind have changed places");
+        Assert.Empty(WrittenDown());
         // Each says what was done to it; the one that is nowhere near was left alone.
         Assert.Equal("put away|put back", Lines(behind.End()));
         Assert.Equal("put away|put back", Lines(over.End()));
@@ -533,6 +534,36 @@ public sealed class OneWindowToolUiTests : IDisposable
         LieInThisOrder($"after the take, which said \"{said}\",", app, first, middle, last);
         Assert.True(code == 0, said);
         foreach (var other in new[] { first, middle, last }) Assert.Equal("put away|put back", Lines(other.End()));
+    }
+
+    private string[] WrittenDown() => Directory.GetFiles(_folder, "window-take-*.txt");
+
+    /// <summary>An assistant's command that takes too long is ended by force, and then the take itself can put nothing back.</summary>
+    [UiFact]
+    public void WhatATakeThatWasCutOffHadChangedIsPutBackByTheNextCommand()
+    {
+        Build();
+        var last = Open(Behind);
+        var first = Open("behind 140 120 900 700");
+        var middle = Open("behind 160 140 800 600");
+        middle.Tell($"under {first.Handle}");
+        middle.Next("under");
+        var glass = OpenGlass();
+        LieInThisOrder("before the take, so that there is nothing to try,", glass, first, middle, last);
+
+        Process recorder = Record("take.mp4", 60, glass.Handle);
+        recorder.Kill();
+        recorder.WaitForExit();
+        foreach (var other in new[] { first, middle, last }) Assert.True(IsIconic(new IntPtr(other.Handle)), "nothing was minimised when the take was cut off, so there is nothing to try");
+        Assert.Equal(Plain, MaterialOf(glass));
+        Assert.Single(WrittenDown());
+
+        // A command that has nothing to do with it, and is itself refused.
+        Answers((1, "There is no window with the handle 0."), Tool("click 0 5 5"));
+        foreach (var other in new[] { first, middle, last }) Assert.False(IsIconic(new IntPtr(other.Handle)), "a window was left minimised");
+        LieInThisOrder("after the next command", glass, first, middle, last);
+        Assert.Equal(Acrylic, MaterialOf(glass));
+        Assert.Empty(WrittenDown());
     }
 
     /// <summary>Windows can bring such a window back only by putting it in use.</summary>
