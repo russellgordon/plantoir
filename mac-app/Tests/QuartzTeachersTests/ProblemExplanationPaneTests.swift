@@ -360,17 +360,30 @@ final class ProblemExplanationPaneTests: XCTestCase {
     /// The window made narrower while the tab shows: the Page column keeps
     /// room for its longest word, as it has when the tab opens at that width.
     /// It was narrowed with the others, and broke "Photosynthesis" in two.
+    /// The room does not come out of the problem's own column, which keeps
+    /// 160 points for its repair button: made wider and narrower again, the
+    /// table shared the loss out and left it 140.
     func testNoWordOfAPageIsBrokenWhenTheWindowIsMadeNarrower() throws {
         let sidebar: CGFloat = WindowChrome.sidebarIdealWidth + WindowChrome.splitViewGutter
         let table: NSTableView = try showTheTab(
             size: NSSize(width: 972, height: 560), withARepair: true, pages: ["Concepts/Photosynthesis", "Concepts/Biodiversity"]
         )
         let needed: CGFloat = size(of: "Photosynthesis").width
-        for width in [972, 800, WindowChrome.minimumWindowWidth - sidebar] {
+        let smallestWindow: CGFloat = WindowChrome.minimumWindowWidth - sidebar
+        for width in [972, 800, smallestWindow, WindowChrome.narrowestDetailColumn, 700, 972, smallestWindow] {
             shownRecord?.width = width
             host?.pump()
+            if width < smallestWindow {
+                // The widest sidebar in the smallest window: no room for both.
+                continue
+            }
             XCTAssertLessThanOrEqual(table.frame.width, width, "the list is wider than the tab at \(width)")
             XCTAssertGreaterThanOrEqual(table.tableColumns[2].width, needed, "“Photosynthesis” is broken at \(width)")
+            var widths: [CGFloat] = []
+            for column in table.tableColumns {
+                widths.append(column.width)
+            }
+            XCTAssertGreaterThanOrEqual(widths[3], 160, "the problem's column at \(width), of \(widths)")
         }
     }
 

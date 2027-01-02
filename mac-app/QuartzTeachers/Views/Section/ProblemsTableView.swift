@@ -100,6 +100,7 @@ struct ProblemsTableView: View {
         let kind: CGFloat
         let pageLeast: CGFloat
         let page: CGFloat
+        let problemLeast: CGFloat
         let problem: CGFloat
     }
 
@@ -354,7 +355,7 @@ struct ProblemsTableView: View {
             TableColumn(SectionProblemsWording.columnProblem) { tableRow in
                 problemCell(tableRow)
             }
-            .width(min: ProblemsTableView.problemColumnLeast, ideal: widths.problem)
+            .width(min: widths.problemLeast, ideal: widths.problem)
             TableColumn(SectionProblemsWording.columnFirstFound, value: \ProblemsTableRow.firstFound) { tableRow in
                 Text(ProblemsTableView.dateText(tableRow.firstFound))
             }
@@ -409,7 +410,8 @@ struct ProblemsTableView: View {
     /// has two fifths of the rest at most, so that a long page goes on to
     /// another line and the problem keeps room for its repair button. Page is
     /// not narrower than its longest single word either, while the problem
-    /// keeps its 160: a window made narrower takes each column to its least.
+    /// keeps its 160. A window made narrower takes any column towards its
+    /// least, so the problem's own least is 160 too, or all the room there is.
     static func columnWidths(in width: CGFloat, rows: [ProblemsTableRow]) -> ColumnWidths {
         var kinds: [String] = []
         var kindWords: [String] = []
@@ -434,8 +436,11 @@ struct ProblemsTableView: View {
         let kind: CGFloat = max(kindLeast, min(widthHolding(kinds), room - pageLeast - 160))
         let rest: CGFloat = room - kind
         let page: CGFloat = max(pageLeast, min(widthHolding(pages), rest - 160, rest * 0.4))
-        let problem: CGFloat = max(problemColumnLeast, rest - page)
-        return ColumnWidths(kindLeast: kindLeast, kind: kind, pageLeast: pageLeast, page: page, problem: problem)
+        let problemLeast: CGFloat = max(problemColumnLeast, min(160, room - kindLeast - pageLeast))
+        let problem: CGFloat = max(problemLeast, rest - page)
+        return ColumnWidths(
+            kindLeast: kindLeast, kind: kind, pageLeast: pageLeast, page: page, problemLeast: problemLeast, problem: problem
+        )
     }
 
     /// A column this wide cuts none of `words`, each on one line.
