@@ -222,6 +222,7 @@ struct SuccessCriteriaHeadingsTable: View {
                 list.removeSelected(from: course)
             }
         }
+        .background(KeepsTheKeyLoopWhole(rows: rows))
         .accessibilityLabel(Text(title))
         .accessibilityIdentifier("table-\(title)")
     }
