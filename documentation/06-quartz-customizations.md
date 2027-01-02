@@ -1014,7 +1014,11 @@ last diagram's own theme line, and its colours went into every other diagram.
   now, when the page's cannot be read).
 - **Checked** by two rows on one of each kind, in both looks. `diagram words` reads a
   picture, with and without the ink of the words: hiding the words' elements hid the
-  patch too, and passed the words on arrows. `diagram colours`
+  patch too, and passed the words on arrows. The picture has three dots a pixel
+  (`DOTS_FOR_WORDS`): at one, a timeline's 7 px words have no dot that is all ink, and
+  words 5.2 to 1 from their box measured 3.9. It reads a light page in Coastal Breeze too,
+  where a timeline's boxes are only just light enough (5 to 1); the release check's
+  course wears it, and verify.sh's does not. `diagram colours`
   (`lib/diagram_colours.mjs`) measures what is told apart by colour: the four states of
   a task, branches, bars and line are seen apart at a glance, and neighbours in a
   timeline, a mind map, a journey and a pie are not one colour.
