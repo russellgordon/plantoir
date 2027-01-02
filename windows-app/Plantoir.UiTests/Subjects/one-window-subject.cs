@@ -19,9 +19,9 @@
 // window in use), "stir" (it goes on drawing its block again, so that Windows
 // goes on sending pictures of it), "own x y width height" (a magenta window of
 // this same app, right behind), "palette x y width height" (a small magenta window that
-// belongs to it), "under N" (it goes right behind window N) or "island"
-// (it gets a part of the kind a WinUI app is drawn in, with nothing in it). It
-// ends when its input does.
+// belongs to it), "under N" (it goes right behind window N) or "island KIND"
+// (it gets a part of that kind, with nothing in it, as a WinUI app has). It ends
+// when its input does.
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -236,9 +236,9 @@ internal sealed class Subject : Form
             GoUnder(Handle, new IntPtr(long.Parse(word.Substring(6))));
             Say("under");
         }
-        if (word == "island")
+        if (word.StartsWith("island "))
         {
-            var kind = new Kind { Answer = AnswerAsUsual, Name = "Microsoft.UI.Content.DesktopChildSiteBridge" };
+            var kind = new Kind { Answer = AnswerAsUsual, Name = word.Substring(7) };
             const uint partShowing = 0x50000000;   // WS_CHILD, WS_VISIBLE
             bool isMade = RegisterClass(ref kind) != 0 && CreateWindowEx(0, kind.Name, "", partShowing, 0, 0, 40, 40, Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero) != IntPtr.Zero;
             Say(isMade ? "island" : "no island");

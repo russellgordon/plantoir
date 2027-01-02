@@ -4328,9 +4328,11 @@ managed section in `AGENTS.md` and `CLAUDE.md`. Where it runs and why:
   the same night with Windows' own composition: another program's window behind
   such an app stayed out of the picture, and a window of the same app did show,
   which is allowed, being the app's own. WinUI itself was not tried: a window
-  drawn with it or as a Store app is refused, and an app that paints one in
-  another way of its own is not known, because Windows would not answer the
-  question about it. A window that was maximised can only be brought back by
+  drawn with it or with Avalonia, or as a Store app, is refused by the name of
+  its kind, the only sign there is (Windows would not answer the question about
+  it, attribute 17). An app that paints such a blur in a window of a kind the
+  tool does not know is pictured, and the wallpaper and the desktop's icons can
+  show in it; the top of `window.cs` says so. A window that was maximised can only be brought back by
   putting it in use, and Windows seldom lets the tool put the earlier one in use
   again: it asks, and says nothing if it may not. What a take will change is
   first written beside the program (`window-take-*.txt`, numbers only), and held

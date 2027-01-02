@@ -7,10 +7,15 @@
 // without that material, and, as on a Mac, what is behind is cleared first: the
 // other programs' windows round the window are minimised. Both are put back
 // after it. If another program's window is still behind, or comes there, the
-// take is refused. So is a window that Windows' newer way of drawing apps is
-// used in (WinUI, Store apps, Windows Terminal): it can paint such a blur
-// itself. An app that paints one itself in yet another way may not be known;
-// another window of that same app, right behind it, can then show in the blur.
+// take is refused. So is a window of an app that can paint such a blur itself,
+// where the name of its kind of window tells: WinUI, Store apps, Windows
+// Terminal, Avalonia.
+//
+// What this tool CANNOT tell, and does not say when it takes the picture: that
+// an app paints such a blur itself in a window of a kind it does not know. Then
+// the wallpaper, the desktop's icons with the names of their files, and another
+// window of that same app can show in the blur. Look at the picture before it
+// goes on a page.
 //
 // A take that is cut off (the program ended by force, Ctrl+C) cannot put
 // anything back. So before it changes anything it writes what it will change
@@ -203,9 +208,11 @@ public static class OneWindow
 
     /// <summary>
     /// Whether Windows' newer way of drawing apps is used in the window: WinUI, a
-    /// Store app, or a part drawn so inside another app, as in Windows Terminal.
-    /// Such an app can paint a blur of what is behind it itself, its menus too,
-    /// and Windows has no question whose answer says that it does.
+    /// Store app, or a part drawn so inside another app, as in Windows Terminal;
+    /// or Avalonia, which draws with the same part of Windows. Such an app can
+    /// paint a blur of what is behind it itself, its menus too, and Windows has
+    /// no question whose answer says that it does (attribute 17, which asks for
+    /// it, can be set and not read). So the names of the kinds are all there is.
     /// </summary>
     public static bool IsDrawnTheNewerWay(IntPtr window)
     {
@@ -218,7 +225,7 @@ public static class OneWindow
 
     private static bool IsOfTheNewerWay(string kind)
     {
-        foreach (string beginning in new[] { "WinUIDesktop", "Microsoft.UI.", "Windows.UI.", "Xaml", "ApplicationFrame" })
+        foreach (string beginning in new[] { "WinUIDesktop", "Microsoft.UI.", "Windows.UI.", "Xaml", "ApplicationFrame", "Avalonia-" })
             if (kind.StartsWith(beginning, StringComparison.Ordinal)) return true;
         return false;
     }
@@ -592,18 +599,17 @@ public sealed class BeforeTheTake
 /// plain window right behind it did not stop that, nor did turning Transparency
 /// effects off; taking the material off the window did. So that is done for the
 /// take. No other program's window is left behind either, in case a window is
-/// see-through in a way it cannot be asked about; and a window whose app may
-/// paint the blur itself is refused before anything is done.
+/// see-through in a way it cannot be asked about; and a window whose app is known
+/// to be able to paint the blur itself is refused before anything is done. The
+/// wallpaper and the desktop's icons stay where they are.
 /// </summary>
 public sealed class ClearBehind : IDisposable
 {
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint otherwise);
     [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int which, out uint across, out uint down);
 
-    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
     [DllImport("dwmapi.dll")] private static extern int DwmFlush();
 
-    private const int HostBackdrop = 17;          // DWMWA_USE_HOSTBACKDROPBRUSH
     private const int Reach = 100;   // points past each edge, at the display's own scale: a blur draws on what is just past the edge too
 
     private readonly IntPtr window;
@@ -630,19 +636,9 @@ public sealed class ClearBehind : IDisposable
         catch (Exception) { Dispose(); throw; }
     }
 
-    /// <summary>
-    /// Whether the app has asked Windows to let it paint what is behind it. Not
-    /// every Windows answers this; where it does not, such an app is not known.
-    /// </summary>
-    private bool MayPaintWhatIsBehind()
-    {
-        int allowed;
-        return DwmGetWindowAttribute(window, HostBackdrop, out allowed, sizeof(int)) == 0 && allowed != 0;
-    }
-
     private void MustNotPaintABlurItself()
     {
-        if (OneWindow.IsDrawnTheNewerWay(window) || MayPaintWhatIsBehind())
+        if (OneWindow.IsDrawnTheNewerWay(window))
             throw new Refused("What is behind the window " + window.ToInt64() + " may show through it, and there is no way to be sure. No picture was kept.");
     }
 
