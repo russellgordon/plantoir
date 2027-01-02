@@ -54177,6 +54177,29 @@
         {"name": "another kind of problem on a page hidden since the build", "section": 1, "kind": "figuresCouldNotBeDrawn", "page": "Exercises/Solving by Factoring", "pageText": "---\npublishForSection1: false\n---\nA diagram.\n", "listed": true}
       ]
     },
+    "spokenNames": {
+      "rule": "No two rows of one list share a spoken name (#778, #1217, #1271). `boxName` is what a screen reader is given for the row's tick box. It is the kind's label and the page, as the Kind and Page columns show them. When another row of the list has both the same, by their words, it is the kind's label, the whole `place`, and the problem's short name. Rows that are still alike are followed by whatWentWrong, which names the thing at fault. The mac says the column's name first (\"Include: \", words.columnIncluded); Windows gives the same words with nothing before them, and uses them for the row's repair button too.",
+      "howToRunACase": "A record of `section` with `rows`, in that order, every problem still current. Each row's box is called `boxName`, and no two of them are the same.",
+      "cases": [
+        {"name": "rows of one kind on one page, two kinds with one label, rows on no page, and a row alone", "section": 1, "rows": [
+          {"kind": "sketchNotOpenOnTheWebsite", "page": "Unit 1/Circles", "name": "Did not open on the website", "place": "Unit 1/Circles, sketch 1", "whatWentWrong": "Wrong a.", "boxName": "GeoGebra sketch, Unit 1/Circles, sketch 1, Did not open on the website"},
+          {"kind": "sketchNotOpenOnTheWebsite", "page": "Unit 1/Circles", "name": "Did not open on the website", "place": "Unit 1/Circles, sketch 2", "whatWentWrong": "Wrong b.", "boxName": "GeoGebra sketch, Unit 1/Circles, sketch 2, Did not open on the website"},
+          {"kind": "quizzesNotReady", "page": "Unit 1/Quiz", "name": "No right answer marked, line 2", "place": "Unit 1/Quiz, line 2", "whatWentWrong": "Wrong c.", "boxName": "Self-check question, Unit 1/Quiz"},
+          {"kind": "quizzesNotReady", "page": "Unit 2/Quiz", "name": "No right answer marked, line 3", "place": "Unit 2/Quiz, line 3", "whatWentWrong": "Wrong d.", "boxName": "Self-check question, Unit 2/Quiz, line 3, No right answer marked, line 3"},
+          {"kind": "quizzesReadDifferently", "page": "Unit 2/Quiz", "name": "Reads differently, line 9", "place": "Unit 2/Quiz, line 9", "whatWentWrong": "Wrong e.", "boxName": "Self-check question, Unit 2/Quiz, line 9, Reads differently, line 9"},
+          {"kind": "filesTooLargeForCloudflare", "page": "", "name": "Too large for Cloudflare Pages", "place": "Whole section", "whatWentWrong": "“one.mp4” is too large.", "boxName": "File too large, Whole section, Too large for Cloudflare Pages, “one.mp4” is too large."},
+          {"kind": "filesTooLargeForCloudflare", "page": "", "name": "Too large for Cloudflare Pages", "place": "Whole section", "whatWentWrong": "“two.mp4” is too large.", "boxName": "File too large, Whole section, Too large for Cloudflare Pages, “two.mp4” is too large."},
+          {"kind": "videoNotLoadedOnTheWebsite", "page": "Unit 1/Lesson", "name": "Did not load on the website", "place": "Unit 1/Lesson, video 1", "whatWentWrong": "A YouTube video did not load.", "boxName": "Video, Unit 1/Lesson, video 1, Did not load on the website"},
+          {"kind": "videoNotLoadedOnTheWebsite", "page": "Unit 1/Lesson", "name": "Did not load on the website", "place": "Unit 1/Lesson, video 2", "whatWentWrong": "A YouTube video did not load.", "boxName": "Video, Unit 1/Lesson, video 2, Did not load on the website"}
+        ]},
+        {"name": "a row alone keeps its short name beside rows that are told apart", "section": 1, "rows": [
+          {"kind": "sketchNotOpenOnTheWebsite", "page": "Unit 1/Circles", "name": "Did not open on the website", "place": "Unit 1/Circles, sketch 1", "whatWentWrong": "w", "boxName": "GeoGebra sketch, Unit 1/Circles, sketch 1, Did not open on the website"},
+          {"kind": "geogebraSketchesNotReady", "page": "Unit 1/Circles", "name": "Sketch not found, line 9", "place": "Unit 1/Circles, sketch 3, line 9", "whatWentWrong": "w", "boxName": "GeoGebra sketch, Unit 1/Circles, sketch 3, line 9, Sketch not found, line 9"},
+          {"kind": "geogebraSketchesNotReady", "page": "Unit 1/Angles", "name": "File not found", "place": "Unit 1/Angles, sketch 1", "whatWentWrong": "w", "boxName": "GeoGebra sketch, Unit 1/Angles"},
+          {"kind": "filesTooLargeForCloudflare", "page": "", "name": "Too large for Cloudflare Pages", "place": "Whole section", "whatWentWrong": "“one.mp4” is too large.", "boxName": "File too large, Whole section"}
+        ]}
+      ]
+    },
     "sectionMarker": {
       "rule": "The sidebar row of a section wears the warning while THIS section's own record has at least one row, in either state (#717 rulings 10 and 11): it goes only when the section's own next build reports none, or when every row left was a link on a page hidden since (hiddenSince). Another section's record never puts it on or takes it off. ONE warning glyph on the row (plan review, MED 7): a scheduled deploy that Plantoir did not start wears the same triangle, and one that failed the red mark, which shows in place of this one (problemMarks, ruling 278.2); when both apply the help names both (words.markerHelp after the stopped-deploy sentence). Which of the row's marks shows, one at a time, is app-rules.json -> sidebarRowMarks (#1089).",
       "cases": [
