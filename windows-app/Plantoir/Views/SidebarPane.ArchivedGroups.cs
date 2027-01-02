@@ -86,6 +86,7 @@ public sealed partial class SidebarPane
         if (Workspace.WorkspacePath is not { } askedIn || RestoreOfAnArchivedGroupWaits(group)) return;
         string coursesDirectory = Workspace.CoursesDirectory();
         var marks = new List<string>();
+        IReadOnlyList<MaterialsNews> told;
         foreach (ArchivedItem item in group.Items) marks.Add(ZipKey(askedIn, item.CourseCode));
         try
         {
@@ -94,7 +95,7 @@ public sealed partial class SidebarPane
             {
                 lock (_zipping) _zipping.UnionWith(marks);
                 SayTheMarksChanged();
-                await Task.Run(() => CourseRestorer.RestoreGroup(group, coursesDirectory));
+                told = await Task.Run(() => CourseRestorer.RestoreGroup(group, coursesDirectory));
             }
             finally
             {
@@ -121,6 +122,7 @@ public sealed partial class SidebarPane
         Workspace.Selection = new SidebarSelection.ReferenceGroup(ReferenceGroupActions.SelectionId(place));
         _window.ApplyState();
         RevealTheSelection();
+        await SayOfTheMaterials(told, group.Title);
     }
 
     // ---- Delete ----------------------------------------------------------------------

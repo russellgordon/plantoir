@@ -212,8 +212,20 @@ public static class RestoreWholeCourseWording
             sentences.Add(KeptWhatWasInTheFolder(course, whole));
         if (restored.KeptWhatTheArchiveMayNotHoldAt is { } some)
             sentences.Add(KeptWhatTheArchiveMayNotHold(course, some));
+        if (restored.Materials is { } materials)
+            sentences.Add(materials.Sentence);
         return sentences.Count == 0 ? null : string.Join("\n\n", sentences);
     }
+
+    // course-management.json → backups.materials.wording (#1257)
+
+    /// <summary><c>putInstead</c>: the materials could not go back where they were.</summary>
+    public static string MaterialsPutInstead(string folder) =>
+        $"Its materials are now in the folder “{folder}” in your working folder, because the folder they were in could not be used.";
+
+    /// <summary><c>archiveKept</c>: the materials folder was there and was kept, and the archive holds more.</summary>
+    public static string MaterialsArchiveKept(string folder) =>
+        $"The folder “{folder}” was still there, so it was kept as it is. The archive holds other or older materials, so it is still in Archived.";
 
     /// <summary><c>picturesMissingTitle</c>: the title of the dialog a restore that could not find some pictures shows (Russell's rounds 5 and 6 of 2026-12-12).</summary>
     public const string PicturesMissingTitle = "The course was restored, but some pictures are missing.";

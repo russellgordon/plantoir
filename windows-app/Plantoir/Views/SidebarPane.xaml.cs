@@ -2899,8 +2899,28 @@ public sealed partial class SidebarPane : UserControl
             return;
         }
         if (back.Restored is { } restored) await SayWhatARestoreKept(restored, item.CourseCode, askedIn);
+        if (back.Materials is { } materials) await SayOfTheMaterials([materials], item.CourseCode);
         if (item.SectionNumber is int section && back.LeftOutOfTheSection is { } leftOut)
             await SayWhatArchivedLeftOut(leftOut, section, back.CourseCode, askedIn);
+    }
+
+    /// <summary>
+    /// Says what became of the materials of a course, or of a group's courses,
+    /// that came back (#1257; <c>backups.materials.wording</c>, <c>putInstead</c>
+    /// and <c>archiveKept</c>), a paragraph each, with Show in File Explorer
+    /// beside OK. Nothing when there is nothing to say.
+    /// </summary>
+    private async Task SayOfTheMaterials(IReadOnlyList<MaterialsNews> told, string name)
+    {
+        if (told.Count == 0) return;
+        var sentences = new List<string>();
+        var folders = new List<string>();
+        foreach (MaterialsNews news in told)
+        {
+            sentences.Add(news.Sentence);
+            folders.Add(news.Folder);
+        }
+        await ShowError(RestoreWholeCourseWording.RestoredTitle(name), string.Join("\n\n", sentences), waitForTheSlot: true, setAsideFolders: folders);
     }
 
     /// <summary>
@@ -2933,6 +2953,7 @@ public sealed partial class SidebarPane : UserControl
         var folders = new List<string>();
         foreach (string? keptAt in new[] { restored.KeptWhatWasReplacedAt, restored.KeptWhatTheArchiveMayNotHoldAt })
             if (keptAt is not null) folders.Add(Path.Combine(workingFolder, keptAt));
+        if (restored.Materials is { } materials) folders.Add(materials.Folder);
         await ShowError(RestoreWholeCourseWording.RestoredTitle(courseCode), kept, waitForTheSlot: true, setAsideFolders: folders);
     }
 

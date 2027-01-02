@@ -147,6 +147,9 @@ public static class RestoreSwap
         /// (the mac's <c>picturesNotPutBack</c>, #912 W8a).
         /// </summary>
         public IReadOnlyList<string> PicturesNotPutBack { get; init; } = [];
+
+        /// <summary>What the teacher is told of the course's materials, if anything (#1257).</summary>
+        public MaterialsNews? Materials { get; init; }
     }
 
     /// <summary>What the steps after the commit came to (the mac's <c>Finished</c>): whether the staging folder is gone, and where what was replaced was kept.</summary>
@@ -1335,6 +1338,7 @@ public static class RestoreSwap
     /// <summary>Removes a staging folder's <c>backup\</c> and <c>as-it-was\</c>, then its record, then the folder, <c>restoring</c> and <c>.internal</c>, each only when empty.</summary>
     internal static void RemoveStaging(string staging)
     {
+        MaterialsComingBack.ClearACopyLeft(staging);
         foreach (string inner in new[] { Path.Combine(staging, UnpackName), Path.Combine(staging, AsideName) })
         {
             // Litter, never loss.
