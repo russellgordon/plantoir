@@ -56,6 +56,7 @@ public class DialogTitleScanTests
         ["Views/HelpWindow.cs"] = 1,   // #886, ruling 274.1: the browser did not take a page of Help, its title the plain string the Planning tab's alert has
         ["Views/LinksChecklistDialog.cs"] = 1,
         ["Views/NewCourseDialog.cs"] = 1,
+        ["Views/MaterialsFolderView.cs"] = 1,   // #1257: the folder chosen for materials could not be saved, title and message the contract's, the same two Course Settings' own alert has (no explanation under the title)
         ["Views/ObsidianWorld.cs"] = 5,   // the add-ons offer and the reopen question (#581); the closing question (#1003), the wait and the alert (#1008)
         ["Views/OtherAssistantsSettingsPane.cs"] = 1,   // #903: the confirmation before a set-up, its title the contract's, its words under FormBuilders.DialogExplanation (Remove's question is FactsQuestionDialog's)
         ["Views/PlanningTabView.cs"] = 1,   // #801, #820: one alert, for Plan a Unit's refusal and its door, and for Open in Browser

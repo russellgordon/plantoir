@@ -595,11 +595,11 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
     private static string Sidebar() =>
         File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
 
-    /// <summary>The archived row's Restore is grey for all its pane's is: a section with no course too (ruling 213 number 1).</summary>
+    /// <summary>The archived row's Restore is grey for all its pane's is: a section with no course too (ruling 213 number 1), and materials that cannot be copied first (#1257).</summary>
     [Fact]
     public void TheArchivedRowsMenuGreysRestoreAsItsPaneDoes()
     {
-        Assert.Matches(@"restoreItem\.IsEnabled = !RenameHolds\(SubjectMenuRules\.Row\.Archived, item\.CourseCode\)\s*&& !RestoreWaits\(item\.CourseCode\)\s*&& !CourseActivity\.ASectionWithoutItsCourse\(item, Workspace\.Courses\)\);", Sidebar());
+        Assert.Matches(@"restoreItem\.IsEnabled = !RenameHolds\(SubjectMenuRules\.Row\.Archived, item\.CourseCode\)\s*&& !RestoreWaits\(item\.CourseCode\)\s*&& MaterialsHolds\.OnRestoring\(item, Workspace\.Courses\) == MaterialsHold\.None\s*&& !CourseActivity\.ASectionWithoutItsCourse\(item, Workspace\.Courses\)\);", Sidebar());
     }
 
     /// <summary>Both restores show the earlier restore's sheet, Try Again its default and Done its other button, and Try Again restores again (ruling 211 number 22).</summary>

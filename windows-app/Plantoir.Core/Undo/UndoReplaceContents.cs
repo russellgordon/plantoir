@@ -256,8 +256,12 @@ internal static class UndoReplaceContents
         string code = CourseCode(path);
         bool unsettled = RestoreSettle.UnsettledRecord(courses, code, null) is not null;
         string? now = ListingShaOf(op, root);
+        // A course restored to just what it was lists as both sides: it is then
+        // the side this way starts from. Its materials may have come back in the
+        // same step (#1257), and a Redo must bring them back again.
+        bool sidesAreTheSame = before.ListingSha == after.ListingSha;
         ListingNow listing = now is null ? ListingNow.CannotTell
-            : now == after.ListingSha ? ListingNow.After
+            : now == after.ListingSha && (backward || !sidesAreTheSame) ? ListingNow.After
             : now == before.ListingSha ? ListingNow.Before
             : ListingNow.Other;
         UndoHeldByAnswer beforeZip = UndoHeldByZip.IdentityAnswer(root, ZipPlaceNow(step, before.Zip, before.Identity, root), before.Identity);

@@ -96,6 +96,8 @@ public sealed class MaterialsNotCopiedTests : MaterialsFixture
     public async Task ARestoreOverTheCourseStopsBeforeAnythingMoves()
     {
         string backup = CourseArchiver.BackUpCourse(TheCourse(), Courses, new BackupOccasion.TeacherPressedBackUp());
+        // One section is put back only from a backup made for it.
+        string sectionsBackup = CourseArchiver.BackUpCourse(TheCourse(), Courses, new BackupOccasion.Menu(1, SubjectMenuLayout.Menu.Section));
         Write(Path.Combine(Place, "section1", "index.md"), "# As it is now\n");
         Record(FolderOnADriveThatIsAway("Handouts"));
         BackupItem item = BackupItem.From(backup, Code)!;
@@ -103,10 +105,13 @@ public sealed class MaterialsNotCopiedTests : MaterialsFixture
         Assert.Equal("# As it is now\n", File.ReadAllText(Path.Combine(Place, "section1", "index.md")));
         Assert.Empty(InArchived());
 
-        MenuSectionRestore.Result result = MenuSectionRestore.Run(1, item, TheCourse(), OneSectionRestore.ReadFacts(backup), Courses, () => null);
+        MenuSectionRestore.Result result = MenuSectionRestore.Run(1, BackupItem.From(sectionsBackup, Code)!, TheCourse(),
+                                                                  OneSectionRestore.ReadFacts(sectionsBackup), Courses, () => null);
         Assert.NotNull(result.MaterialsNotCopied);
         Assert.Equal(RestoreWholeCourseWording.NotRestoredTitle(Code), result.Title);
         Assert.False(result.Finished);
+        Assert.Equal("# As it is now\n", File.ReadAllText(Path.Combine(Place, "section1", "index.md")));
+        Assert.Empty(InArchived());
     }
 
     /// <summary>The activity record has the first paragraph; the alert has the rest.</summary>

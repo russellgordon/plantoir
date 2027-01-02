@@ -161,6 +161,20 @@ public sealed class MaterialsInAZipTests : MaterialsFixture
         Write(file, "another");
         using (ZipArchive zip = ZipFile.Open(zipPath, ZipArchiveMode.Create)) MaterialsInAZip.Add(zip, Materials);
         Assert.Throws<MaterialsNotCopiedException>(() => MaterialsInAZip.ReadBack(zipPath, Materials, copied));
+
+        // Every archive and Back Up Now read theirs back, and leave no zip that is not whole.
+        CourseArchiver.BeforeTheMaterialsAreReadBack = made =>
+        {
+            using ZipArchive zip = ZipFile.Open(made, ZipArchiveMode.Update);
+            zip.GetEntry("_Materials/Day 1.docx")!.Delete();
+        };
+        try
+        {
+            Assert.Throws<MaterialsNotCopiedException>(() => CourseArchiver.ArchiveCourseWithoutRemoving(TheCourse(), Courses));
+            Assert.Throws<MaterialsNotCopiedException>(() => BackUp(new BackupOccasion.TeacherPressedBackUp()));
+        }
+        finally { CourseArchiver.BeforeTheMaterialsAreReadBack = null; }
+        Assert.Empty(Directory.GetFiles(Backups));
     }
 
     /// <summary>The room a restore asks for counts the materials of the course it archives first, and those it unpacks.</summary>

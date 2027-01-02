@@ -49,7 +49,11 @@ internal sealed class MaterialsFolderView
         Root.Unloaded += (_, _) => { if (!Root.IsLoaded) Listen(false); };
     }
 
-    /// <summary>Static events, so the row lets go of them when it leaves the screen.</summary>
+    /// <summary>
+    /// Static events, so the row lets go of them when it leaves the screen, and
+    /// when its window closes: WinUI does not always raise Unloaded then, and
+    /// they would keep the closed window. Safe twice.
+    /// </summary>
     private void Listen(bool listen)
     {
         if (listen == _listening) return;
@@ -57,6 +61,7 @@ internal sealed class MaterialsFolderView
         if (listen)
         {
             _window.Activated += OnWindowActivated;
+            _window.Closed += OnWindowClosed;
             Services.DriveChanges.Changed += ReadAgain;
             Chosen += OnNews;
             DeployFolders.Looks.Changed += OnLookedAt;
@@ -69,6 +74,7 @@ internal sealed class MaterialsFolderView
         else
         {
             _window.Activated -= OnWindowActivated;
+            _window.Closed -= OnWindowClosed;
             Services.DriveChanges.Changed -= ReadAgain;
             Chosen -= OnNews;
             DeployFolders.Looks.Changed -= OnLookedAt;
@@ -79,6 +85,8 @@ internal sealed class MaterialsFolderView
             CourseActivity.UndoHoldsChanged -= OnLookedAt;
         }
     }
+
+    private void OnWindowClosed(object sender, WindowEventArgs args) => Listen(false);
 
     private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
     {

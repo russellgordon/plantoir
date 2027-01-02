@@ -223,7 +223,7 @@ public sealed class FolderRenameButtonsTests : IDisposable
             if (File.ReadAllText(file).Contains("CourseActivity.FolderRenameChanged +=", StringComparison.Ordinal))
                 subscribers.Add(Path.GetFileName(file));
         }
-        Assert.Equal(new[] { "AddSectionDialog.cs", "AssistWindow.xaml.cs", "CopyAPageDialog.cs", "CourseSettingsView.Connections.cs", "CourseSettingsView.xaml.cs", "MainWindow.xaml.cs", "SectionDetailView.xaml.cs", "SidebarPane.Menus.cs" },
+        Assert.Equal(new[] { "AddSectionDialog.cs", "AssistWindow.xaml.cs", "CopyAPageDialog.cs", "CourseSettingsView.Connections.cs", "CourseSettingsView.xaml.cs", "MainWindow.xaml.cs", "MaterialsFolderView.cs", "SectionDetailView.xaml.cs", "SidebarPane.Menus.cs" },
                      subscribers.ToArray());
 
         // #1070: Course Settings' curriculum connections follow and let go
@@ -247,6 +247,13 @@ public sealed class FolderRenameButtonsTests : IDisposable
         string letGoBody = copy[letGo..copy.IndexOf("\n    }", letGo, StringComparison.Ordinal)];
         Assert.Contains("CourseActivity.FolderRenameChanged -= FolderRenameChanged;", letGoBody);
         Assert.Contains("_owner.Closed -= OwnerClosed;", letGoBody);
+
+        // #1257: the Materials row, on two pages, follows its window's close
+        // itself, and lets go of everything in the one place.
+        string materials = ViewSource("Views", "MaterialsFolderView.cs");
+        Assert.Equal(1, Count(materials, "CourseActivity.FolderRenameChanged -="));
+        Assert.Contains("_window.Closed += OnWindowClosed;", materials);
+        Assert.Contains("private void OnWindowClosed(object sender, WindowEventArgs args) => Listen(false);", materials);
 
         // #949 E7: Add Section follows the notice; it lets go as the dialog
         // closes, once ShowAsync ends, and as the window that shows it closes.

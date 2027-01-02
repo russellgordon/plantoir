@@ -754,6 +754,9 @@ public static partial class CourseArchiver
     /// <summary>Called while the left-out zip is being written (a test looks at what is under way); nothing in the product sets it.</summary>
     [ThreadStatic] internal static Action? WhileTheLeftOutZipIsWritten;
 
+    /// <summary>Called with a zip once it is written and before its materials are read back (a test damages it, #1257); nothing in the product sets it.</summary>
+    [ThreadStatic] internal static Action<string>? BeforeTheMaterialsAreReadBack;
+
     /// <summary>
     /// What the archive leaves out inside <paramref name="folderPath"/>
     /// (<see cref="ExcludedFromArchives"/> past <c>.DS_Store</c>, and
@@ -1058,6 +1061,7 @@ public static partial class CourseArchiver
                 }
                 if (materials is not null) copied = MaterialsInAZip.Add(archive, materials);
             }
+            BeforeTheMaterialsAreReadBack?.Invoke(archivePath);
             if (materials is not null && copied is not null) MaterialsInAZip.ReadBack(archivePath, materials, copied);
         }
         catch
