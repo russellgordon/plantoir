@@ -141,6 +141,14 @@ public sealed class RestoreUnderWayTests : IDisposable
             Method(Source("Views", "SidebarPane.xaml.cs"), "private async Task RestoreOneSection("));
     }
 
+    /// <summary>Back Up Now too: its Try Again would otherwise save one folder's course among the other's backups.</summary>
+    [Fact]
+    public void BackUpNowsTryAgainRunsOnlyInTheFolderItWasAskedIn()
+    {
+        Assert.Matches(@"AskToTryAgainAfterAHeldFile\(alert\.Title, alert\.Message\)\s*&& !TheFolderMovedUnderThisConfirmation\(askedIn\)\)\s*await BackUpCourse\(course\);",
+            Method(Source("Views", "SidebarPane.xaml.cs"), "private async Task BackUpCourse("));
+    }
+
     // MARK: - Functions: Delete Archive
 
     /// <summary>The page, the row's menu, the menu bar and the press itself, for one archive and for a group.</summary>

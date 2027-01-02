@@ -93,6 +93,30 @@ public sealed class MaterialsInAZipTests : MaterialsFixture
         Assert.NotNull(zip.GetEntry("_Materials/empty/"));
     }
 
+    /// <summary>
+    /// A folder OneDrive keeps can carry the reparse-point attribute and is not
+    /// a link. Made without OneDrive: the Cloud Files API makes the folder a
+    /// placeholder, under a sync root of the test's own.
+    /// </summary>
+    [CloudPlaceholderFact]
+    public void AFolderThatOneDriveKeepsGoesIn()
+    {
+        string kept = Path.Combine(Materials, "Test 1");
+        string file = Path.Combine(kept, "Test 1.docx");
+        Write(file, "a test");
+        try
+        {
+            Assert.Null(UndoCloudPlaceholders.Make(Materials, kept));
+            Assert.True(File.GetAttributes(kept).HasFlag(FileAttributes.ReparsePoint), "the folder does not carry the attribute");
+            Assert.Null(new DirectoryInfo(kept).LinkTarget);
+
+            Assert.Equal("_Materials/Test 1/Test 1.docx", Assert.Single(MaterialsIn(CourseArchiver.ArchiveCourseWithoutRemoving(TheCourse(), Courses))));
+            Assert.Equal("_Materials/Test 1/Test 1.docx", Assert.Single(MaterialsIn(BackUp(new BackupOccasion.TeacherPressedBackUp()))));
+            Assert.Equal(new FileInfo(file).Length, MaterialsInAZip.Bytes(Place));
+        }
+        finally { UndoCloudPlaceholders.Unregister(Materials); }
+    }
+
     [Fact]
     public void AFolderInsideTheCourseIsInTheZipOnce()
     {

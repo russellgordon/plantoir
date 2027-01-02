@@ -227,8 +227,14 @@ internal static class MaterialsInAZip
     private static IEnumerable<string> FilesIn(string folder) =>
         Directory.EnumerateFiles(folder).Where(file => Path.GetFileName(file) != ".DS_Store");
 
+    /// <summary>
+    /// A link is <see cref="FileSystemInfo.LinkTarget"/> not null, never the
+    /// reparse-point attribute alone: a folder OneDrive keeps can carry that
+    /// attribute and is not a link, and its work would be left out of the copy
+    /// with nothing said.
+    /// </summary>
     private static IEnumerable<string> FoldersIn(string folder) =>
-        Directory.EnumerateDirectories(folder).Where(sub => (new DirectoryInfo(sub).Attributes & FileAttributes.ReparsePoint) == 0);
+        Directory.EnumerateDirectories(folder).Where(sub => new DirectoryInfo(sub).LinkTarget is null);
 
     /// <summary>
     /// Puts a copy of <paramref name="folder"/> in the zip being written, whole
