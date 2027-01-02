@@ -129,6 +129,10 @@ enum ScheduledDeployCleanup {
         /// Nothing is said here about a cancel that WORKED: `stoppedSections`
         /// becomes the window's banner (`TurnedOffDeployBanner`).
         let problem: String?
+
+        /// The course's materials could not be copied, so nothing was done:
+        /// said in an alert of its own (`WorkspaceModel.say`).
+        var materialsNotCopied: MaterialsNotCopied? = nil
     }
 
     // MARK: - Stored properties
@@ -507,6 +511,9 @@ enum ScheduledDeployCleanup {
             if let refusal = error as? ReferenceShelfRefusal {
                 return GroupRemovalResult(problem: refusal.sentence)
             }
+            if let stopped = error as? MaterialsNotCopied {
+                return GroupRemovalResult(materialsNotCopied: stopped)
+            }
             if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
                 return GroupRemovalResult(problem: RefusedForAnotherChange.said(RefusedForAnotherChange.removeGroup(
                     group: groupName, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
@@ -606,6 +613,10 @@ enum ScheduledDeployCleanup {
         /// Why nothing was removed, in words for the teacher.
         var problem: String?
 
+        /// The materials of a course in it could not be copied, which has an
+        /// alert of its own.
+        var materialsNotCopied: MaterialsNotCopied?
+
         /// True when this copy of Plantoir held a course of the group for
         /// other work, so nothing was removed and nothing is said: Remove Group is greyed meanwhile.
         var wasHeld: Bool = false
@@ -679,6 +690,9 @@ enum ScheduledDeployCleanup {
     }
 
     static func failedRemoval(courseCode: String, planned: PlannedDeploys, error: Error) -> RemovalResult {
+        if let stopped = error as? MaterialsNotCopied {
+            return RemovalResult(stoppedSections: [], didRemove: false, problem: nil, materialsNotCopied: stopped)
+        }
         if case JournaledStepError.refused(.couldNotWrite(let path, _, _), _) = error,
            path.hasPrefix(UndoOp.scheduledDeployFamily + ":") {
             var sections: [Int] = []

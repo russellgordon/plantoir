@@ -39,7 +39,7 @@ alt: The sidebar with the Archived group, and a removed course listed in it.
 A course goes back into {{control:sidebarCoursesAndClubsGroup}}, and a section goes back into its course. A reference course goes back into {{control:referenceCourses}}. If a reference course there already has its name, both are kept. The restored one takes the next free name. It is selected in the sidebar, and is no longer listed as archived. To take this back, choose {{menu:editUndo}}.
 
 {{assistant}}
-The archive of a course also holds a copy of the materials an assistant made for it. They are put back only when that folder is gone. An archive you restored can come back to {{control:sidebarArchived}} later, by itself, when it holds materials that are no longer in the folder. See [Make a handout with an assistant](page:handouts-with-assistant).
+The archive of a course also holds a copy of the materials an assistant made for it. They are put back only when that folder is gone. See [Make a handout with an assistant](page:handouts-with-assistant).
 {{/assistant}}
 
 ## A group you removed

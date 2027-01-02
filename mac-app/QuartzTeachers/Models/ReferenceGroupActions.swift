@@ -212,12 +212,16 @@ extension WorkspaceModel {
 
     /// Whether Remove Group can act: not while the groups cannot be
     /// changed, while the group is already going, and while any of its
-    /// courses is busy or open in Obsidian.
+    /// courses is busy or open in Obsidian, or has materials that cannot be
+    /// copied (#1257).
     func mayRemoveReferenceGroup(_ group: ReferenceShelfGroup) -> Bool {
         if !referenceGroupsMayChange || referenceGroupsBeingRemoved.contains(group.id) {
             return false
         }
         guard let workspaceURL else {
+            return false
+        }
+        if materialsHold(ofGroup: group) != nil {
             return false
         }
         let inTheGroup: [Course] = referenceCourses(in: group)
@@ -268,6 +272,24 @@ extension WorkspaceModel {
             withID: id, named: group.title, courses: leaving, coursesDirectoryURL: coursesDirectoryURL, runner: runner
         )
         if result.wasHeld {
+            return
+        }
+        if let stopped = result.materialsNotCopied {
+            ActivityTrail.note(
+                .referenceGroupsNotChanged,
+                ReferenceShelfStore.notChangedLine(
+                    asked: "remove the group \"\(group.title)\"", sentence: stopped.localizedDescription
+                )
+            )
+            // The archives are made off the main actor, as below.
+            if self.coursesDirectoryURL == coursesDirectoryURL {
+                refreshReferenceShelf()
+                say(stopped, title: MaterialsNotCopied.Wording.groupNotRemovedTitle(group: group.title), goingOnWith: {
+                    Task { @MainActor in
+                        await self.removeReferenceGroup(group, runner: runner)
+                    }
+                })
+            }
             return
         }
         if !result.didRemove {

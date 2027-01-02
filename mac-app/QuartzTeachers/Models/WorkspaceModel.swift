@@ -2479,6 +2479,9 @@ class WorkspaceModel {
     /// for every window. A test hands in its own.
     @ObservationIgnored var driveLooks: DeployFolderLooks = DeployFolderLooks.workingFolderDrives
 
+    /// What was last found of each course's materials. A test hands in its own.
+    @ObservationIgnored var materialsLooks: MaterialsLooks = MaterialsLooks.shared
+
     /// Whether this window's folder is on a drive that is not connected, as
     /// the last look found it (#1068, ruling 225.5): every command that needs
     /// the folder is greyed meanwhile. Read by the folder the window has NOW,
@@ -2816,6 +2819,7 @@ class WorkspaceModel {
         }
         archivedItems = WorkspaceModel.findArchivedItems(in: coursesDirectoryURL)
         backupItems = WorkspaceModel.findBackupItems(in: coursesDirectoryURL)
+        lookAtTheMaterials()
     }
 
     /// Points every course's `.merged_output` at this folder's builds folder,
@@ -2990,22 +2994,9 @@ class WorkspaceModel {
         }
         var sentences: [String] = []
         var folders: [URL] = []
-        // Said once for all of them: one full disk fails every course.
-        var notPutBack: [String] = []
-        var failedMove: UndoDirection = .backward
         for one in told {
-            if case .notPutBack(let direction) = one.news {
-                notPutBack.append(one.course)
-                failedMove = direction
-                continue
-            }
-            sentences.append(one.news.sentence(course: one.course))
-            if let folder = one.news.folder {
-                folders.append(folder)
-            }
-        }
-        if !notPutBack.isEmpty {
-            sentences.append(RestoreWholeCourseWording.materialsNotPutBack(courses: notPutBack, after: failedMove))
+            sentences.append(one.news.sentence)
+            folders.append(one.news.folder)
         }
         backupProblemTitle = title
         backupProblem = sentences.joined(separator: "\n\n")
@@ -3123,6 +3114,11 @@ class WorkspaceModel {
         } catch let problem as CourseRestorer.Problem {
             restoreProblem = problem.wordsForRestoreFromArchived
             reloadCourses()
+            return
+        } catch let stopped as MaterialsNotCopied {
+            say(stopped, title: RestoreWholeCourseWording.notRestoredTitle(course: item.courseCode), goingOnWith: {
+                self.restore(item)
+            })
             return
         } catch {
             restoreProblem = error.localizedDescription
@@ -3296,8 +3292,10 @@ class WorkspaceModel {
     /// While it is true the window's Restore… is disabled, the sidebar's and
     /// All Backups' right-click menus leave theirs out (#1014), and Course ▸ Restore from Backup… through the
     /// backup row's `structuralHold`; each restore also refuses at the click.
+    /// It waits too while the materials of the course that is there, which is
+    /// archived first, cannot be copied (#1257, ruling 384).
     func restoreOfABackupWaits(_ courseCode: String) -> Bool {
-        return copyOrRemovalWaits(courseCode) || longChangeIsUnderWay(courseCode)
+        return copyOrRemovalWaits(courseCode) || longChangeIsUnderWay(courseCode) || materialsHold(ofCourse: courseCode) != nil
     }
 
     /// Whether Restore for an archive of this course waits (#1162,
@@ -3320,9 +3318,11 @@ class WorkspaceModel {
     }
 
     /// Whether Restore for this archive is grey, at every door: it waits, or
-    /// it is a section whose course is not in the sidebar.
+    /// it is a section whose course is not in the sidebar, or the course it
+    /// replaces has materials that cannot be copied (#1257).
     func restoreFromArchivedWaits(_ item: ArchivedItem) -> Bool {
-        return isASectionWithoutItsCourse(item) || restoreFromArchivedWaits(item.courseCode)
+        return isASectionWithoutItsCourse(item) || materialsHold(onRestoring: item) != nil
+            || restoreFromArchivedWaits(item.courseCode)
     }
 
     /// Whether an archive is a section whose course is not in the sidebar
@@ -3429,12 +3429,20 @@ class WorkspaceModel {
         return folderIsAway || isBeingCopied(courseCode) || isBeingUndone(courseCode)
     }
 
+    /// Whether a whole copy of the course can be made now: the same, and its
+    /// materials can go into it (#1257, `backups.materials.greyed`). Back Up
+    /// Now, and Remove Course, which archives it.
+    func mayBeCopiedNow(_ courseCode: String) -> Bool {
+        return !copyOrRemovalWaits(courseCode) && materialsHold(ofCourse: courseCode) == nil
+    }
+
     /// Tells the menu bar what holds Back Up Now, Remove and the assistant's
     /// functions on this course, by the questions the rows' right-click menus
     /// ask (#1014). What waits for a Rename Folder waits for every long
     /// change, and for an Undo or Redo moving part of the course (#1067).
     func putTheHolds(of courseCode: String, into situation: inout SubjectMenuRules.Situation) {
         situation.copying = copyOrRemovalWaits(courseCode)
+        situation.materialsHeld = materialsHold(ofCourse: courseCode) != nil
         situation.folderRenameUnderWay = longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
     }
 
@@ -3484,6 +3492,15 @@ class WorkspaceModel {
         }
         do {
             try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: .teacherPressedBackUp)
+        } catch let stopped as MaterialsNotCopied {
+            // For the activity record: what is said has an alert of its own.
+            _ = CourseArchiver.sentenceForAFailedBackUp(courseCode: course.code, error: stopped)
+            say(stopped, title: MaterialsNotCopied.Wording.notBackedUpTitle(course: course.displayCode), goingOnWith: {
+                Task { @MainActor in
+                    await self.backUp(course)
+                }
+            })
+            return
         } catch {
             let alert: (title: String, message: String) = CourseArchiver.alertForAFailedBackUpNow(
                 courseCode: course.code, displayCode: course.displayCode, error: error
@@ -4183,6 +4200,11 @@ class WorkspaceModel {
             // one row each, with the kept sentences inside it: one dialog,
             // never the backup alert as well (#785 pm-3, round 5 Q4).
             sayWhatWasKept(restored, courseCode: item.courseCode)
+        } catch let stopped as MaterialsNotCopied {
+            say(stopped, title: RestoreWholeCourseWording.notRestoredTitle(course: item.courseCode), goingOnWith: {
+                self.startRestoring(item, section: nil)
+            })
+            return
         } catch {
             if let unreadable = WorkspaceModel.backupCouldNotBeOpenedMessage(error, courseCode: item.courseCode) {
                 backupProblemTitle = RestoreWholeCourseWording.backupCouldNotBeOpenedTitle
@@ -4555,6 +4577,11 @@ class WorkspaceModel {
             backupProblem = OneSectionRestoreWording.done(
                 section: sectionNumber, when: item.whenDescription, outcome: outcome
             )
+        } catch let stopped as MaterialsNotCopied {
+            say(stopped, title: RestoreWholeCourseWording.notRestoredTitle(course: item.courseCode), goingOnWith: {
+                self.startRestoring(item, section: sectionNumber)
+            })
+            return
         } catch {
             if let unreadable = WorkspaceModel.backupCouldNotBeOpenedMessage(error, courseCode: item.courseCode) {
                 backupProblemTitle = RestoreWholeCourseWording.backupCouldNotBeOpenedTitle

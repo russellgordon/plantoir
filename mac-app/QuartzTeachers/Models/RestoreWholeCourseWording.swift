@@ -202,36 +202,24 @@ nonisolated enum RestoreWholeCourseWording {
     }
 
     /// After a restore that worked, when the materials could not go back where
-    /// they were (ruling 378; `backups.materials.wording`).
-    static func materialsPutInstead(course: String, folder: String) -> String {
-        return "The materials of \(course) could not go back to the folder they were in.\n\n"
-             + "They are now in the folder “\(folder)” in your working folder, and \(course) uses that folder from now on."
+    /// they were (rulings 378 and 384; `backups.materials.wording`).
+    static func materialsPutInstead(folder: String) -> String {
+        return "Its materials are now in the folder “\(folder)” in your working folder, "
+             + "because the folder they were in could not be used."
     }
 
     /// After a restore from Archived that kept the materials folder there,
     /// while the archive holds more (`backups.materials.wording`).
-    static func materialsArchiveKept(course: String, folder: String) -> String {
-        return "The folder “\(folder)” was still there, so it was kept as it is.\n\n"
-             + "The archive of \(course) holds other materials, or older versions of them, so the archive is still in Archived.\n\n"
-             + "To get them, rename the folder, then restore the archive again. The pages of \(course) then come back from "
-             + "the archive too, and the course as it is now moves to Archived."
+    static func materialsArchiveKept(folder: String) -> String {
+        return "The folder “\(folder)” was still there, so it was kept as it is. "
+             + "The archive holds other or older materials, so it is still in Archived."
     }
 
-    /// After an Undo or a Redo that brought courses back and could not put
-    /// their materials back (`backups.materials.wording`). The same move made
-    /// again tries again; after another change the archive is in Archived.
-    static func materialsNotPutBack(courses: [String], after direction: UndoDirection) -> String {
-        let named: String = courses.formatted(.list(type: .and).locale(Locale(identifier: "en_CA")))
-        let whatHappened: String = "The materials of \(named) could not be put back. Plantoir still has a copy of them.\n\n"
-        switch direction {
-        case .backward:
-            return whatHappened
-                 + "Check that the disk has free space. Then choose Redo in the Edit menu, and then Undo, to try again.\n\n"
-                 + "If you make another change first, the copy goes to Archived. Restore it from there."
-        case .forward:
-            return whatHappened
-                 + "Check that the disk has free space. Then choose Undo in the Edit menu, and then Redo, to try again."
-        }
+    /// On that archive's page: how to get them.
+    static func archiveHoldsOtherMaterials(folder: String) -> String {
+        return "This archive holds materials that are not in the folder “\(folder)”, or older versions of them. "
+             + "To get them, rename that folder, then restore this archive again. "
+             + "The course as it is now then moves to Archived."
     }
 
     /// After an Undo that brought several courses back.
@@ -239,7 +227,12 @@ nonisolated enum RestoreWholeCourseWording {
         if courses.count == 1 {
             return restoredTitle(course: courses[0])
         }
-        return courses.formatted(.list(type: .and).locale(Locale(identifier: "en_CA"))) + " are restored."
+        return list(courses) + " are restored."
+    }
+
+    /// "ICS3U", "ICS3U and ADA1O".
+    static func list(_ courses: [String]) -> String {
+        return courses.formatted(.list(type: .and).locale(Locale(identifier: "en_CA")))
     }
 
     /// After a restore that worked, when files of the course as it was may

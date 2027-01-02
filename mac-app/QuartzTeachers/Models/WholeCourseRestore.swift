@@ -662,7 +662,7 @@ enum WholeCourseRestore {
             sentences.append(RestoreWholeCourseWording.keptWhatTheArchiveMayNotHold(course: courseCode, keptAt: keptAt))
         }
         if let news = restored.materialsNews {
-            sentences.append(news.sentence(course: courseCode))
+            sentences.append(news.sentence)
         }
         if sentences.isEmpty {
             return nil

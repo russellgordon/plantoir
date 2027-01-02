@@ -135,15 +135,19 @@ nonisolated struct MaterialsFolderRow: Equatable {
 
     let trail: DeployFolderRow.Trail
 
-    /// What is said when the folder is gone, or nil for the caption.
+    /// What is wrong with the folder, or nil for the caption.
     let line: String?
 
     // MARK: - Initializer
 
     /// `trail` is how the deploy folder's rule draws the same folder. A
-    /// default that was never made is not missing.
-    init(location: MaterialsFolder.Location, trail: DeployFolderRow.Trail) {
-        if location.isRecorded && trail == .questioned {
+    /// default that was never made is not missing. `hold` is why the course,
+    /// called `course`, cannot be copied with the folder.
+    init(location: MaterialsFolder.Location, trail: DeployFolderRow.Trail, hold: MaterialsHold?, course: String) {
+        if let hold {
+            self.trail = hold == .driveIsNotConnected ? .questioned : .plain
+            line = hold.rowLine(course: course)
+        } else if location.isRecorded && trail == .questioned {
             self.trail = .questioned
             line = CourseSettingsWording.materialsFolderGone
         } else {

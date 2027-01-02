@@ -94,6 +94,19 @@ final class RowMenusLeaveOutTests: XCTestCase {
         try await expectCourseMenu(in: window, holds: [], lacks: RowMenusLeaveOutTests.copiedItems)
     }
 
+    /// While its materials are on a drive that is not connected, the same two
+    /// are not in its menu (#1257, ruling 384).
+    func testACoursesMenuLeavesOutBackUpAndRemoveWhileItsMaterialsAreAway() async throws {
+        let window: NSWindow = try openTheFolder()
+        let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first)
+        let looks: MaterialsLooks = workspace.materialsLooks
+        defer { workspace.materialsLooks = looks }
+        try await expectCourseMenu(in: window, holds: RowMenusLeaveOutTests.copiedItems, lacks: [])
+        workspace.materialsLooks = MaterialsLooks(holdOnDisk: { _ in return .driveIsNotConnected })
+        workspace.reloadCourses()
+        try await expectCourseMenu(in: window, holds: [], lacks: RowMenusLeaveOutTests.copiedItems)
+    }
+
     /// Revise With goes from a row's menu only when every assistant this Mac
     /// has must wait: it would then hold only Set Up an Assistant….
     func testReviseWithGoesOnlyWhenEveryAssistantMustWait() {

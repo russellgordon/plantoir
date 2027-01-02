@@ -60,7 +60,7 @@ The parts come in this order.
 | {{control:courseSettingsSectionSettingsPart}} | How each section's website looks. The {{control:sectionSettingsFor}} button chooses the section. This part also has the {{control:sectionSettingsAdvanced}} fold-down. |
 
 {{assistant}}
-At the end of {{control:courseSettingsPrintingPart}} is {{control:materialsFolder}}. It is the folder where an assistant puts the materials it makes for this course. It shows when Claude Code, Codex or GitHub Copilot is installed on this {{machine}}, or when an assistant has already made that folder. See [Make a handout with an assistant](page:handouts-with-assistant).
+At the end of {{control:courseSettingsPrintingPart}} is {{control:materialsFolder}}. It is the folder where an assistant puts the materials it makes for this course. It shows when Claude Code, Codex or GitHub Copilot is installed on this {{machine}}, or when an assistant has already made that folder. A course kept for reference shows it too. See [Make a handout with an assistant](page:handouts-with-assistant).
 {{/assistant}}
 
 A club has one more part, {{control:courseSettingsMeetingPagesPart}}, after the first. It is named {{control:courseSettingsClassPagesPart}} if the club calls a meeting a class. It shows the words chosen when the club was made, and they cannot be changed there. A club's first part also has a field for its short label. An older club whose code ends in a grade, such as ROBOT12, may not have the field. Its website always shows its code.

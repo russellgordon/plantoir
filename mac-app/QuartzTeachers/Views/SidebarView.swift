@@ -405,7 +405,11 @@ struct SidebarView: View {
             presenting: workspace.removalRequest
         ) { request in
             Button(ScheduledDeployCleanup.removeCourseObsidianButton, role: .destructive) {
-                Task { showWhatARemovalDid(await workspace.removeClosingObsidian(request)) }
+                Task {
+                    showWhatARemovalDid(
+                        await workspace.removeClosingObsidian(request, showAgain: showWhatARemovalDid)
+                    )
+                }
             }
             Button("Cancel", role: .cancel) {
             }
@@ -847,7 +851,8 @@ struct SidebarView: View {
             .disabled(!SubjectMenuRules.minusButtonIsEnabled(
                 menuCommands.situation, rowIsInTheList: workspace.selectedRowIsInTheList
             ))
-            .help("Remove the selected course, section, or group")
+            // Greyed for the course's materials, it says so (#1257, ruling 384).
+            .help(workspace.removeButtonHelp)
             .accessibilityIdentifier("removeSelectedButton")
             .padding(.trailing, 5)
 
@@ -1649,7 +1654,7 @@ struct SidebarView: View {
                         // course restores as a reference course — the marker
                         // travels in its settings, and the restore locks it
                         // again.
-                        if !workspace.copyOrRemovalWaits(course.code) {
+                        if workspace.mayBeCopiedNow(course.code) {
                             Button("Back Up Now", systemImage: "clock.arrow.circlepath") {
                                 select(row)
                                 Task { await workspace.backUp(course) }
@@ -2105,7 +2110,7 @@ struct SidebarView: View {
         Divider()
         folderMenuItems(for: course.sectionDirectoryURL(forSection: sectionNumber), row: row)
         // No ellipsis since #990: it only asks for a confirmation.
-        if mayBeRemovedNow(course) {
+        if mayBeRemovedNow(course, isOneOfItsSections: true) {
             Divider()
             removeItem("Remove Section", course: course, row: row)
         }
@@ -2241,7 +2246,7 @@ struct SidebarView: View {
         // mid-preview — the moment before risky editing is exactly when it's
         // wanted. One copy at a time (#351): the zip runs off the main actor,
         // so a second press is possible while the first is saving.
-        if !workspace.copyOrRemovalWaits(course.code) {
+        if workspace.mayBeCopiedNow(course.code) {
             Button("Back Up Now", systemImage: "clock.arrow.circlepath") {
                 select(row)
                 Task { await workspace.backUp(course) }
@@ -2273,8 +2278,13 @@ struct SidebarView: View {
     /// Not while a copy of the course is being zipped, nor while an Undo or
     /// Redo moves part of it (#899 u7-12b): the row's menu then leaves
     /// Remove out with its divider (#1014), and the menu bar dims it.
-    func mayBeRemovedNow(_ course: Course) -> Bool {
-        return !workspace.copyOrRemovalWaits(course.code)
+    /// Nor while its materials cannot be copied (#1257), when `isOneOfItsSections`
+    /// is false or the course has no other section: that removes the course.
+    func mayBeRemovedNow(_ course: Course, isOneOfItsSections: Bool = false) -> Bool {
+        if isOneOfItsSections && course.sectionNumbers.count > 1 {
+            return !workspace.copyOrRemovalWaits(course.code)
+        }
+        return workspace.mayBeCopiedNow(course.code)
     }
 
     // MARK: - The menu bar's Course and Section menus (#457)
@@ -2389,6 +2399,7 @@ struct SidebarView: View {
             situation.structuralHold = structuralHoldReason(for: course) != nil || undoing
             situation.busy = busyReason(for: course) != nil || undoing
             workspace.putTheHolds(of: course.code, into: &situation)
+            situation.isTheOnlySection = sectionNumber != nil && course.sectionNumbers.count <= 1
             situation.deploying = isBeingDeployed(course)
             if let sectionNumber, let folder = workspace.workspaceURL {
                 situation.sectionDeploying = CourseActivity.sectionIsBeingDeployed(
@@ -2653,7 +2664,7 @@ struct SidebarView: View {
         guard let removal = workspace.removalOfTheSelection() else {
             return
         }
-        Task { showWhatARemovalDid(await workspace.remove(removal)) }
+        Task { showWhatARemovalDid(await workspace.remove(removal, showAgain: showWhatARemovalDid)) }
     }
 
     /// The alert for a removal that could not go ahead, and the clocks

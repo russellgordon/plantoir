@@ -1137,9 +1137,6 @@ enum CourseArchiver {
                 course: courseCode, backupFileName: "a backup", detail: error.localizedDescription
             )
         )
-        if error is MaterialsNotCopied {
-            return error.localizedDescription
-        }
         return SharedMediaWording.couldNotSave
     }
 
@@ -1152,9 +1149,6 @@ enum CourseArchiver {
     /// failure of Back Up Now is the plain one; the rule stays correct if
     /// Back Up Now ever keeps pictures once.
     nonisolated static func isAPlainBackUpFailure(_ error: Error) -> Bool {
-        if error is MaterialsNotCopied {
-            return false
-        }
         guard let problem = error as? SharedMediaStore.Problem else {
             return true
         }
@@ -1305,9 +1299,7 @@ enum CourseArchiver {
                 if FullDisk.isTheReason(for: error) {
                     throw error
                 }
-                throw MaterialsNotCopied.couldNotBeRead(
-                    folder: materialsFolder.path, course: MaterialsInAZip.name(ofCourseAt: folderURL)
-                )
+                throw MaterialsNotCopied.couldNotBeRead(materialsFolder, because: error)
             }
         }
         return archiveURL

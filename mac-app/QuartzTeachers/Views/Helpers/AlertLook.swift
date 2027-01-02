@@ -76,6 +76,8 @@ nonisolated enum ProblemMessage: String, CaseIterable, Sendable {
     case changeNotSaved
     case frontPageStillShows
     case changeOnlyPartlyMade
+    case materialsCouldNotBeCopied
+    case materialsCouldNotBePutBack
     case backupStoppedAChange
     case anotherChangeIsStillBeingMade
     case sectionNotRolledOver

@@ -84,7 +84,7 @@ final class MaterialsInAZipTests: XCTestCase {
             }
             if one["archive"] as? String == "stops" {
                 XCTAssertEqual(one["backUpNow"] as? String, "stops")
-                try await expectNothingCopied(course, saying: try words("holdsTheCourses", folder: place(folder).lastPathComponent))
+                try await expectNothingCopied(course, as: MaterialsNotCopied.holdsTheCourses(course: "ICS3U"))
             } else {
                 let archive: URL = try await CourseArchiver.archiveCourse(course, coursesDirectoryURL: coursesURL)
                 XCTAssertEqual(holdsMaterials(archive), one["archive"] as? Bool, "\(folder): archive")
@@ -114,8 +114,7 @@ final class MaterialsInAZipTests: XCTestCase {
         for folder in [root.path, coursesURL.path, coursesURL.appendingPathComponent("_backups").path] {
             workingFolderIsNew(0)
             let course: Course = try makeCourse(recording: folder)
-            let name: String = URL(fileURLWithPath: folder).lastPathComponent
-            try await expectNothingCopied(course, saying: try words("holdsTheCourses", folder: name))
+            try await expectNothingCopied(course, as: MaterialsNotCopied.holdsTheCourses(course: "ICS3U"))
         }
     }
 
@@ -184,7 +183,7 @@ final class MaterialsInAZipTests: XCTestCase {
         try fillTheMaterials()
         let unreadable: URL = materialsURL.appendingPathComponent("Unit 1/quiz.pdf")
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: unreadable.path)
-        try await expectNothingCopied(course, saying: try words("couldNotBeRead", folder: "ICS3U Materials"))
+        try await expectNothingCopied(course, as: MaterialsNotCopied.couldNotBeRead(file: "quiz.pdf", folder: materialsURL.path))
     }
 
     /// A folder that cannot be looked into is not taken for one that is gone.
@@ -194,12 +193,13 @@ final class MaterialsInAZipTests: XCTestCase {
         try write("quiz", to: closed.appendingPathComponent("Handouts/quiz.tex"))
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: closed.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: closed.path) }
-        try await expectNothingCopied(course, saying: try words("couldNotBeRead", folder: "Handouts"))
+        try await expectNothingCopied(course, as: MaterialsNotCopied.couldNotBeRead(file: nil, folder: closed.path + "/Handouts"))
     }
 
     func testADriveThatIsNotConnectedRemovesNothing() async throws {
-        let course: Course = try makeCourse(recording: "/Volumes/no-drive-\(UUID().uuidString)/Handouts")
-        try await expectNothingCopied(course, saying: try words("driveIsNotConnected", folder: "Handouts"))
+        let folder: String = "/Volumes/no-drive-\(UUID().uuidString)/Handouts"
+        let course: Course = try makeCourse(recording: folder)
+        try await expectNothingCopied(course, as: MaterialsNotCopied.driveIsNotConnected(folder: folder))
     }
 
     /// A folder that is simply gone never keeps a course from being removed.
@@ -210,23 +210,21 @@ final class MaterialsInAZipTests: XCTestCase {
         XCTAssertEqual(archivedItems().count, 1)
     }
 
-    /// Remove Course and Back Up Now each stop, say `sentence` in the alert
-    /// they have, and leave the course and no zip.
-    private func expectNothingCopied(_ course: Course, saying sentence: String) async throws {
+    /// Remove Course and Back Up Now each stop for `reason`, and leave the
+    /// course and no zip.
+    private func expectNothingCopied(_ course: Course, as reason: MaterialsNotCopied) async throws {
         let removal: ScheduledDeployCleanup.RemovalResult = await ScheduledDeployCleanup.removeCourse(
             course, coursesDirectoryURL: coursesURL, runner: FakeLaunchControl()
         )
         XCTAssertFalse(removal.didRemove)
-        XCTAssertEqual(removal.problem, sentence)
+        XCTAssertNil(removal.problem, "it has an alert of its own")
+        XCTAssertEqual(removal.materialsNotCopied, reason)
         XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.path))
         do {
             _ = try await backUp(for: .teacherPressedBackUp)
             XCTFail("a backup was made without the materials")
         } catch {
-            let alert: (title: String, message: String) = CourseArchiver.alertForAFailedBackUpNow(
-                courseCode: "ICS3U", displayCode: "ICS3U", error: error
-            )
-            XCTAssertEqual(alert.message, sentence)
+            XCTAssertEqual(error as? MaterialsNotCopied, reason)
         }
         let zips: [String] = (try? FileManager.default.contentsOfDirectory(
             atPath: coursesURL.appendingPathComponent("_backups/ICS3U").path
@@ -405,18 +403,17 @@ final class MaterialsInAZipTests: XCTestCase {
         XCTAssertEqual(archivedItems().count, 1, "it alone holds the older notes")
     }
 
-    /// They cannot be put back (the working folder takes nothing new): it is
-    /// said, with the way to try again, and that way works.
+    /// They cannot be put back (the working folder takes nothing new): an
+    /// alert says so, and its Try Again puts them back once there is room,
+    /// with the Undo list as it was (ruling 384, 3a).
     func testMaterialsAnUndoCannotPutBackAreSaid() async throws {
         let course: Course = try makeCourse(recording: "ICS3U Materials")
         try fillTheMaterials()
         let asTheyWere: [String: Data] = files(in: materialsURL)
+        try writeTheLaunchers()
         try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
         let step: UndoStep = try XCTUnwrap(try list.read().stepsOnTheList.first?.step)
         try FileManager.default.removeItem(at: materialsURL)
-        for launcher in ["preview.sh", "deploy.sh"] {
-            try write("#!/bin/bash\n", to: workingFolder.appendingPathComponent(launcher))
-        }
         let folder: URL = workingFolder
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
         defer {
@@ -425,28 +422,64 @@ final class MaterialsInAZipTests: XCTestCase {
         let undone: UndoOutcome = await moveInTheApp(.backward)
         XCTAssertTrue(isDone(undone))
         XCTAssertFalse(FileManager.default.fileExists(atPath: materialsURL.path))
-        let told: [(course: String, news: MaterialsNews)] = await MaterialsAfterUndo.putBack(
+        let result: MaterialsAfterUndo.Result = await MaterialsAfterUndo.putBack(
             byAMoveOf: step, .backward, resolveRoot: { _ in folder }
         )
-        XCTAssertEqual(told.first?.news, .notPutBack(.backward))
+        XCTAssertEqual(result.notPutBack, ["ICS3U"])
+        XCTAssertTrue(result.told.isEmpty)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
 
         let workspace: WorkspaceModel = UndoReferenceShelfStepTests.loadedWorkspace(at: workingFolder)
-        WorkspaceModel.sayOfMaterials(
-            told + [(course: "ADA1O", news: .notPutBack(.backward))], folderPath: workingFolder.path, in: [workspace]
+        WorkspaceModel.sayMaterialsNotPutBack(
+            ofCourses: result.notPutBack, folderPath: folder.path, in: [workspace], putBackAgain: {
+                Task { @MainActor in
+                    await UndoLeaseTaking.putTheMaterialsBackAgain(
+                        ofCourses: result.notPutBack, byAMoveOf: step, .backward, root: folder,
+                        resolveRoot: { _ in folder }
+                    )
+                }
+            }
         )
-        XCTAssertEqual(workspace.backupProblemTitle, "ICS3U and ADA1O are restored.")
-        XCTAssertEqual(workspace.backupProblem, try notPutBackWords("afterUndo", courses: "ICS3U and ADA1O"))
-        XCTAssertEqual(workspace.setAsideFoldersShown, [])
-        XCTAssertEqual(
-            MaterialsNews.notPutBack(.forward).sentence(course: "ICS3U"), try notPutBackWords("afterRedo", courses: "ICS3U")
-        )
+        try expectNotPutBack(workspace.commandStoppedByTheFolder, key: "one", courses: "ICS3U")
+        XCTAssertNil(workspace.backupProblem)
+        workspace.tryTheStoppedCommandAgain()
+        try await wait("the materials are back", until: { return files(in: materialsURL) == asTheyWere })
+        XCTAssertNil(workspace.commandStoppedByTheFolder)
+        XCTAssertEqual(try list.read().stepsOnTheList.count, 1, "no step of its own")
+    }
 
-        let redone: UndoOutcome = await moveInTheApp(.forward)
-        XCTAssertTrue(isDone(redone))
-        let again: UndoOutcome = await moveInTheApp(.backward)
-        XCTAssertTrue(isDone(again))
-        XCTAssertEqual(files(in: materialsURL), asTheyWere)
+    /// The whole way: the window's own alert after the Undo, said again while
+    /// there is still no room, and the materials once there is.
+    func testTheWindowSaysItAfterTheUndoAndAgain() async throws {
+        let course: Course = try makeCourse(recording: "ICS3U Materials")
+        try fillTheMaterials()
+        try writeTheLaunchers()
+        try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesURL)
+        try FileManager.default.removeItem(at: materialsURL)
+        let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first, "no window")
+        workspace.chooseWorkspace(at: workingFolder)
+        defer { workspace.leaveTheCommandTheFolderStopped() }
+        let folder: URL = workingFolder
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        }
+        let undone: UndoOutcome = await moveInTheApp(.backward)
+        XCTAssertTrue(isDone(undone))
+        try expectNotPutBack(workspace.commandStoppedByTheFolder, key: "one", courses: "ICS3U")
+        workspace.tryTheStoppedCommandAgain()
+        XCTAssertNil(workspace.commandStoppedByTheFolder)
+        try await wait("it is said again", until: { return workspace.commandStoppedByTheFolder != nil })
+        try expectNotPutBack(workspace.commandStoppedByTheFolder, key: "one", courses: "ICS3U")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        workspace.tryTheStoppedCommandAgain()
+        try await wait("the materials are back", until: { return files(in: materialsURL).count == 3 })
+    }
+
+    func testSeveralCoursesAreSaidOnce() throws {
+        try expectNotPutBack(
+            StoppedChange.materialsNotPutBack(ofCourses: ["ICS3U", "ADA1O"]), key: "several", courses: "ICS3U and ADA1O"
+        )
     }
 
     /// A copy that does not unpack whole is said as well.
@@ -464,10 +497,10 @@ final class MaterialsInAZipTests: XCTestCase {
         bytes.replaceSubrange(place, with: Data("XXXXXX".utf8))
         try bytes.write(to: held)
         let folder: URL = workingFolder
-        let told: [(course: String, news: MaterialsNews)] = await MaterialsAfterUndo.putBack(
+        let result: MaterialsAfterUndo.Result = await MaterialsAfterUndo.putBack(
             byAMoveOf: step, .backward, resolveRoot: { _ in folder }
         )
-        XCTAssertEqual(told.first?.news, .notPutBack(.backward))
+        XCTAssertEqual(result.notPutBack, ["ICS3U"])
         XCTAssertFalse(FileManager.default.fileExists(atPath: materialsURL.path))
     }
 
@@ -498,11 +531,12 @@ final class MaterialsInAZipTests: XCTestCase {
         try write("another course's", to: materialsURL.appendingPathComponent("theirs.txt"))
         XCTAssertTrue(isDone(undo()))
         let folder: URL = workingFolder
-        let told: [(course: String, news: MaterialsNews)] = await MaterialsAfterUndo.putBack(
+        let result: MaterialsAfterUndo.Result = await MaterialsAfterUndo.putBack(
             byAMoveOf: step, .backward, resolveRoot: { _ in folder }
         )
+        let told: [(course: String, news: MaterialsNews)] = result.told
         XCTAssertEqual(told.first?.course, "ICS3U")
-        XCTAssertEqual(told.first?.news.sentence(course: "ICS3U"), try words("putInstead", folder: "ICS3U Materials 2"))
+        XCTAssertEqual(told.first?.news.sentence, try words("putInstead", folder: "ICS3U Materials 2"))
         try expectTheNewFolder()
         for launcher in ["preview.sh", "deploy.sh"] {
             try write("#!/bin/bash\n", to: workingFolder.appendingPathComponent(launcher))
@@ -542,7 +576,11 @@ final class MaterialsInAZipTests: XCTestCase {
         try CourseRestorer.restore(
             archive, coursesDirectoryURL: coursesURL, courses: [], tellingOfMaterials: { (news: MaterialsNews) in told = news }
         )
-        XCTAssertEqual(told?.sentence(course: "ICS3U"), try words("archiveKept", folder: "ICS3U Materials"))
+        XCTAssertEqual(told?.sentence, try words("archiveKept", folder: "ICS3U Materials"))
+        let kept: URL? = await MaterialsComingBack.folderKept(
+            byRestoring: archive.fileURL, ofCourse: "ICS3U", over: courseURL
+        )
+        XCTAssertEqual(kept?.path, materialsURL.path, "the archive's page names it")
         XCTAssertEqual(files(in: materialsURL).count, 1)
         XCTAssertEqual(archivedItems().count, 1)
         XCTAssertTrue(isDone(undo()))
@@ -554,7 +592,7 @@ final class MaterialsInAZipTests: XCTestCase {
         let over: RestoreSwap.Restored = try CourseRestorer.restoreOverTheCourseThere(
             archive, coursesDirectoryURL: coursesURL, archivedFirst: first, archiveBegan: began
         )
-        XCTAssertEqual(over.materialsNews?.sentence(course: "ICS3U"), try words("archiveKept", folder: "ICS3U Materials"))
+        XCTAssertEqual(over.materialsNews?.sentence, try words("archiveKept", folder: "ICS3U Materials"))
         XCTAssertEqual(try list.read().stepsOnTheList.last?.step.action?.key, CourseRestorer.restoreArchivedAction)
         XCTAssertTrue(FileManager.default.fileExists(atPath: archive.fileURL.path))
         try await makeAnotherChange()
@@ -562,6 +600,10 @@ final class MaterialsInAZipTests: XCTestCase {
         XCTAssertEqual(heldZips(), [])
 
         try FileManager.default.moveItem(at: materialsURL, to: workingFolder.appendingPathComponent("Older"))
+        let keptNow: URL? = await MaterialsComingBack.folderKept(
+            byRestoring: archive.fileURL, ofCourse: "ICS3U", over: courseURL
+        )
+        XCTAssertNil(keptNow, "renamed, the page says nothing of it")
         let again: URL = try await CourseArchiver.archiveCourse(course, coursesDirectoryURL: coursesURL)
         let back: RestoreSwap.Restored = try CourseRestorer.restoreOverTheCourseThere(
             archive, coursesDirectoryURL: coursesURL, archivedFirst: again, archiveBegan: Date()
@@ -714,7 +756,7 @@ final class MaterialsInAZipTests: XCTestCase {
         var told: String? = nil
         try CourseRestorer.restore(
             try XCTUnwrap(archivedItems().first), coursesDirectoryURL: coursesURL, courses: [],
-            tellingOfMaterials: { (news: MaterialsNews) in told = news.folder?.lastPathComponent }
+            tellingOfMaterials: { (news: MaterialsNews) in told = news.folder.lastPathComponent }
         )
         XCTAssertEqual(told, "ICS3U Materials 2")
         try expectTheNewFolder()
@@ -742,7 +784,7 @@ final class MaterialsInAZipTests: XCTestCase {
                 try FileManager.default.removeItem(at: courseURL)
                 restored = try CourseRestorer.restoreBackup(try item(backup), coursesDirectoryURL: coursesURL)
             }
-            XCTAssertEqual(restored.materialsNews?.folder?.lastPathComponent, "ICS3U Materials 2")
+            XCTAssertEqual(restored.materialsNews?.folder.lastPathComponent, "ICS3U Materials 2")
             XCTAssertEqual(
                 WholeCourseRestore.sentenceForWhatWasKept(restored, courseCode: "ICS3U"),
                 try words("putInstead", folder: "ICS3U Materials 2")
@@ -790,7 +832,7 @@ final class MaterialsInAZipTests: XCTestCase {
         let apart: MaterialsComingBack? = try MaterialsComingBack.plan(
             besideTheCourseUnpackedAt: payload, goingTo: courseURL, taken: [shared.appendingPathComponent("Unit 1"), materialsURL]
         )
-        XCTAssertEqual(apart?.news?.folder?.lastPathComponent, "ICS3U Materials 2")
+        XCTAssertEqual(apart?.news?.folder.lastPathComponent, "ICS3U Materials 2")
         // One whose archive holds another version of a shared file is told.
         try write("{\"folder\": \"Shared\"}", to: MaterialsFolder.fileURL(courseDirectory: payload))
         let other: URL = root.appendingPathComponent("unpacked 2/ICS4U")
@@ -895,17 +937,45 @@ final class MaterialsInAZipTests: XCTestCase {
         return try XCTUnwrap(backups["materials"] as? [String: Any])
     }
 
-    private func notPutBackWords(_ key: String, courses: String) throws -> String {
+    /// The alert is the contract's, with its two buttons.
+    private func expectNotPutBack(_ said: StoppedChange?, key: String, courses: String) throws {
         let wording: [String: Any] = try XCTUnwrap(try contractRule()["wording"] as? [String: Any])
         let notPutBack: [String: Any] = try XCTUnwrap(wording["notPutBack"] as? [String: Any])
-        return try XCTUnwrap(notPutBack[key] as? String).replacingOccurrences(of: "{CODES}", with: courses)
+        var paragraphs: [String] = []
+        for paragraph in try XCTUnwrap(notPutBack[key] as? [String]) {
+            paragraphs.append(
+                paragraph.replacingOccurrences(of: "{CODES}", with: courses).replacingOccurrences(of: "{CODE}", with: courses)
+            )
+        }
+        let alert: StoppedChange = try XCTUnwrap(said, "nothing is said")
+        XCTAssertEqual(alert.title, (notPutBack["title"] as? String)?.replacingOccurrences(of: "{CODES}", with: courses))
+        XCTAssertEqual(alert.paragraphs, paragraphs)
+        XCTAssertEqual(alert.leaveButton, notPutBack["notNowButton"] as? String)
+        XCTAssertEqual(alert.tryAgainButton, notPutBack["tryAgainButton"] as? String)
+    }
+
+    /// A folder a window opens has these.
+    private func writeTheLaunchers() throws {
+        for launcher in ["preview.sh", "deploy.sh"] {
+            try write("#!/bin/bash\n", to: workingFolder.appendingPathComponent(launcher))
+        }
+    }
+
+    /// Ends as soon as it is so.
+    private func wait(_ what: String, until isSo: () -> Bool) async throws {
+        let end: Date = Date(timeIntervalSinceNow: 15)
+        while !isSo() {
+            if Date() > end {
+                XCTFail("never: " + what)
+                return
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     private func words(_ key: String, folder: String) throws -> String {
         let wording: [String: Any] = try XCTUnwrap(try contractRule()["wording"] as? [String: Any])
-        let sentence: String? = wording[key] as? String ?? (wording[key] as? [String: Any])?["mac"] as? String
-        return try XCTUnwrap(sentence)
-            .replacingOccurrences(of: "{FOLDER}", with: folder).replacingOccurrences(of: "{CODE}", with: "ICS3U")
+        return try XCTUnwrap(wording[key] as? String).replacingOccurrences(of: "{FOLDER}", with: folder)
     }
 
     /// Each contract case has folders of its own.

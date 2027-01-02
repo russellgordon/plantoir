@@ -29,8 +29,16 @@ struct MaterialsFolderView: View {
 
     private var shown: MaterialsFolderRow {
         return MaterialsFolderRow(
-            location: location, trail: DeployFolderLooks.shared.row(forFolder: location.path).trail
+            location: location,
+            trail: DeployFolderLooks.shared.row(forFolder: location.path).trail,
+            hold: materialsLooks.hold(ofCourseAt: course.directoryURL),
+            course: course.displayCode
         )
+    }
+
+    /// The looks the menus read, so that the row says why they are greyed.
+    private var materialsLooks: MaterialsLooks {
+        return workspace?.materialsLooks ?? MaterialsLooks.shared
     }
 
     /// While something else changes the whole course, or a folder is being
@@ -108,6 +116,7 @@ struct MaterialsFolderView: View {
         if remembered != location {
             location = remembered
         }
+        materialsLooks.look(atCourse: course.directoryURL)
     }
 
     private func takeTheChosenFolder() {

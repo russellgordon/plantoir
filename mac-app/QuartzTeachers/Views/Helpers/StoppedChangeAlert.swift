@@ -12,7 +12,8 @@ import SwiftUI
 /// A page another program changed at the same moment is said here too, with
 /// Show in Finder and OK (`AnotherProgramChangedAPage`). The working folder
 /// being away is said here as well, over a sheet or on the window itself
-/// (`FolderThatIsAway`), with OK alone when it was moved.
+/// (`FolderThatIsAway`), with OK alone when it was moved. So are a course's
+/// materials that could not be copied, or put back after an Undo (#1257).
 ///
 /// Made at the moment of the stop: two stops with the same words are two
 /// alerts, told apart by `id`.
@@ -147,6 +148,22 @@ struct StoppedChange: Identifiable, Equatable {
         tryAgainButton = SaveThatStopped.Wording.tryAgainButton
     }
 
+    /// An Undo or a Redo brought courses back and could not put their
+    /// materials back: part of it was made, so Not Now and Try Again (ruling
+    /// 384, 3a; `backups.materials.wording.notPutBack`).
+    private init(materialsNotPutBackOf named: String, several: Bool) {
+        title = "The materials of \(named) could not be put back."
+        let whatIsBack: String
+        if several {
+            whatIsBack = "\(named) are restored, and Plantoir still has a copy of their materials."
+        } else {
+            whatIsBack = "\(named) is restored, and Plantoir still has a copy of its materials."
+        }
+        paragraphs = [whatIsBack, "Make room on the disk, then try again."]
+        leaveButton = ChangeLeftPartWay.Wording.notNowButton
+        tryAgainButton = SaveThatStopped.Wording.tryAgainButton
+    }
+
     /// The working folder is away. Moved, it has OK alone: trying again would
     /// not help.
     private init(away: FolderThatIsAway) {
@@ -190,6 +207,18 @@ struct StoppedChange: Identifiable, Equatable {
     /// The other refusals of a rename, for which trying again would not help.
     static func courseNotRenamed(course: String, message: String) -> StoppedChange {
         return StoppedChange(title: CourseRenamer.couldNotRenameTitle(course: course), onlyToRead: message)
+    }
+
+    /// A course's materials could not be copied, so nothing was changed
+    /// (#1257; `backups.materials.wording.notCopied`).
+    static func materialsNotCopied(_ stopped: MaterialsNotCopied, title: String) -> StoppedChange {
+        return StoppedChange(title: title, paragraphs: stopped.paragraphs)
+    }
+
+    static func materialsNotPutBack(ofCourses names: [String]) -> StoppedChange {
+        return StoppedChange(
+            materialsNotPutBackOf: RestoreWholeCourseWording.list(names), several: names.count > 1
+        )
     }
 
     /// The working folder is away (#1068, ruling 225.5), with one line on the
@@ -297,7 +326,8 @@ struct StoppedChangeAlert: ViewModifier {
             .alertLook(
                 .changeNotSaved, .changeOnlyPartlyMade, .backupStoppedAChange, .anotherChangeIsStillBeingMade,
                 .sectionNotRolledOver, .unitWordNotRenamed, .frontPageStillShows, .anotherChangeReachedAPage,
-                .anotherProgramsVersionWasKept, .commandNeedsTheFolder, .couldNotRename
+                .anotherProgramsVersionWasKept, .commandNeedsTheFolder, .couldNotRename,
+                .materialsCouldNotBeCopied, .materialsCouldNotBePutBack
             )
             .onChange(of: stopped, initial: true) {
                 if let stopped {

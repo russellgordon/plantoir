@@ -113,6 +113,18 @@ enum CourseSettingsWording {
     nonisolated static let materialsFolderGone: String =
         "Select a new folder for this course’s materials."
 
+    /// Its drive is not connected (ruling 384).
+    nonisolated static func materialsFolderDriveAway(course: String) -> String {
+        return "The drive that holds this folder is not connected. "
+             + "Connect it, or choose another folder, before you remove or back up \(course)."
+    }
+
+    /// An assistant recorded a folder that has the courses in it.
+    nonisolated static func materialsFolderHasTheCourses(course: String) -> String {
+        return "This folder has your courses in it. "
+             + "Choose another folder and move the materials into it, before you remove or back up \(course)."
+    }
+
     /// Said only if the chooser's greying is ever got round.
     nonisolated static let materialsFolderInsideACourse: String =
         "Choose a folder outside your courses. A file kept inside a course can reach the class website."

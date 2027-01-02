@@ -92,17 +92,15 @@ Renaming the course leaves the folder and its name as they are. A folder inside 
 
 When you remove a course, its materials folder stays where it is, and a copy goes into the course's archive. {{menu:courseBackUpNow}} puts a copy into the backup too. Both hold the copy wherever the folder is, inside your working folder or outside it. The backups Plantoir makes by itself hold no materials.
 
-When you restore the course and the materials folder is still there, it is kept as it is, with any newer work in it. When the folder is gone, the copy in the archive or the backup is put back. The same happens when you take back the removal with {{menu:editUndo}}. The copy may have nowhere to go back to, on another computer for example. It then goes into a new folder in your working folder. Plantoir tells you the folder's name, and the course uses that folder from then on. Restoring one section leaves the materials alone.
+When you restore the course and the materials folder is still there, it is kept as it is. When the folder is gone, the copy is put back. The same happens when you take back the removal with {{menu:editUndo}}. Restoring one section leaves the materials alone.
 
-An archive leaves Archived when you restore it. It stays there when it holds other materials than the folder that was kept, or older versions of them, and Plantoir says so. To get them, rename that folder, then restore the archive again. The course's pages then come back from the archive too, and the course as it is now moves to Archived.
+If the copy cannot go back where it was, on another computer for example, it goes into a new folder in your working folder. Plantoir tells you the folder's name, and the course's {{control:materialsFolder}} row shows it.
 
-An archive you restored can also come back to Archived later, by itself. Plantoir puts it there, and does not delete it, when it holds materials that are no longer in the course's folder. You may have deleted a file, for example, or moved the folder. Delete the archive if you do not need those files.
-
-When you remove the course or back it up, Plantoir must be able to read the folder. If its drive is not connected, or a file in it does not open, Plantoir changes nothing and says so. Connect the drive, or open the files to find the one at fault, then try again. If you no longer have the drive, choose another folder for the materials first.
-
-A course you import for reference from an archive comes without its materials. They stay in the archive.
+An archive stays in {{control:sidebarArchived}} when it holds materials that are not in the folder that was kept. Plantoir says so, and so does the archive's page. To get them, rename the folder, then restore the archive again. The course's pages then come back from the archive too, and the course as it is now moves to {{control:sidebarArchived}}.
 
 The copy holds the answer keys as well. Keep that in mind before you give an archive or a backup to anyone.
+
+A course you import for reference from an archive comes without its materials. They stay in the archive.
 
 ## Why the files are kept outside the course
 
@@ -141,5 +139,14 @@ The assistant also asks, in its own window, before it runs a command on this {{m
 - **The assistant asks where the materials go.** The folder it used has been renamed or moved, or is not on this {{machine}}. A question mark shows on it in the course's settings as well, with this line:
 
   {{say:shared-rules#courseSettingsWording.materialsFolderGone}}
+- **{{menu:removeCourse}}, {{menu:courseRemoveGroup}}, {{menu:courseBackUpNow}} or Restore is greyed.** The drive that holds the course's materials may not be connected. Connect it, or select the course and choose another folder beside {{control:materialsFolder}}.
+- **They are greyed, and {{control:materialsFolder}} shows a folder that has your courses in it.** Choose another folder beside {{control:materialsFolder}}, and move the materials into it.
+{{mac}}
+- **An alert says a file could not be read.** Check in the Finder that the file opens, then press Try Again.
+{{/mac}}
+{{windows}}
+- **An alert says a file could not be read.** Check in File Explorer that the file opens, then press Try Again.
+{{/windows}}
+- **An alert says the materials could not be put back.** Make room on the disk and press Try Again. If you make another change first, the copy goes to {{control:sidebarArchived}}. Restore it from there.
 - **A program is missing and you would sooner not add it.** Say so. The assistant is told not to switch to another kind of file without asking you.
 - **You cannot find the handout.** Look beside {{control:materialsFolder}} in the course's settings. It shows the folder, and a double-click on the folder's name opens it.

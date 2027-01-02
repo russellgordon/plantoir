@@ -34,11 +34,10 @@ nonisolated enum MaterialsInAZip {
         return first.lowercased() == "courses" ? .aroundTheCourses : .insideTheWorkingFolder
     }
 
-    /// The folder a zip of the course takes in, or nil: none is there, or it
-    /// is inside the course and so in the zip already. Throws when its work
-    /// would be left out: it may be there and cannot be read, or it holds the
-    /// courses too, and which files in it are materials cannot be told.
-    static func folder(ofCourseAt courseURL: URL) throws -> URL? {
+    /// What keeps a zip of the course from taking its materials in, as far as
+    /// two cheap looks at the disk can tell (`backups.materials.greyed`). Nil
+    /// for a folder that is simply gone, which keeps nothing from being done.
+    static func hold(ofCourseAt courseURL: URL) -> MaterialsHold? {
         let path: String = MaterialsFolder.location(courseDirectory: courseURL).path
         let root: URL = workingFolder(ofCourseAt: courseURL)
         if place(of: path, workingFolder: root) == .aroundTheCourses {
@@ -46,24 +45,45 @@ nonisolated enum MaterialsInAZip {
             if let inside = UndoPlacePath.relative(of: path, under: root) {
                 parts = UndoPlacePath.parts(of: inside)
             }
-            if parts.count > 1 && parts[1].lowercased() == courseURL.lastPathComponent.lowercased() {
-                return nil
-            }
-            // A folder inside another course is one like any other. Not the
-            // whole of `courses`, nor its backups.
+            // A folder inside this course, or another, is one like any other.
+            // Not the whole of `courses`, nor its backups.
             if parts.count < 2 || parts[1].hasPrefix("_") || parts[1].hasPrefix(".") {
-                throw MaterialsNotCopied.holdsTheCourses(folder: path, course: name(ofCourseAt: courseURL))
+                return .holdsTheCourses
+            }
+        }
+        if !isAFolder(path) && RememberedFolder.volumeIsMissing(for: path) {
+            return .driveIsNotConnected
+        }
+        return nil
+    }
+
+    /// The folder a zip of the course takes in, or nil: none is there, or it
+    /// is inside the course and so in the zip already. Throws when its work
+    /// would be left out: what `hold` says, asked again here because a drive
+    /// can go between the two, or a folder that cannot be read.
+    static func folder(ofCourseAt courseURL: URL) throws -> URL? {
+        let path: String = MaterialsFolder.location(courseDirectory: courseURL).path
+        switch hold(ofCourseAt: courseURL) {
+        case .driveIsNotConnected:
+            throw MaterialsNotCopied.driveIsNotConnected(folder: path)
+        case .holdsTheCourses:
+            throw MaterialsNotCopied.holdsTheCourses(course: name(ofCourseAt: courseURL))
+        case nil:
+            break
+        }
+        if let inside = UndoPlacePath.relative(of: path, under: workingFolder(ofCourseAt: courseURL)) {
+            let parts: [String] = UndoPlacePath.parts(of: inside)
+            if parts.count > 1 && parts[0].lowercased() == "courses"
+                && parts[1].lowercased() == courseURL.lastPathComponent.lowercased() {
+                return nil
             }
         }
         if isAFolder(path) {
             return URL(fileURLWithPath: path)
         }
-        if RememberedFolder.volumeIsMissing(for: path) {
-            throw MaterialsNotCopied.driveIsNotConnected(folder: path, course: name(ofCourseAt: courseURL))
-        }
         var information: stat = stat()
         if stat(path, &information) != 0 && errno != ENOENT && errno != ENOTDIR {
-            throw MaterialsNotCopied.couldNotBeRead(folder: path, course: name(ofCourseAt: courseURL))
+            throw MaterialsNotCopied.couldNotBeRead(file: nil, folder: path)
         }
         return nil
     }
@@ -235,24 +255,74 @@ nonisolated enum MaterialsInAZip {
 }
 
 /// No zip was made and nothing was changed, because the course's materials
-/// could not go into it (rulings 376 to 378;
-/// `contracts/course-management.json` → `backups.materials.wording`).
-nonisolated enum MaterialsNotCopied: LocalizedError {
-    case driveIsNotConnected(folder: String, course: String)
-    case couldNotBeRead(folder: String, course: String)
-    case holdsTheCourses(folder: String, course: String)
+/// could not go into it (rulings 376 to 378 and 384;
+/// `contracts/course-management.json` → `backups.materials.wording.notCopied`).
+nonisolated enum MaterialsNotCopied: LocalizedError, Equatable {
+    case driveIsNotConnected(folder: String)
+    /// `file` is the name of the file that could not be read, when it is known.
+    case couldNotBeRead(file: String?, folder: String)
+    case holdsTheCourses(course: String)
+
+    // MARK: - Types
+
+    enum Wording {
+
+        // MARK: - Functions
+
+        static func notRemovedTitle(course: String) -> String {
+            return "\(course) was not removed."
+        }
+
+        static func notBackedUpTitle(course: String) -> String {
+            return "\(course) was not backed up."
+        }
+
+        static func groupNotRemovedTitle(group: String) -> String {
+            return "The group “\(group)” was not removed."
+        }
+    }
 
     // MARK: - Computed properties
 
-    var errorDescription: String? {
+    /// Under the title, which says that nothing was done.
+    var paragraphs: [String] {
         switch self {
-        case .driveIsNotConnected(let folder, let course):
-            return "\(course) keeps its materials in the folder “\(UndoPlacePath.lastPart(of: folder))”, which is on a drive that is not connected.\n\nNothing has been changed. Connect the drive, then try again. If you no longer have it, choose another folder for the materials in Course Settings."
-        case .couldNotBeRead(let folder, let course):
-            return "\(course) keeps its materials in the folder “\(UndoPlacePath.lastPart(of: folder))”, and Plantoir could not copy them.\n\nNothing has been changed. In the Finder, check that every file in the folder opens, then try again."
-        case .holdsTheCourses(let folder, let course):
-            return "\(course) keeps its materials in the folder “\(UndoPlacePath.lastPart(of: folder))”, which also holds your courses, so Plantoir cannot tell which files to copy.\n\nNothing has been changed. In Course Settings, choose another folder for the materials and move them there, then try again."
+        case .driveIsNotConnected(let folder):
+            return [
+                "Its materials folder, “\(UndoPlacePath.lastPart(of: folder))”, is on a drive that is not connected.",
+                "Connect the drive, then choose Try Again.",
+            ]
+        case .couldNotBeRead(let file?, let folder):
+            return [
+                "Plantoir could not read “\(file)” in its materials folder, “\(UndoPlacePath.lastPart(of: folder))”.",
+                "Check that the file opens, then choose Try Again.",
+            ]
+        case .couldNotBeRead(nil, let folder):
+            return [
+                "Plantoir could not read a file in its materials folder, “\(UndoPlacePath.lastPart(of: folder))”.",
+                "Check that every file in the folder opens, then choose Try Again.",
+            ]
+        case .holdsTheCourses(let course):
+            return [MaterialsHold.holdsTheCourses.removeButtonHelp(course: course)]
         }
+    }
+
+    /// What stopped it, for the activity record and for an assistant, which
+    /// has no Try Again. A teacher reads `paragraphs`.
+    var errorDescription: String? {
+        return paragraphs[0]
+    }
+
+    // MARK: - Functions
+
+    /// What stopped a copy of `folder`, which names the file when the system
+    /// does.
+    static func couldNotBeRead(_ folder: URL, because error: Error) -> MaterialsNotCopied {
+        var file: String? = nil
+        if let path = (error as NSError).userInfo[NSFilePathErrorKey] as? String, path.hasPrefix(folder.path + "/") {
+            file = UndoPlacePath.lastPart(of: path)
+        }
+        return .couldNotBeRead(file: file, folder: folder.path)
     }
 }
 
@@ -263,32 +333,23 @@ nonisolated enum MaterialsNews: Equatable, Sendable {
     /// Their folder was there and was kept, and the archive holds files that
     /// are not in it, or other versions: the archive stays in Archived.
     case archiveKept(URL)
-    /// After an Undo or a Redo, they could not be put back: Plantoir still has
-    /// the copy, and the same move made again tries again.
-    case notPutBack(UndoDirection)
 
     // MARK: - Computed properties
 
-    /// The folder to show in the Finder, if there is one.
-    var folder: URL? {
+    /// The folder to show in the Finder.
+    var folder: URL {
         switch self {
         case .putInstead(let folder), .archiveKept(let folder):
             return folder
-        case .notPutBack:
-            return nil
         }
     }
 
-    // MARK: - Functions
-
-    func sentence(course: String) -> String {
+    var sentence: String {
         switch self {
         case .putInstead(let folder):
-            return RestoreWholeCourseWording.materialsPutInstead(course: course, folder: folder.lastPathComponent)
+            return RestoreWholeCourseWording.materialsPutInstead(folder: folder.lastPathComponent)
         case .archiveKept(let folder):
-            return RestoreWholeCourseWording.materialsArchiveKept(course: course, folder: folder.lastPathComponent)
-        case .notPutBack(let direction):
-            return RestoreWholeCourseWording.materialsNotPutBack(courses: [course], after: direction)
+            return RestoreWholeCourseWording.materialsArchiveKept(folder: folder.lastPathComponent)
         }
     }
 }
@@ -408,6 +469,35 @@ nonisolated final class MaterialsComingBack {
             }
         }
         return MaterialsInAZip.holdsMore(staged, than: willHold, orDiffers: true) ? recorded : nil
+    }
+
+    /// The folder an archive's page names: the one `folderKept` would keep if
+    /// the archive were restored now, over the course at `courseURL`, and in
+    /// which something of the archive's is missing or differs. Nil when the
+    /// archive holds no materials, or none that is not in that folder. Off the
+    /// main actor: the archive's materials are unpacked to be compared.
+    @concurrent
+    static func folderKept(byRestoring zipURL: URL, ofCourse inZip: String, over courseURL: URL) async -> URL? {
+        if !MaterialsInAZip.areIn(zipURL) {
+            return nil
+        }
+        guard let staging = try? FileManager.default.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: zipURL, create: true
+        ) else {
+            return nil
+        }
+        defer {
+            MaterialsInAZip.remove(staging)
+        }
+        // None recorded in there: the folder is the course's default.
+        _ = MaterialsInAZip.take(inZip + "/.internal/handouts", outOf: zipURL, into: staging)
+        let payload: URL = staging.appendingPathComponent(inZip)
+        let recorded: String = MaterialsFolder.location(courseDirectory: courseURL, recordedIn: payload).path
+        if !MaterialsInAZip.isAFolder(recorded)
+            || !MaterialsInAZip.take(MaterialsInAZip.nameInTheZip, outOf: zipURL, into: staging) {
+            return nil
+        }
+        return folderKept(besideTheCourseUnpackedAt: payload, goingTo: courseURL)
     }
 
     /// Whether a folder can be made at `path`: nothing is there, and the

@@ -332,12 +332,7 @@ enum UndoLeaseTaking {
         if hasMoved, case .step(let record) = answer {
             // The materials of a course brought back, when their folder is
             // gone: while the course is held, and before it is locked.
-            let told: [(course: String, news: MaterialsNews)] = await MaterialsAfterUndo.putBack(
-                byAMoveOf: record.step, direction, resolveRoot: resolveRoot
-            )
-            if !told.isEmpty, let folder = record.step.workingFolder, let root = resolveRoot(folder) {
-                WorkspaceModel.sayOfMaterials(told, folderPath: root.path)
-            }
+            await putTheMaterialsBack(byAMoveOf: record.step, direction, resolveRoot: resolveRoot)
             await ReferenceCourseUpkeep.lockCoursesBroughtBack(byAMoveOf: record.step, resolveRoot: resolveRoot)
         }
         // 5. A removal's banner goes with an Undo and comes back with a
@@ -352,6 +347,62 @@ enum UndoLeaseTaking {
             CourseActivity.endUndoMove(lease)
         }
         return outcome
+    }
+
+    /// Puts back the materials of the courses a move brought back, and says
+    /// what there is to say. The courses are held by whoever calls it.
+    private static func putTheMaterialsBack(
+        byAMoveOf step: UndoStep, _ direction: UndoDirection,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
+    ) async {
+        let result: MaterialsAfterUndo.Result = await MaterialsAfterUndo.putBack(
+            byAMoveOf: step, direction, resolveRoot: resolveRoot
+        )
+        if result.told.isEmpty && result.notPutBack.isEmpty {
+            return
+        }
+        guard let folder = step.workingFolder, let root = resolveRoot(folder) else {
+            return
+        }
+        WorkspaceModel.sayOfMaterials(result.told, folderPath: root.path)
+        sayNotPutBack(result.notPutBack, byAMoveOf: step, direction, root: root, resolveRoot: resolveRoot)
+    }
+
+    private static func sayNotPutBack(
+        _ names: [String], byAMoveOf step: UndoStep, _ direction: UndoDirection, root: URL,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
+    ) {
+        WorkspaceModel.sayMaterialsNotPutBack(ofCourses: names, folderPath: root.path, putBackAgain: {
+            Task { @MainActor in
+                await putTheMaterialsBackAgain(
+                    ofCourses: names, byAMoveOf: step, direction, root: root, resolveRoot: resolveRoot
+                )
+            }
+        })
+    }
+
+    /// Try Again under the alert that says the materials could not be put
+    /// back: those alone, with the courses held as the move held them. Said
+    /// again when one of them is at work.
+    static func putTheMaterialsBackAgain(
+        ofCourses names: [String], byAMoveOf step: UndoStep, _ direction: UndoDirection, root: URL,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?, ownPID: Int32 = getpid()
+    ) async {
+        let leases: [UndoStepLease] = await UndoStepLease.readOffTheMainActor(step, resolveRoot: resolveRoot)
+        for lease in leases {
+            CourseActivity.beginUndoMove(lease)
+        }
+        defer {
+            for lease in leases {
+                CourseActivity.endUndoMove(lease)
+            }
+        }
+        let others: UndoHoldsInThisCopy = UndoHoldsInThisCopy.now(excluding: leases)
+        if await lookAgain(leases, inThisCopy: others, ownPID: ownPID) {
+            sayNotPutBack(names, byAMoveOf: step, direction, root: root, resolveRoot: resolveRoot)
+            return
+        }
+        await putTheMaterialsBack(byAMoveOf: step, direction, resolveRoot: resolveRoot)
     }
 
     /// The menu's answer, off the main actor (the list's lock is waited for).

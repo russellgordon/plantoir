@@ -7,6 +7,20 @@ import Foundation
 /// archive, is put back here, by a restore's own rule.
 nonisolated enum MaterialsAfterUndo {
 
+    // MARK: - Types
+
+    struct Result: Sendable {
+
+        // MARK: - Stored properties
+
+        /// What the teacher is told of materials that are back.
+        var told: [(course: String, news: MaterialsNews)] = []
+
+        /// The courses whose materials could not be put back: Plantoir still
+        /// has the copy, and the same can be tried again.
+        var notPutBack: [String] = []
+    }
+
     // MARK: - Functions
 
     /// Puts back the materials of every course the move brought back, from the
@@ -16,11 +30,11 @@ nonisolated enum MaterialsAfterUndo {
     @concurrent
     static func putBack(
         byAMoveOf step: UndoStep, _ direction: UndoDirection, resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
-    ) async -> [(course: String, news: MaterialsNews)] {
+    ) async -> Result {
         guard let folder = step.workingFolder, let root = resolveRoot(folder) else {
-            return []
+            return Result()
         }
-        var told: [(course: String, news: MaterialsNews)] = []
+        var result: Result = Result()
         for op in step.ops where op.knownKind == (direction == .backward ? .removeTree : .createTree) {
             guard let path = op.path, UndoHeldByZip.isACoursesPlace(path),
                   let zip = UndoHeldByZip.zipNow(of: op, in: step, direction: direction == .backward ? .forward : .backward) else {
@@ -31,17 +45,16 @@ nonisolated enum MaterialsAfterUndo {
             if !MaterialsInAZip.isAFolder(courseURL.path) || !MaterialsInAZip.areIn(zipURL) {
                 continue
             }
-            let news: MaterialsNews?
+            let name: String = MaterialsInAZip.name(ofCourseAt: courseURL)
             do {
-                news = try putBack(from: zipURL, toCourseAt: courseURL)
+                if let news = try putBack(from: zipURL, toCourseAt: courseURL) {
+                    result.told.append((course: name, news: news))
+                }
             } catch {
-                news = .notPutBack(direction)
-            }
-            if let news {
-                told.append((course: MaterialsInAZip.name(ofCourseAt: courseURL), news: news))
+                result.notPutBack.append(name)
             }
         }
-        return told
+        return result
     }
 
     /// One course's. Returns what the teacher is told, if anything.

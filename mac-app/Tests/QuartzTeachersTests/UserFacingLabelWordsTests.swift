@@ -43,6 +43,8 @@ final class UserFacingLabelWordsTests: XCTestCase {
             ("materialsFolderLabel", CourseSettingsWording.materialsFolderLabel),
             ("materialsFolderCaption", CourseSettingsWording.materialsFolderCaption),
             ("materialsFolderGone", CourseSettingsWording.materialsFolderGone),
+            ("materialsFolderDriveAway", CourseSettingsWording.materialsFolderDriveAway(course: "{CODE}")),
+            ("materialsFolderHasTheCourses", CourseSettingsWording.materialsFolderHasTheCourses(course: "{CODE}")),
             ("materialsFolderInsideACourse", CourseSettingsWording.materialsFolderInsideACourse),
             ("materialsFolderHoldsTheCourses", CourseSettingsWording.materialsFolderHoldsTheCourses),
         ]

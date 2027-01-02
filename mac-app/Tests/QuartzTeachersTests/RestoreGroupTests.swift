@@ -216,7 +216,7 @@ final class RestoreGroupTests: XCTestCase {
         XCTAssertEqual(removal.courseCodes(in: removal.freshWorkspace()).count, 3)
         XCTAssertEqual(
             workspace.backupProblem,
-            RestoreWholeCourseWording.materialsArchiveKept(course: RemoveGroupTests.firstFolder, folder: first.lastPathComponent)
+            RestoreWholeCourseWording.materialsArchiveKept(folder: first.lastPathComponent)
         )
         let undone: UndoOutcome = await removal.move(.backward)
         XCTAssertEqual(undone, .undone(seq: 2))

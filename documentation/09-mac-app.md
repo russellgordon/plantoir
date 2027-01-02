@@ -6170,7 +6170,7 @@ rejected:
   a grey one can still be picked while the panel stands there. The panel starts beside the folder in
   use, since one that opens where the last chooser stood can open all grey.
   What an archive and a backup hold of the folder (#1257, rulings 368, 372,
-  375 to 378) is `course-management.json` → `backups.materials`, and
+  375 to 378 and 384) is `course-management.json` → `backups.materials`, and
   `MaterialsInAZip.swift` here: Back Up Now and a course's archive hold it
   whole, wherever it is, as `_Materials` beside the course in the zip; the
   copies Plantoir saves by itself hold none, so the shared store (#785) and
@@ -6182,7 +6182,24 @@ rejected:
   Archived when it holds more; an Undo that brings a course back puts its
   materials back after the move (`MaterialsAfterUndo`), outside the step,
   because the removal never took the folder. A put-back that fails is said
-  (`MaterialsNews.notPutBack`), and the same move made again tries again.
+  in an alert with Not Now and Try Again (`StoppedChange.materialsNotPutBack`);
+  Try Again runs `putBack` for the same step alone, with the courses held as
+  the move held them (`UndoLeaseTaking.putTheMaterialsBackAgain`).
+  What can be known beforehand is greyed and never said in an alert (ruling
+  384, page fifty-nine): `MaterialsInAZip.hold(ofCourseAt:)` is the one rule
+  (drive not connected, or a folder that holds the courses), asked off the
+  main actor by `MaterialsLooks`, whose last answer the menus, the remove
+  button, the Materials row and the pages of backups and archives all read.
+  Remove Group has it through `groupHeld`, the Restore items through
+  `restoreOfABackupWaits` and `restoreFromArchivedWaits`; it is NOT in
+  `copyOrRemovalWaits`, which also holds functions that copy nothing. The
+  same rule is asked again at the copy, and that stop, or a file that cannot
+  be read, uses the window's one slot for a stopped command
+  (`WorkspaceModel.say(_:title:goingOnWith:)`), so Try Again does the command
+  again. An archive's page compares its materials with the folder when it is
+  shown (`ArchivedItemLine`), and nothing remembers the answer: renaming the
+  folder in the Finder changes it. REJECTED: asking the disk while a menu is
+  drawn, because a network drive can hold the answer for half a minute.
   REJECTED: an alert when an archive goes back to Archived with its step: it
   can be weeks after the restore, in the middle of other work; Help says it.
   REJECTED: copying everything

@@ -79,7 +79,9 @@ final class MaterialsFolderTests: XCTestCase {
             try write(recorded: testCase["recorded"] as? String, courseDirectory: courseDirectory)
             let location: MaterialsFolder.Location = MaterialsFolder.location(courseDirectory: courseDirectory)
             XCTAssertEqual(location.path, filled(testCase["folder"], courseDirectory: courseDirectory), why)
-            let gone: MaterialsFolderRow = MaterialsFolderRow(location: location, trail: .questioned)
+            let gone: MaterialsFolderRow = MaterialsFolderRow(
+                location: location, trail: .questioned, hold: nil, course: code
+            )
             XCTAssertEqual(gone.line != nil, testCase["isMissingWhenNotThere"] as? Bool, why)
         }
     }
@@ -217,7 +219,7 @@ final class MaterialsFolderTests: XCTestCase {
     func testEveryContractCase() throws {
         let block: [String: Any] = try rowContract()
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 4, "cases has shrunk")
+        XCTAssertGreaterThanOrEqual(cases.count, 6, "cases has shrunk")
         let words: [String: Any] = try SharedRulesContractTests.section("courseSettingsWording")
         for testCase in cases {
             let why: String = try XCTUnwrap(testCase["why"] as? String)
@@ -229,11 +231,13 @@ final class MaterialsFolderTests: XCTestCase {
             }
             let isUsable: Bool = DeployFolderLooks.askTheDisk(path: location.path)
             let row: MaterialsFolderRow = MaterialsFolderRow(
-                location: location, trail: DeployFolderRow(path: location.path, isUsable: isUsable).trail
+                location: location, trail: DeployFolderRow(path: location.path, isUsable: isUsable).trail,
+                hold: MaterialsInAZip.hold(ofCourseAt: courseDirectory), course: "ICS3U"
             )
             let key: String = try XCTUnwrap(testCase["says"] as? String)
             XCTAssertEqual(row.trail.rawValue, testCase["trail"] as? String, why)
-            XCTAssertEqual(row.line ?? CourseSettingsWording.materialsFolderCaption, words[key] as? String, why)
+            let expected: String = try XCTUnwrap(words[key] as? String).replacingOccurrences(of: "{CODE}", with: "ICS3U")
+            XCTAssertEqual(row.line ?? CourseSettingsWording.materialsFolderCaption, expected, why)
         }
     }
 
@@ -454,6 +458,27 @@ final class MaterialsFolderTests: XCTestCase {
         try await wait("the line goes by itself", until: { return problems(in: host).isEmpty })
     }
 
+    /// What keeps the course from being copied is said in the row, and goes
+    /// by itself once another folder is chosen (#1257, ruling 384).
+    func testTheRowSaysWhyTheCourseCannotBeCopied() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        try writeAsAnAssistant("/Volumes/no-drive-1257/Handouts", for: course)
+        let host: TableHost = show(course)
+        defer { host.close() }
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
+        try await wait("the drive is said", until: {
+            return problems(in: host) == [CourseSettingsWording.materialsFolderDriveAway(course: "ICS3U")]
+        })
+        try writeAsAnAssistant(root.path, for: course)
+        aWindowBecomesKey()
+        try await wait("the courses are said", until: {
+            return problems(in: host) == [CourseSettingsWording.materialsFolderHasTheCourses(course: "ICS3U")]
+        })
+        try writeAsAnAssistant(try makeFolder("Handouts").path, for: course)
+        aWindowBecomesKey()
+        try await wait("the line goes by itself", until: { return problems(in: host).isEmpty })
+    }
+
     /// The assistant asks and writes its file while the page is open: the
     /// row has it when the teacher is back, and after an Undo.
     func testTheRowFollowsTheFile() async throws {
@@ -646,6 +671,7 @@ final class MaterialsFolderTests: XCTestCase {
         let workingFolder: URL = courseDirectory.deletingLastPathComponent().deletingLastPathComponent()
         return (written as? String ?? "no path")
             .replacingOccurrences(of: "@WORKING_FOLDER@", with: workingFolder.path)
+            .replacingOccurrences(of: "@NO_DRIVE@", with: "/Volumes/no-drive-1257")
             .replacingOccurrences(of: "@ELSEWHERE@", with: root.path + "-elsewhere")
     }
 
